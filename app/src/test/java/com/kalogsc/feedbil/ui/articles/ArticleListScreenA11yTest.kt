@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.ui.articles
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +12,7 @@ import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.ui.appString
+import com.kalogsc.feedbil.ui.hasHeading
 import com.kalogsc.feedbil.ui.hasRole
 import com.kalogsc.feedbil.ui.hasStateDescription
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
@@ -19,6 +21,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 
 /** SDK 28 is required by Compose's Espresso idle strategy under Robolectric. */
 @RunWith(RobolectricTestRunner::class)
@@ -76,6 +82,40 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
+    fun dateGroupHeadersAreDisplayed() {
+        val now = Instant.parse("2026-11-17T12:00:00Z") // Tuesday
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                articles = listOf(
+                    article(id = 1, read = false, publishedAt = now.toEpochMilli()),
+                    article(
+                        id = 2,
+                        read = false,
+                        publishedAt = now.minus(1, ChronoUnit.DAYS).toEpochMilli(),
+                    ),
+                    article(
+                        id = 3,
+                        read = false,
+                        publishedAt = now.minus(3, ChronoUnit.DAYS).toEpochMilli(),
+                    ),
+                ),
+            ),
+            now = now,
+            zoneId = ZoneOffset.UTC,
+        )
+
+        listOf(
+            R.string.date_group_today,
+            R.string.date_group_yesterday,
+            R.string.date_weekday_saturday,
+        ).forEach { label ->
+            composeTestRule.onNode(hasHeading() and hasText(appString(label))).assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun loadingStateIsLabelled() {
         render(ArticleListUiState(isLoading = true))
 
@@ -96,7 +136,11 @@ class ArticleListScreenA11yTest {
         composeTestRule.onNodeWithText(appString(R.string.articles_error_title)).assertIsDisplayed()
     }
 
-    private fun render(state: ArticleListUiState) {
+    private fun render(
+        state: ArticleListUiState,
+        now: Instant = Instant.now(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ) {
         composeTestRule.setContent {
             FeedbilTheme {
                 ArticleListScreen(
@@ -107,12 +151,18 @@ class ArticleListScreenA11yTest {
                     onOpenFeeds = {},
                     onAddFeed = {},
                     onOpenArticle = {},
+                    now = now,
+                    zoneId = zoneId,
                 )
             }
         }
     }
 
-    private fun article(id: Long, read: Boolean) = ArticleListItem(
+    private fun article(
+        id: Long,
+        read: Boolean,
+        publishedAt: Long = 1_800_000_000_000,
+    ) = ArticleListItem(
         article = Article(
             id = id,
             feedId = 1,
@@ -122,7 +172,7 @@ class ArticleListScreenA11yTest {
             description = null,
             contentHtml = null,
             author = null,
-            publishedAt = 1_800_000_000_000,
+            publishedAt = publishedAt,
             lastReadAt = if (read) 1_800_000_000_000 else null,
         ),
         feedName = "Feed",

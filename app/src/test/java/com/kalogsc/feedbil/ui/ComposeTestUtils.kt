@@ -15,3 +15,6 @@ internal fun hasRole(role: Role): SemanticsMatcher =
 
 internal fun hasStateDescription(label: String): SemanticsMatcher =
     SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, label)
+
+internal fun hasHeading(): SemanticsMatcher =
+    SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit)
