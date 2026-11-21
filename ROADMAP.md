@@ -629,3 +629,15 @@ install was unaffected. A targeted keep rule was added in
 mapping no longer repackages those classes, and all 196 JVM tests pass.
 Launch verification with the next signed CI release APK on a physical
 device is pending. Decision and alternatives: `DECISIONS.md`.
+
+### Post-MVP — two-step add-feed flow (2026-11-20)
+
+Adding a feed now asks for the URL first on a dedicated page ("Qual a url do
+feed?"), verifies it, then asks for an editable name prefilled from the feed's
+`<title>`. Verification errors stay on the URL page under the input. The name
+page shows "Adicionar feed" and can return to the URL page. Editing a feed is
+unchanged. The verification result is reused at save time, so no extra request
+is made. `FeedFetchResult.Success` now carries the optional channel title.
+All 218 JVM tests pass; the debug APK assembles. Manual device verification of
+the new layout and keyboard/back behavior is pending. Decision and
+alternatives: `DECISIONS.md`.
