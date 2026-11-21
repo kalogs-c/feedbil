@@ -6,7 +6,6 @@ import com.kalogsc.feedbil.ai.FakeModelManager
 import com.kalogsc.feedbil.ai.FakeSummarizer
 import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.ModelState
-import com.kalogsc.feedbil.ai.SummaryError
 import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
@@ -191,7 +190,7 @@ class ArticleDetailViewModelTest {
         )
         firstOpen.awaitState { !it.isLoading }
 
-        firstOpen.summarize()
+        firstOpen.onSummaryAction()
 
         // The UI state is published before the cache write, so wait for the write.
         assertEquals("Resumo gerado", withTimeout(AWAIT_TIMEOUT_MS) { saved.await() })
@@ -204,45 +203,26 @@ class ArticleDetailViewModelTest {
     }
 
     @Test
-    fun `regeneration overwrites the cached summary`() = runBlocking {
-        val articleId = storeArticle()
-        repository.saveSummary(articleId, "Resumo antigo")
-        val saved = CompletableDeferred<String>()
-        val firstOpen = viewModel(
-            articleId,
-            summarizer = FakeSummarizer(SummaryResult.Success("Resumo novo")),
-            modelManager = FakeModelManager(ModelState.Ready),
-            saveSummary = { id, text ->
-                repository.saveSummary(id, text)
-                saved.complete(text)
-            },
-        )
-        firstOpen.awaitState { !it.isLoading && it.summary == "Resumo antigo" }
-
-        firstOpen.summarize()
-
-        assertEquals("Resumo novo", withTimeout(AWAIT_TIMEOUT_MS) { saved.await() })
-        assertEquals("Resumo novo", repository.getSummary(articleId))
-        assertEquals("Resumo novo", viewModel(articleId).awaitState { !it.isLoading }.summary)
-    }
-
-    @Test
-    fun `a failed regeneration keeps the cached summary`() = runBlocking {
+    fun `a stored summary is never regenerated`() = runBlocking {
         val articleId = storeArticle()
         repository.saveSummary(articleId, "Resumo persistido")
+        val summarizer = FakeSummarizer(SummaryResult.Success("Resumo novo"))
         val open = viewModel(
             articleId,
-            summarizer = FakeSummarizer(SummaryResult.Failure(SummaryError.INFERENCE_FAILED)),
+            summarizer = summarizer,
             modelManager = FakeModelManager(ModelState.Ready),
         )
         open.awaitState { !it.isLoading && it.summary == "Resumo persistido" }
+        assertFalse(open.uiState.value.summaryVisible)
 
-        open.summarize()
+        open.onSummaryAction()
+        assertTrue(open.awaitState { it.summaryVisible }.summaryVisible)
+        open.onSummaryAction()
+        assertFalse(open.awaitState { !it.summaryVisible }.summaryVisible)
 
-        val state = open.awaitState { it.summaryError != null }
-        assertEquals("Resumo persistido", state.summary)
-        assertFalse(state.summaryLoading)
+        assertEquals("Resumo persistido", open.uiState.value.summary)
         assertEquals("Resumo persistido", repository.getSummary(articleId))
+        assertEquals(0, summarizer.calls)
     }
 
     // An article from a previous session may already be read, so wait for this

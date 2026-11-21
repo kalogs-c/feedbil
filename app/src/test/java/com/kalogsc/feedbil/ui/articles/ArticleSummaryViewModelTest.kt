@@ -5,14 +5,19 @@ import com.kalogsc.feedbil.ai.ArticleSummarizer
 import com.kalogsc.feedbil.ai.DeferredSummarizer
 import com.kalogsc.feedbil.ai.FakeModelManager
 import com.kalogsc.feedbil.ai.FakeSummarizer
+import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.ai.SummaryError
 import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.domain.model.Article
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -20,6 +25,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 class ArticleSummaryViewModelTest {
 
@@ -41,7 +47,7 @@ class ArticleSummaryViewModelTest {
     private fun viewModel(
         article: Article? = this.article,
         summarizer: ArticleSummarizer = FakeSummarizer(),
-        model: FakeModelManager = FakeModelManager(ModelState.Ready),
+        model: ModelManager = FakeModelManager(ModelState.Ready),
         cachedSummary: String? = null,
         saveSummary: suspend (Long, String) -> Unit = { _, _ -> },
     ) = ArticleDetailViewModel(
@@ -83,7 +89,7 @@ class ArticleSummaryViewModelTest {
         val viewModel = viewModel(summarizer = summarizer)
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
         val state = viewModel.awaitState { it.summary != null }
         assertEquals("Resumo gerado localmente.", state.summary)
@@ -98,7 +104,7 @@ class ArticleSummaryViewModelTest {
         val viewModel = viewModel(summarizer = summarizer)
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
         val state = viewModel.awaitState { it.summaryError != null }
         assertEquals(SummaryError.INFERENCE_FAILED, state.summaryError)
@@ -112,7 +118,7 @@ class ArticleSummaryViewModelTest {
         )
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
         assertEquals(SummaryError.INPUT_TOO_LONG, viewModel.awaitState { it.summaryError != null }.summaryError)
     }
@@ -124,14 +130,14 @@ class ArticleSummaryViewModelTest {
         val viewModel = viewModel(article = emptyArticle, summarizer = summarizer)
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
         assertEquals(SummaryError.EMPTY_CONTENT, viewModel.awaitState { it.summaryError != null }.summaryError)
         assertEquals(0, summarizer.calls)
     }
 
     @Test
-    fun `summarizing is ignored until the model is available`() = runBlocking {
+    fun `the icon opens the download popup until the model is available`() = runBlocking {
         val summarizer = FakeSummarizer()
         val viewModel = viewModel(
             summarizer = summarizer,
@@ -139,9 +145,57 @@ class ArticleSummaryViewModelTest {
         )
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
+        assertTrue(viewModel.awaitState { it.showModelDownloadDialog }.showModelDownloadDialog)
         assertEquals(0, summarizer.calls)
+        viewModel.dismissModelDownloadDialog()
+        assertFalse(viewModel.awaitState { !it.showModelDownloadDialog }.showModelDownloadDialog)
+    }
+
+    @Test
+    fun `cancelling aborts an in-flight download`() = runBlocking {
+        val model = GatedModelManager()
+        val viewModel = viewModel(model = model)
+        viewModel.awaitState { !it.isLoading }
+        viewModel.onSummaryAction()
+        viewModel.downloadModel()
+        withTimeout(AWAIT_TIMEOUT_MS) { model.started.await() }
+        assertTrue(viewModel.uiState.value.showModelDownloadDialog)
+
+        viewModel.cancelModelDownload()
+
+        assertEquals(
+            ModelState.NotDownloaded,
+            viewModel.awaitState { it.modelState is ModelState.NotDownloaded }.modelState,
+        )
+        assertFalse(viewModel.awaitState { !it.showModelDownloadDialog }.showModelDownloadDialog)
+    }
+
+    @Test
+    fun `download popup closes when the model becomes ready`() = runBlocking {
+        val viewModel = viewModel(model = FakeModelManager(ModelState.NotDownloaded))
+        viewModel.awaitState { !it.isLoading }
+        viewModel.onSummaryAction()
+        viewModel.downloadModel()
+
+        val state = viewModel.awaitState {
+            it.modelState is ModelState.Ready && !it.showModelDownloadDialog
+        }
+        assertFalse(state.showModelDownloadDialog)
+    }
+
+    @Test
+    fun `download popup stays open when the download fails`() = runBlocking {
+        val viewModel = viewModel(model = FailingModelManager())
+        viewModel.awaitState { !it.isLoading }
+        viewModel.onSummaryAction()
+        viewModel.downloadModel()
+
+        val state = viewModel.awaitState {
+            it.modelState is ModelState.Failed && it.showModelDownloadDialog
+        }
+        assertTrue(state.showModelDownloadDialog)
     }
 
     @Test
@@ -149,11 +203,11 @@ class ArticleSummaryViewModelTest {
         val summarizer = FakeSummarizer(SummaryResult.Failure(SummaryError.INFERENCE_FAILED))
         val viewModel = viewModel(summarizer = summarizer)
         viewModel.awaitState { !it.isLoading }
-        viewModel.summarize()
+        viewModel.onSummaryAction()
         viewModel.awaitState { it.summaryError != null }
 
         summarizer.result = SummaryResult.Success("Resumo após nova tentativa.")
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
         val state = viewModel.awaitState { it.summary != null }
         assertEquals("Resumo após nova tentativa.", state.summary)
@@ -168,6 +222,7 @@ class ArticleSummaryViewModelTest {
         val state = viewModel.awaitState { !it.isLoading }
 
         assertEquals("Resumo do banco", state.summary)
+        assertFalse(state.summaryVisible)
         assertEquals(0, summarizer.calls)
     }
 
@@ -180,7 +235,7 @@ class ArticleSummaryViewModelTest {
         )
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
         assertEquals(7L to "Resumo gerado localmente.", withTimeout(AWAIT_TIMEOUT_MS) { saved.await() })
     }
@@ -193,7 +248,7 @@ class ArticleSummaryViewModelTest {
         )
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
         val state = viewModel.awaitState { it.summary != null }
         assertEquals("Resumo gerado localmente.", state.summary)
@@ -206,7 +261,7 @@ class ArticleSummaryViewModelTest {
         val viewModel = viewModel(summarizer = summarizer)
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
 
         val streaming = viewModel.awaitState { it.summaryDraft != null }
         assertEquals("Resumo em escrita", streaming.summaryDraft)
@@ -231,7 +286,7 @@ class ArticleSummaryViewModelTest {
         )
         viewModel.awaitState { !it.isLoading }
 
-        viewModel.summarize()
+        viewModel.onSummaryAction()
         viewModel.awaitState { it.summaryDraft != null }
         assertTrue(saved.isActive)
 
@@ -241,19 +296,62 @@ class ArticleSummaryViewModelTest {
     }
 
     @Test
-    fun `a failed generation clears the draft and keeps the cached summary`() = runBlocking {
-        val summarizer = DeferredSummarizer(partial = "Resumo parcial")
+    fun `the icon only shows and hides a cached summary`() = runBlocking {
+        val summarizer = FakeSummarizer(SummaryResult.Success("Resumo novo"))
         val viewModel = viewModel(summarizer = summarizer, cachedSummary = "Resumo antigo")
         viewModel.awaitState { !it.isLoading && it.summary == "Resumo antigo" }
 
-        viewModel.summarize()
-        viewModel.awaitState { it.summaryDraft != null }
+        viewModel.onSummaryAction()
+        assertTrue(viewModel.awaitState { it.summaryVisible }.summaryVisible)
 
-        summarizer.result.complete(SummaryResult.Failure(SummaryError.INFERENCE_FAILED))
+        viewModel.onSummaryAction()
+        assertFalse(viewModel.awaitState { !it.summaryVisible }.summaryVisible)
 
-        val state = viewModel.awaitState { it.summaryError != null }
-        assertNull(state.summaryDraft)
-        assertEquals("Resumo antigo", state.summary)
+        assertEquals("Resumo antigo", viewModel.uiState.value.summary)
+        assertEquals(0, summarizer.calls)
+        assertNull(viewModel.uiState.value.summaryError)
+    }
+
+    @Test
+    fun `generation reveals the summary area`() = runBlocking {
+        val viewModel = viewModel(
+            summarizer = FakeSummarizer(SummaryResult.Success("Resumo novo")),
+        )
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.onSummaryAction()
+
+        assertTrue(viewModel.awaitState { it.summary != null }.summaryVisible)
+    }
+
+    /** Download that stays in progress until its coroutine is cancelled. */
+    private class GatedModelManager :
+        ModelManager(File("."), OkHttpClient.Builder().build()) {
+
+        private val flow = MutableStateFlow<ModelState>(ModelState.NotDownloaded)
+        override val state: StateFlow<ModelState> = flow.asStateFlow()
+        val started = CompletableDeferred<Unit>()
+
+        override suspend fun download() {
+            flow.value = ModelState.Downloading(0, 1)
+            started.complete(Unit)
+            try {
+                CompletableDeferred<Unit>().await()
+            } finally {
+                flow.value = ModelState.NotDownloaded
+            }
+        }
+    }
+
+    private class FailingModelManager :
+        ModelManager(File("."), OkHttpClient.Builder().build()) {
+
+        private val flow = MutableStateFlow<ModelState>(ModelState.NotDownloaded)
+        override val state: StateFlow<ModelState> = flow.asStateFlow()
+
+        override suspend fun download() {
+            flow.value = ModelState.Failed
+        }
     }
 
     private suspend fun ArticleDetailViewModel.awaitState(
