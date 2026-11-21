@@ -3,6 +3,9 @@ package com.kalogsc.feedbil.data.local
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
+import com.kalogsc.feedbil.data.ArticleRepository
+import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.ChapterSource
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -85,7 +88,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         try {
@@ -126,7 +129,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_2_3)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         try {
@@ -139,6 +142,61 @@ class DatabaseMigrationTest {
             // new column is usable, not just present.
             migrated.articleDao().saveSummary(1, "Resumo salvo")
             assertEquals("Resumo salvo", migrated.articleDao().getSummary(1))
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `version 3 data survives the migration and gains podcast tables`() = runBlocking {
+        val legacy = SQLiteDatabase.openOrCreateDatabase(databaseFile(), null)
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS feeds (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "name TEXT NOT NULL, url TEXT NOT NULL, addedAt INTEGER NOT NULL, " +
+                "lastFetchedAt INTEGER)",
+        )
+        legacy.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_feeds_url ON feeds (url)")
+        legacy.createArticlesSchema()
+        legacy.execSQL("ALTER TABLE articles ADD COLUMN summary TEXT")
+        legacy.execSQL(
+            "INSERT INTO feeds (id, name, url, addedAt, lastFetchedAt) " +
+                "VALUES (1, 'Podcast', 'https://example.com/podcast.xml', 1000, 5000)",
+        )
+        legacy.execSQL(
+            "INSERT INTO articles " +
+                "(id, feedId, guid, link, title, description, contentHtml, author, publishedAt, lastReadAt, summary) " +
+                "VALUES (1, 1, NULL, 'https://example.com/ep', 'Ep', NULL, NULL, NULL, 2000, NULL, 'Resumo')",
+        )
+        legacy.version = 3
+        legacy.close()
+
+        val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
+            .addMigrations(MIGRATION_3_4)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals("Podcast", migrated.feedDao().findById(1)?.name)
+            assertEquals("Resumo", migrated.articleDao().getSummary(1))
+
+            val repository = ArticleRepository(migrated, clock = { 9_000L })
+            val chapter = Chapter(
+                articleId = 1,
+                startMs = 215_000L,
+                title = "Barbenheimer",
+                source = ChapterSource.PODLOVE,
+            )
+            repository.replaceChapters(1, listOf(chapter))
+            assertEquals(listOf(chapter.copy(id = 1L)), repository.getChapters(1))
+
+            repository.savePlaybackPosition(1, 42_000L)
+            assertEquals(42_000L, repository.getPlaybackPosition(1)?.positionMs)
+            assertEquals(9_000L, repository.getPlaybackPosition(1)?.updatedAt)
+
+            // Deleting the article must remove both new rows through the cascade.
+            migrated.openHelper.writableDatabase.execSQL("DELETE FROM articles WHERE id = 1")
+            assertEquals(emptyList<Chapter>(), repository.getChapters(1))
+            assertEquals(null, repository.getPlaybackPosition(1))
         } finally {
             migrated.close()
         }

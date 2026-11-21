@@ -22,3 +22,36 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE articles ADD COLUMN summary TEXT")
     }
 }
+
+/**
+ * Podcast support adds two article-owned tables: structured chapters and the
+ * saved playback offset. Both cascade when their article is removed by retention
+ * or feed deletion, so no orphan rows survive.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `chapters` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`articleId` INTEGER NOT NULL, " +
+                "`startMs` INTEGER NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`source` TEXT NOT NULL, " +
+                "FOREIGN KEY(`articleId`) REFERENCES `articles`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_chapters_articleId_startMs` " +
+                "ON `chapters` (`articleId`, `startMs`)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `playback_positions` (" +
+                "`articleId` INTEGER NOT NULL, " +
+                "`positionMs` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`articleId`), " +
+                "FOREIGN KEY(`articleId`) REFERENCES `articles`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+    }
+}

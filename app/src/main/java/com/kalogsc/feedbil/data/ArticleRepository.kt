@@ -7,6 +7,8 @@ import com.kalogsc.feedbil.data.local.entity.toEntity
 import com.kalogsc.feedbil.domain.RetentionPolicy
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleListItem
+import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.PlaybackPosition
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -20,6 +22,8 @@ class ArticleRepository(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val articleDao = database.articleDao()
+    private val chapterDao = database.chapterDao()
+    private val playbackPositionDao = database.playbackPositionDao()
 
     /**
      * Stores [articles] for [feedId] and applies retention to that feed in the
@@ -86,6 +90,39 @@ class ArticleRepository(
     /** Stores a newly generated summary for an article. */
     suspend fun saveSummary(articleId: Long, summary: String) =
         articleDao.saveSummary(articleId, summary)
+
+    /** Chapters for an article in playback order, or an empty list. */
+    suspend fun getChapters(articleId: Long): List<Chapter> =
+        chapterDao.getForArticle(articleId).map { it.toDomain() }
+
+    /**
+     * Replaces an article's chapter list. Fetching a feed again may produce a
+     * different list, so the old rows are removed in the same transaction.
+     */
+    suspend fun replaceChapters(articleId: Long, chapters: List<Chapter>) {
+        require(chapters.all { it.articleId == articleId }) {
+            "Every chapter must belong to article $articleId"
+        }
+        database.withTransaction {
+            chapterDao.deleteForArticle(articleId)
+            if (chapters.isNotEmpty()) chapterDao.insertAll(chapters.map { it.toEntity() })
+        }
+    }
+
+    /** Last saved playback offset, or `null` for an article never played. */
+    suspend fun getPlaybackPosition(articleId: Long): PlaybackPosition? =
+        playbackPositionDao.get(articleId)?.toDomain()
+
+    /** Saves an offset with the current time as its update timestamp. */
+    suspend fun savePlaybackPosition(articleId: Long, positionMs: Long) {
+        playbackPositionDao.upsert(
+            PlaybackPosition(
+                articleId = articleId,
+                positionMs = positionMs.coerceAtLeast(0L),
+                updatedAt = clock(),
+            ).toEntity(),
+        )
+    }
 
     private suspend fun pruneFeed(feedId: Long) {
         articleDao.deleteExpired(feedId, RetentionPolicy.cutoffEpochMillis(clock()))

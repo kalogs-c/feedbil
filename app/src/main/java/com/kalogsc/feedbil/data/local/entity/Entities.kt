@@ -55,6 +55,50 @@ data class ArticleEntity(
     val summary: String? = null,
 )
 
+/** A chapter marker belonging to one article; removed with that article. */
+@Entity(
+    tableName = "chapters",
+    foreignKeys = [
+        ForeignKey(
+            entity = ArticleEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["articleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["articleId", "startMs"])],
+)
+data class ChapterEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val articleId: Long,
+    val startMs: Long,
+    val title: String,
+    /** Name of a [com.kalogsc.feedbil.domain.model.ChapterSource]. */
+    val source: String,
+)
+
+/**
+ * Playback offset for one article. Its own table keeps frequent writes from
+ * invalidating the observed article list; the cascade keeps it in step with
+ * retention and feed deletion.
+ */
+@Entity(
+    tableName = "playback_positions",
+    foreignKeys = [
+        ForeignKey(
+            entity = ArticleEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["articleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class PlaybackPositionEntity(
+    @PrimaryKey val articleId: Long,
+    val positionMs: Long,
+    val updatedAt: Long,
+)
+
 /** Read model for the combined article list: the article plus its feed name. */
 data class ArticleWithFeedEntity(
     @Embedded val article: ArticleEntity,

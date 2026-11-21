@@ -763,6 +763,33 @@ is unchanged. All 286 JVM tests pass and the debug APK assembles. Manual
 device verification of the sticky header and card appearance is pending.
 Decision and alternatives: `DECISIONS.md`.
 
+### Post-MVP — podcast playback (approved, planned 2026-11-21)
+
+The user asked for a simple podcast player with play/pause, `psc:chapters`
+support, and clickable `00:03:35`-style timestamps in article content. The
+decision is recorded in `DECISIONS.md` (2026-11-21). Work is split into small
+milestones so the app stays buildable after each step:
+
+1. **Storage foundation:** schema v4 (`chapters` and `playback_positions`
+   tables), migration and exported schema, domain models, mappers, DAO and
+   repository methods, with JVM tests.
+2. **Chapter extraction:** raw-feed parsing for psc chapters, description
+   timestamp regex, Podcast Index JSON fallback, precedence/merge rules, and
+   `FeedFetcher` reworked to fetch the XML once. Deterministic fixture tests.
+3. **Playback engine:** Media3 ExoPlayer in a foreground `MediaSessionService`,
+   manifest permissions and notification channel, MediaController wiring.
+4. **Player UI:** article-screen play/pause, progress, tappable chapter list,
+   saved-position restore and writes, pt-BR strings and Compose tests.
+5. **Hardening:** accessibility, documentation (`LIMITATIONS.md`), manual
+   device verification of streaming, notification controls, and position
+   restore by the user.
+
+**Status:** Step 1 (storage foundation) completed 2026-11-21. Schema v4 adds
+`chapters` and `playback_positions` with a hand-written v3→v4 migration and an
+exported `4.json`; domain models, mappers, DAOs, and `ArticleRepository` methods
+are in place and covered by five new JVM tests. Step 2 (chapter extraction) is
+next. No device check for this feature has been run yet.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
@@ -810,7 +837,8 @@ regeneration — see the 2026-11-21 sparkles-icon entry above.
 
 - Sync feeds in the background at a configurable interval (minutes, hours, or
   days).
-- Add a simple podcast player.
+- ~~Add a simple podcast player.~~ Approved and planned — see the 2026-11-21
+  post-MVP section above.
 - Explore Gemma 2 embeddings for a daily scheduled recommendation of one
   relevant unread article.
 - Explore Gemma 2 embeddings for related unread articles shown at the end of an

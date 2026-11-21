@@ -10,6 +10,7 @@ import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.MIGRATION_1_2
 import com.kalogsc.feedbil.data.local.MIGRATION_2_3
+import com.kalogsc.feedbil.data.local.MIGRATION_3_4
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp
 import com.prof18.rssparser.RssParserBuilder
@@ -26,7 +27,7 @@ class AppContainer(
 ) {
     private val database: FeedbilDatabase = Room
         .databaseBuilder(context.applicationContext, FeedbilDatabase::class.java, DATABASE_NAME)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
         .build()
 
     val feedRepository = FeedRepository(database.feedDao(), clock)

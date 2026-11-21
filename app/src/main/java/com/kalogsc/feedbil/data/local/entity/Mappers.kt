@@ -2,7 +2,10 @@ package com.kalogsc.feedbil.data.local.entity
 
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleListItem
+import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.ChapterSource
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.domain.model.PlaybackPosition
 
 fun FeedEntity.toDomain(): Feed = Feed(
     id = id,
@@ -49,4 +52,32 @@ fun Article.toEntity(): ArticleEntity = ArticleEntity(
 fun ArticleWithFeedEntity.toDomain(): ArticleListItem = ArticleListItem(
     article = article.toDomain(),
     feedName = feedName,
+)
+
+fun ChapterEntity.toDomain(): Chapter = Chapter(
+    id = id,
+    articleId = articleId,
+    startMs = startMs,
+    title = title,
+    source = ChapterSource.entries.find { it.name == source } ?: ChapterSource.DESCRIPTION,
+)
+
+fun Chapter.toEntity(): ChapterEntity = ChapterEntity(
+    id = id,
+    articleId = articleId,
+    startMs = startMs,
+    title = title,
+    source = source.name,
+)
+
+fun PlaybackPositionEntity.toDomain(): PlaybackPosition = PlaybackPosition(
+    articleId = articleId,
+    positionMs = positionMs,
+    updatedAt = updatedAt,
+)
+
+fun PlaybackPosition.toEntity(): PlaybackPositionEntity = PlaybackPositionEntity(
+    articleId = articleId,
+    positionMs = positionMs,
+    updatedAt = updatedAt,
 )
