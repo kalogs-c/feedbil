@@ -1,13 +1,17 @@
 package com.kalogsc.feedbil.ui.feeds
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.FeedInputError
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,53 +27,150 @@ class FeedFormScreenA11yTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun backActionFieldsAndSaveAreLabelled() {
+    fun urlStepHasPromptBackActionAndNextArrow() {
         render(FeedFormUiState())
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_back))
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.feed_form_name_label)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.feed_form_url_label)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.action_save)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.feed_form_url_prompt))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.feed_form_url_label))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_next))
+            .assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(appString(R.string.action_save)).assertCountEquals(0)
     }
 
     @Test
-    fun validationErrorsAreDisplayed() {
+    fun nameStepHasAddTitlePrefilledNameAndSave() {
         render(
             FeedFormUiState(
-                nameError = FeedInputError.BLANK_NAME,
-                urlError = FeedInputError.INVALID_URL,
+                name = "Kotlin Blog",
+                step = FeedFormStep.NAME,
             ),
         )
 
-        composeTestRule.onNodeWithText(appString(R.string.error_name_blank)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.action_add_feed)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Kotlin Blog").assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.action_save)).assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(appString(R.string.feed_form_url_prompt))
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun verificationErrorsAreDisplayedOnTheUrlStep() {
+        render(FeedFormUiState(submitError = FeedSubmitError.Network))
+
+        composeTestRule.onNodeWithText(appString(R.string.error_network)).assertIsDisplayed()
+    }
+
+    @Test
+    fun urlValidationErrorIsDisplayedOnTheUrlStep() {
+        render(FeedFormUiState(urlError = FeedInputError.INVALID_URL))
+
         composeTestRule.onNodeWithText(appString(R.string.error_url_invalid)).assertIsDisplayed()
     }
 
     @Test
+    fun nameErrorIsDisplayedOnTheNameStep() {
+        render(
+            FeedFormUiState(
+                step = FeedFormStep.NAME,
+                nameError = FeedInputError.BLANK_NAME,
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.error_name_blank)).assertIsDisplayed()
+    }
+
+    @Test
+    fun checkingStateIsLabelledOnTheUrlStep() {
+        render(FeedFormUiState(isVerifying = true))
+
+        composeTestRule.onNodeWithText(appString(R.string.feed_form_checking))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun savingStateIsLabelledOnTheNameStep() {
+        render(FeedFormUiState(step = FeedFormStep.NAME, isSaving = true))
+
+        composeTestRule.onNodeWithText(appString(R.string.feed_form_saving)).assertIsDisplayed()
+    }
+
+    @Test
     fun loadingStateHasAccessibleName() {
-        render(FeedFormUiState(isLoadingFeed = true))
+        render(FeedFormUiState(isEditing = true, isLoadingFeed = true))
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.feed_form_loading))
             .assertIsDisplayed()
     }
 
     @Test
-    fun checkingStateIsLabelled() {
-        render(FeedFormUiState(isSaving = true))
+    fun editScreenStillHasBothFieldsAndSave() {
+        render(FeedFormUiState(isEditing = true))
 
-        composeTestRule.onNodeWithText(appString(R.string.feed_form_checking)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.feed_form_edit_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.feed_form_name_label))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.feed_form_url_label))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.action_save)).assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(appString(R.string.feed_form_url_prompt))
+            .assertCountEquals(0)
     }
 
-    private fun render(state: FeedFormUiState) {
+    @Test
+    fun nextArrowCallsOnNext() {
+        var nextCalls = 0
+        render(FeedFormUiState(), onNext = { nextCalls++ })
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_next))
+            .performClick()
+
+        assertEquals(1, nextCalls)
+    }
+
+    @Test
+    fun urlStepBackArrowCallsBack() {
+        var backCalls = 0
+        render(FeedFormUiState(), onBack = { backCalls++ })
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_back))
+            .performClick()
+
+        assertEquals(1, backCalls)
+    }
+
+    @Test
+    fun nameStepBackArrowCallsBack() {
+        var backCalls = 0
+        render(FeedFormUiState(step = FeedFormStep.NAME), onBack = { backCalls++ })
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_back))
+            .performClick()
+
+        assertEquals(1, backCalls)
+    }
+
+    private fun render(
+        state: FeedFormUiState,
+        onNameChange: (String) -> Unit = {},
+        onUrlChange: (String) -> Unit = {},
+        onNext: () -> Unit = {},
+        onSave: () -> Unit = {},
+        onBack: () -> Unit = {},
+    ) {
         composeTestRule.setContent {
             FeedbilTheme {
                 FeedFormScreen(
                     state = state,
-                    onNameChange = {},
-                    onUrlChange = {},
-                    onSave = {},
-                    onBack = {},
+                    onNameChange = onNameChange,
+                    onUrlChange = onUrlChange,
+                    onNext = onNext,
+                    onSave = onSave,
+                    onBack = onBack,
                 )
             }
         }

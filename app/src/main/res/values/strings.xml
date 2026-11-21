@@ -4,7 +4,7 @@
     <!-- Feed list -->
     <string name="feeds_title">Feeds</string>
     <string name="feed_list_empty_title">Nenhum feed ainda</string>
-    <string name="feed_list_empty_description">Adicione um feed informando um nome e o endereço RSS.</string>
+    <string name="feed_list_empty_description">Adicione um feed informando o endereço RSS e um nome.</string>
     <string name="feed_list_error_title">Não foi possível carregar seus feeds</string>
     <string name="feed_list_error_description">Tente novamente em instantes.</string>
     <string name="action_retry">Tentar novamente</string>
@@ -19,14 +19,16 @@
     <string name="feeds_loading">Carregando feeds…</string>
 
     <!-- Add/edit feed -->
-    <string name="feed_form_add_title">Novo feed</string>
+    <string name="feed_form_url_prompt">Qual a url do feed?</string>
     <string name="feed_form_edit_title">Editar feed</string>
     <string name="feed_form_name_label">Nome</string>
     <string name="feed_form_url_label">Endereço do feed</string>
     <string name="feed_form_url_placeholder">https://exemplo.com/feed.xml</string>
     <string name="action_save">Salvar</string>
     <string name="action_back">Voltar</string>
+    <string name="action_next">Próximo</string>
     <string name="feed_form_checking">Verificando o feed…</string>
+    <string name="feed_form_saving">Salvando…</string>
     <string name="feed_form_loading">Carregando feed…</string>
 
     <!-- Validation and network errors -->

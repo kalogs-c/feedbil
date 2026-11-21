@@ -1,5 +1,8 @@
 package com.kalogsc.feedbil.ui.feeds
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,11 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,8 +37,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,12 +67,18 @@ fun FeedFormRoute(
         }
     }
 
+    // The name step is an internal page; system back returns to the URL step.
+    BackHandler(enabled = !state.isEditing && state.step == FeedFormStep.NAME) {
+        viewModel.onBack()
+    }
+
     FeedFormScreen(
         state = state,
         onNameChange = viewModel::onNameChange,
         onUrlChange = viewModel::onUrlChange,
+        onNext = viewModel::onNext,
         onSave = viewModel::save,
-        onBack = onBack,
+        onBack = { if (!viewModel.onBack()) onBack() },
     )
 }
 
@@ -74,6 +88,7 @@ fun FeedFormScreen(
     state: FeedFormUiState,
     onNameChange: (String) -> Unit,
     onUrlChange: (String) -> Unit,
+    onNext: () -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -83,15 +98,11 @@ fun FeedFormScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        stringResource(
-                            if (state.isEditing) {
-                                R.string.feed_form_edit_title
-                            } else {
-                                R.string.feed_form_add_title
-                            },
-                        ),
-                    )
+                    when {
+                        state.isEditing -> Text(stringResource(R.string.feed_form_edit_title))
+                        state.step == FeedFormStep.NAME ->
+                            Text(stringResource(R.string.action_add_feed))
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -104,35 +115,141 @@ fun FeedFormScreen(
             )
         },
     ) { innerPadding ->
-        if (state.isLoadingFeed) {
-            val loadingLabel = stringResource(R.string.feed_form_loading)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.semantics { contentDescription = loadingLabel },
-                )
-            }
-        } else {
-            FeedFormFields(
+        val contentModifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .imePadding()
+        when {
+            state.isLoadingFeed -> LoadingFeed(contentModifier)
+            state.isEditing -> EditFeedFields(
                 state = state,
                 onNameChange = onNameChange,
                 onUrlChange = onUrlChange,
                 onSave = onSave,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .imePadding(),
+                modifier = contentModifier,
+            )
+            state.step == FeedFormStep.URL -> UrlStep(
+                state = state,
+                onUrlChange = onUrlChange,
+                onNext = onNext,
+                modifier = contentModifier,
+            )
+            else -> NameStep(
+                state = state,
+                onNameChange = onNameChange,
+                onSave = onSave,
+                modifier = contentModifier,
             )
         }
     }
 }
 
 @Composable
-private fun FeedFormFields(
+private fun LoadingFeed(modifier: Modifier) {
+    val loadingLabel = stringResource(R.string.feed_form_loading)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            modifier = Modifier.semantics { contentDescription = loadingLabel },
+        )
+    }
+}
+
+/** First page of the add flow: a large prompt and the URL field below it. */
+@Composable
+private fun UrlStep(
+    state: FeedFormUiState,
+    onUrlChange: (String) -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.feed_form_url_prompt),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Spacer(Modifier.height(24.dp))
+
+            val errorText = state.urlError?.let { inputErrorText(it) }
+                ?: state.submitError?.let { submitErrorText(it) }
+            FeedUrlField(
+                value = state.url,
+                errorText = errorText,
+                enabled = !state.isVerifying,
+                onValueChange = onUrlChange,
+                onDone = onNext,
+            )
+
+            if (state.isVerifying) {
+                ProgressRow(stringResource(R.string.feed_form_checking))
+            }
+        }
+
+        val nextLabel = stringResource(R.string.action_next)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            contentAlignment = Alignment.BottomEnd,
+        ) {
+            // IconButton overrides caller sizing, so the whole 64 dp circle is clickable.
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .clickable(
+                        enabled = !state.isVerifying,
+                        role = Role.Button,
+                        onClick = onNext,
+                    )
+                    .semantics { contentDescription = nextLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}
+
+/** Final page of the add flow: the feed-suggested name can be edited. */
+@Composable
+private fun NameStep(
+    state: FeedFormUiState,
+    onNameChange: (String) -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        FeedNameField(
+            value = state.name,
+            error = state.nameError,
+            enabled = !state.isSaving,
+            onValueChange = onNameChange,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { onSave() }),
+        )
+
+        SaveFooter(state.isSaving, state.submitError, onSave)
+    }
+}
+
+/** Editing keeps the original single screen with both fields. */
+@Composable
+private fun EditFeedFields(
     state: FeedFormUiState,
     onNameChange: (String) -> Unit,
     onUrlChange: (String) -> Unit,
@@ -144,77 +261,125 @@ private fun FeedFormFields(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        OutlinedTextField(
+        FeedNameField(
             value = state.name,
-            onValueChange = onNameChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.feed_form_name_label)) },
-            singleLine = true,
-            isError = state.nameError != null,
-            supportingText = state.nameError?.let { error ->
-                { Text(inputErrorText(error)) }
-            },
+            error = state.nameError,
             enabled = !state.isSaving,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            onValueChange = onNameChange,
         )
 
         Spacer(Modifier.height(16.dp))
 
-        OutlinedTextField(
+        FeedUrlField(
             value = state.url,
-            onValueChange = onUrlChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.feed_form_url_label)) },
-            placeholder = { Text(stringResource(R.string.feed_form_url_placeholder)) },
-            singleLine = true,
-            isError = state.urlError != null,
-            supportingText = state.urlError?.let { error ->
-                { Text(inputErrorText(error)) }
-            },
+            errorText = state.urlError?.let { inputErrorText(it) },
             enabled = !state.isSaving,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { onSave() }),
+            onValueChange = onUrlChange,
+            onDone = onSave,
         )
 
-        Spacer(Modifier.height(24.dp))
+        SaveFooter(state.isSaving, state.submitError, onSave)
+    }
+}
 
-        Button(
-            onClick = onSave,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.isSaving,
-        ) {
-            Text(stringResource(R.string.action_save))
-        }
+/** Save button and the feedback shown below it, shared by both save screens. */
+@Composable
+private fun SaveFooter(
+    isSaving: Boolean,
+    submitError: FeedSubmitError?,
+    onSave: () -> Unit,
+) {
+    Spacer(Modifier.height(24.dp))
 
-        if (state.isSaving) {
-            Row(
-                modifier = Modifier.padding(top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = stringResource(R.string.feed_form_checking),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    Button(
+        onClick = onSave,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !isSaving,
+    ) {
+        Text(stringResource(R.string.action_save))
+    }
 
-        state.submitError?.let { error ->
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = submitErrorText(error),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
+    if (isSaving) {
+        ProgressRow(stringResource(R.string.feed_form_saving))
+    }
+
+    submitError?.let { error ->
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = submitErrorText(error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+@Composable
+private fun FeedNameField(
+    value: String,
+    error: FeedInputError?,
+    enabled: Boolean,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Next,
+    keyboardActions: KeyboardActions = KeyboardActions(),
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.feed_form_name_label)) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(inputErrorText(it)) } },
+        enabled = enabled,
+        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        keyboardActions = keyboardActions,
+    )
+}
+
+@Composable
+private fun FeedUrlField(
+    value: String,
+    errorText: String?,
+    enabled: Boolean,
+    onValueChange: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.feed_form_url_label)) },
+        placeholder = { Text(stringResource(R.string.feed_form_url_placeholder)) },
+        singleLine = true,
+        isError = errorText != null,
+        supportingText = errorText?.let { { Text(it) } },
+        enabled = enabled,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Uri,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+    )
+}
+
+@Composable
+private fun ProgressRow(label: String) {
+    Row(
+        modifier = Modifier.padding(top = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(18.dp),
+            strokeWidth = 2.dp,
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -242,7 +407,59 @@ private fun submitErrorText(error: FeedSubmitError): String = when (error) {
 
 @Preview(showBackground = true)
 @Composable
-private fun FeedFormScreenPreview() {
+private fun UrlStepPreview() {
+    FeedbilTheme {
+        FeedFormScreen(
+            state = FeedFormUiState(url = "https://blog.example.com/rss"),
+            onNameChange = {},
+            onUrlChange = {},
+            onNext = {},
+            onSave = {},
+            onBack = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NameStepPreview() {
+    FeedbilTheme {
+        FeedFormScreen(
+            state = FeedFormUiState(
+                name = "Kotlin Blog",
+                url = "https://blog.example.com/rss",
+                step = FeedFormStep.NAME,
+            ),
+            onNameChange = {},
+            onUrlChange = {},
+            onNext = {},
+            onSave = {},
+            onBack = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun UrlStepErrorPreview() {
+    FeedbilTheme {
+        FeedFormScreen(
+            state = FeedFormUiState(
+                url = "not a url",
+                submitError = FeedSubmitError.Network,
+            ),
+            onNameChange = {},
+            onUrlChange = {},
+            onNext = {},
+            onSave = {},
+            onBack = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun EditFeedScreenPreview() {
     FeedbilTheme {
         FeedFormScreen(
             state = FeedFormUiState(
@@ -252,26 +469,7 @@ private fun FeedFormScreenPreview() {
             ),
             onNameChange = {},
             onUrlChange = {},
-            onSave = {},
-            onBack = {},
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun FeedFormScreenErrorPreview() {
-    FeedbilTheme {
-        FeedFormScreen(
-            state = FeedFormUiState(
-                name = "",
-                url = "not a url",
-                nameError = FeedInputError.BLANK_NAME,
-                urlError = FeedInputError.INVALID_URL,
-                submitError = FeedSubmitError.Network,
-            ),
-            onNameChange = {},
-            onUrlChange = {},
+            onNext = {},
             onSave = {},
             onBack = {},
         )
