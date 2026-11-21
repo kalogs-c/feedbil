@@ -83,7 +83,7 @@ class ArticleRepository(
      */
     suspend fun getSummary(articleId: Long): String? = articleDao.getSummary(articleId)
 
-    /** Replaces the cached summary; regeneration overwrites the previous text. */
+    /** Stores a newly generated summary for an article. */
     suspend fun saveSummary(articleId: Long, summary: String) =
         articleDao.saveSummary(articleId, summary)
 

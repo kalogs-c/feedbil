@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -100,8 +101,10 @@ fun ArticleDetailRoute(
         state = state,
         onBack = onBack,
         onRetry = viewModel::retry,
-        onSummarize = viewModel::summarize,
+        onSummaryAction = viewModel::onSummaryAction,
         onDownloadModel = viewModel::downloadModel,
+        onCancelModelDownload = viewModel::cancelModelDownload,
+        onDismissModelDownload = viewModel::dismissModelDownloadDialog,
         onShareNormal = viewModel::shareNormal,
         onShareAi = viewModel::shareWithAi,
         onDismissAiShareFallback = viewModel::dismissAiShareFallback,
@@ -114,8 +117,10 @@ fun ArticleDetailScreen(
     state: ArticleDetailUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onSummarize: () -> Unit,
+    onSummaryAction: () -> Unit,
     onDownloadModel: () -> Unit,
+    onCancelModelDownload: () -> Unit,
+    onDismissModelDownload: () -> Unit,
     onShareNormal: () -> Unit,
     onShareAi: () -> Unit,
     onDismissAiShareFallback: () -> Unit,
@@ -194,8 +199,7 @@ fun ArticleDetailScreen(
                         article = state.article,
                         sourceUrl = sourceUrl,
                         state = state,
-                        onSummarize = onSummarize,
-                        onDownloadModel = onDownloadModel,
+                        onSummaryAction = onSummaryAction,
                     )
                 }
             }
@@ -207,6 +211,15 @@ fun ArticleDetailScreen(
                 onDismiss = onDismissAiShareFallback,
                 onShareNormal = onShareNormal,
                 onDownloadModel = onDownloadModel,
+            )
+        }
+
+        if (state.showModelDownloadDialog) {
+            ModelDownloadDialog(
+                modelState = state.modelState,
+                onDownloadModel = onDownloadModel,
+                onCancel = onCancelModelDownload,
+                onDismiss = onDismissModelDownload,
             )
         }
     }
@@ -288,13 +301,67 @@ private fun AiShareFallbackDialog(
     )
 }
 
+/** Download confirmation and progress. Cancel aborts an in-flight download. */
+@Composable
+private fun ModelDownloadDialog(
+    modelState: ModelState,
+    onDownloadModel: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val downloading = modelState is ModelState.Downloading
+    fun close() = if (downloading) onCancel() else onDismiss()
+    AlertDialog(
+        onDismissRequest = { close() },
+        title = { Text(stringResource(R.string.ai_summary_download_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.ai_summary_download_description))
+                if (modelState is ModelState.Failed) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.ai_summary_download_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (modelState is ModelState.Downloading) {
+                    val total = modelState.total.coerceAtLeast(1)
+                    val percent = (modelState.bytes * 100 / total).toInt().coerceIn(0, 100)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.ai_summary_downloading, percent),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { (modelState.bytes.toFloat() / total).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (!downloading) {
+                TextButton(onClick = onDownloadModel) {
+                    Text(stringResource(R.string.ai_summary_download_button))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { close() }) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
 @Composable
 private fun ArticleContent(
     article: Article,
     sourceUrl: String?,
     state: ArticleDetailUiState,
-    onSummarize: () -> Unit,
-    onDownloadModel: () -> Unit,
+    onSummaryAction: () -> Unit,
 ) {
     val blocks = remember(article) { ArticleContentFormatter.format(article) }
     val uriHandler = LocalUriHandler.current
@@ -313,25 +380,39 @@ private fun ArticleContent(
                 style = MaterialTheme.typography.headlineSmall,
             )
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.article_detail_date, formatDateTime(article.publishedAt)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            article.author?.let { author ->
-                Text(
-                    text = stringResource(R.string.article_detail_author, author),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            R.string.article_detail_date,
+                            formatDateTime(article.publishedAt),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    article.author?.let { author ->
+                        Text(
+                            text = stringResource(R.string.article_detail_author, author),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                IconButton(
+                    onClick = onSummaryAction,
+                    enabled = !state.summaryLoading,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_summary_sparkles),
+                        contentDescription = stringResource(summaryActionLabel(state)),
+                    )
+                }
             }
-            Spacer(Modifier.height(12.dp))
-            SummarySection(
-                state = state,
-                onSummarize = onSummarize,
-                onDownloadModel = onDownloadModel,
-            )
-            Spacer(Modifier.height(16.dp))
+            SummarySection(state = state)
             Text(
                 text = stringResource(R.string.article_detail_content_source),
                 style = MaterialTheme.typography.labelMedium,
@@ -363,79 +444,39 @@ private fun ArticleContent(
                     Text(stringResource(R.string.action_open_original))
                 }
             }
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
+/** The accessible name of the icon reflects what a tap will do next. */
+private fun summaryActionLabel(state: ArticleDetailUiState): Int = when {
+    state.summaryLoading -> R.string.ai_summary_generating
+    state.summary == null -> R.string.ai_summary_action_generate
+    state.summaryVisible -> R.string.ai_summary_action_hide
+    else -> R.string.ai_summary_action_show
+}
+
+/** Text and inline status only: every summary action now starts from the icon. */
 @Composable
-private fun SummarySection(
-    state: ArticleDetailUiState,
-    onSummarize: () -> Unit,
-    onDownloadModel: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(12.dp),
-    ) {
-        // A streamed draft replaces the cached text while generating, so the
-        // reader sees the new answer being written. When generation fails the
-        // draft is cleared and the cached summary comes back.
-        val visibleSummary = state.summaryDraft ?: state.summary
-        visibleSummary?.let { summary ->
-            Text(
-                text = stringResource(R.string.ai_summary_label),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(text = summary, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(12.dp))
-        }
-        when (val model = state.modelState) {
-            is ModelState.Downloading -> {
-                Text(
-                    text = stringResource(
-                        R.string.ai_summary_downloading,
-                        (model.bytes * 100 / model.total).toInt().coerceIn(0, 100),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { (model.bytes.toFloat() / model.total).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            ModelState.NotDownloaded, is ModelState.Failed -> {
-                Text(
-                    text = stringResource(R.string.ai_summary_download_title),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.ai_summary_download_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Button(onClick = onDownloadModel, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.ai_summary_download_button))
-                }
-                if (model is ModelState.Failed) {
-                    Spacer(Modifier.height(8.dp))
+private fun SummarySection(state: ArticleDetailUiState) {
+    val visibleText = (state.summaryDraft ?: state.summary)
+        .takeIf { state.summaryVisible }
+    if (visibleText != null || state.summaryLoading || state.summaryError != null) {
+        Column(modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(12.dp),
+            ) {
+                if (visibleText != null) {
                     Text(
-                        text = stringResource(R.string.ai_summary_download_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        text = stringResource(R.string.ai_summary_label),
+                        style = MaterialTheme.typography.labelLarge,
                     )
+                    Text(text = visibleText, style = MaterialTheme.typography.bodyMedium)
                 }
-            }
-
-            ModelState.Ready -> {
                 if (state.summaryLoading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(
@@ -454,19 +495,6 @@ private fun SummarySection(
                         text = stringResource(summaryErrorMessage(error)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                Button(
-                    onClick = onSummarize,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.summaryLoading,
-                ) {
-                    Text(
-                        stringResource(
-                            if (state.summary == null) R.string.ai_summary_button
-                            else R.string.ai_summary_retry,
-                        ),
                     )
                 }
             }
@@ -513,8 +541,10 @@ private fun ArticleDetailScreenPreview() {
             ),
             onBack = {},
             onRetry = {},
-            onSummarize = {},
+            onSummaryAction = {},
             onDownloadModel = {},
+            onCancelModelDownload = {},
+            onDismissModelDownload = {},
             onShareNormal = {},
             onShareAi = {},
             onDismissAiShareFallback = {},

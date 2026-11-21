@@ -51,7 +51,7 @@ data class ArticleEntity(
     val author: String?,
     val publishedAt: Long,
     val lastReadAt: Long?,
-    /** Regenerable AI summary cache; never supplied by the feed. */
+    /** AI-generated summary cache; never supplied by the feed. */
     val summary: String? = null,
 )
 

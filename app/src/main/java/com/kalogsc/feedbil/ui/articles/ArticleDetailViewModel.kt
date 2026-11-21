@@ -13,6 +13,7 @@ import com.kalogsc.feedbil.domain.HttpUrlValidator
 import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.model.Article
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,9 +34,12 @@ data class ArticleDetailUiState(
     val summary: String? = null,
     /** Text streamed so far; shown while generating and never cached or shared. */
     val summaryDraft: String? = null,
+    /** A cached summary starts collapsed; the icon toggles its visibility. */
+    val summaryVisible: Boolean = false,
     val summaryLoading: Boolean = false,
     val summaryError: SummaryError? = null,
     val showAiShareFallback: Boolean = false,
+    val showModelDownloadDialog: Boolean = false,
 )
 
 /**
@@ -68,10 +72,13 @@ class ArticleDetailViewModel(
 
     /**
      * Source URL waiting for the summary currently being generated. This lets
-     * "share with AI" piggyback on a generation started by the summary button
+     * "share with AI" piggyback on a generation started by the summary icon
      * instead of silently doing nothing.
      */
     private var pendingAiShareUrl: String? = null
+
+    /** Held so the download popup's Cancel action can abort an in-flight download. */
+    private var downloadJob: Job? = null
 
     init {
         load()
@@ -88,15 +95,49 @@ class ArticleDetailViewModel(
         load()
     }
 
-    fun downloadModel() {
-        val manager = modelManager ?: return
-        // The manager owns the "already downloading" guard against its own state.
-        viewModelScope.launch { manager.download() }
+    /**
+     * The single summary entry point. A stored summary is only shown or hidden —
+     * the fixed model would produce the same text again, so it is never
+     * regenerated. Without one, the action either generates or opens the model
+     * download popup.
+     */
+    fun onSummaryAction() {
+        val current = _uiState.value
+        if (current.summaryLoading) return
+        when {
+            current.summary != null ->
+                _uiState.update { it.copy(summaryVisible = !it.summaryVisible) }
+            current.modelState !is ModelState.Ready ->
+                _uiState.update { it.copy(showModelDownloadDialog = true) }
+            else -> generateSummary()
+        }
     }
 
-    fun summarize() {
-        if (_uiState.value.modelState !is ModelState.Ready) return
-        generateSummary()
+    fun downloadModel() {
+        val manager = modelManager ?: return
+        _uiState.update {
+            it.copy(showAiShareFallback = false, showModelDownloadDialog = true)
+        }
+        // Guard here too: a second tap must not replace the live job reference,
+        // or Cancel would abort nothing while the real download kept running.
+        if (downloadJob?.isActive == true) return
+        downloadJob = viewModelScope.launch {
+            manager.download()
+            downloadJob = null
+            if (manager.state.value is ModelState.Ready) {
+                _uiState.update { it.copy(showModelDownloadDialog = false) }
+            }
+        }
+    }
+
+    fun dismissModelDownloadDialog() {
+        _uiState.update { it.copy(showModelDownloadDialog = false) }
+    }
+
+    fun cancelModelDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        dismissModelDownloadDialog()
     }
 
     /** Shares the title and source URL. This action never runs inference. */
@@ -121,8 +162,8 @@ class ArticleDetailViewModel(
         val url = HttpUrlValidator.sanitize(article.link) ?: return
         if (pendingAiShareUrl != null) return
 
-        // While regenerating, the screen shows the new draft, not the cached
-        // summary, so a share request must wait for the replacement text.
+        // While generating, the screen shows the draft instead of a final
+        // summary, so a share request must wait for the finished text.
         if (current.summaryDraft == null) {
             current.summary?.let { summary ->
                 _shareContent.tryEmit(ShareContent.Ai(summary, url))
@@ -144,8 +185,9 @@ class ArticleDetailViewModel(
     }
 
     /**
-     * Runs the shared prepare/prompt/inference path for both the button and AI
-     * sharing, so the two actions always produce the same on-device summary.
+     * Runs the shared prepare/prompt/inference path for both the summary icon
+     * and AI sharing, so the two actions always produce the same on-device
+     * summary. Reveals the summary area so streaming text and errors are seen.
      */
     private fun generateSummary() {
         val current = _uiState.value
@@ -158,10 +200,13 @@ class ArticleDetailViewModel(
             return
         }
         val input = SummaryPromptBuilder.build(prepared)
-        // Keep any cached summary visible while regenerating: a failed attempt
-        // must not hide text that is still stored and still valid.
         _uiState.update {
-            it.copy(summaryLoading = true, summaryDraft = null, summaryError = null)
+            it.copy(
+                summaryLoading = true,
+                summaryVisible = true,
+                summaryDraft = null,
+                summaryError = null,
+            )
         }
         viewModelScope.launch {
             try {
@@ -201,6 +246,7 @@ class ArticleDetailViewModel(
         _uiState.update {
             it.copy(
                 summaryError = error,
+                summaryVisible = true,
                 summaryDraft = null,
                 summaryLoading = false,
                 showAiShareFallback = wasAiSharePending,
@@ -218,9 +264,11 @@ class ArticleDetailViewModel(
                 loadFailed = false,
                 summary = null,
                 summaryDraft = null,
+                summaryVisible = false,
                 summaryLoading = false,
                 summaryError = null,
                 showAiShareFallback = false,
+                showModelDownloadDialog = false,
             )
         }
         viewModelScope.launch {
@@ -232,8 +280,9 @@ class ArticleDetailViewModel(
                     }
                     return@launch
                 }
-                // The cache holds local text: show it immediately, with no model and
-                // no inference. A failed cache read must not hide the article.
+                // The cache holds local text: load it into state without inference.
+                // Visibility is controlled separately by summaryVisible. A failed
+                // cache read must not hide the article.
                 val cachedSummary = runCatching { loadSummary(articleId) }.getOrNull()
                 _uiState.update {
                     it.copy(isLoading = false, article = article, summary = cachedSummary)
