@@ -379,7 +379,6 @@ private fun ArticleContent(
                 text = article.title ?: stringResource(R.string.article_untitled),
                 style = MaterialTheme.typography.headlineSmall,
             )
-            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -413,14 +412,8 @@ private fun ArticleContent(
                 }
             }
             SummarySection(state = state)
-            Text(
-                text = stringResource(R.string.article_detail_content_source),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
             HorizontalDivider()
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(6.dp))
 
             if (blocks.isEmpty()) {
                 Text(
@@ -436,7 +429,6 @@ private fun ArticleContent(
             }
 
             if (sourceUrl != null) {
-                Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { uriHandler.openUri(sourceUrl) },
                     modifier = Modifier.fillMaxWidth(),

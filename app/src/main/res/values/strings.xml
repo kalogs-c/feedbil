@@ -76,7 +76,6 @@
     <string name="article_detail_title">Artigo</string>
     <string name="article_detail_date">Publicado em %1$s</string>
     <string name="article_detail_author">Por %1$s</string>
-    <string name="article_detail_content_source">Conteúdo fornecido pelo feed</string>
     <string name="article_detail_no_content">Este feed não forneceu texto para este artigo.</string>
     <string name="article_detail_not_found">Este artigo não existe mais.</string>
     <string name="article_detail_error_title">Não foi possível carregar o artigo</string>
