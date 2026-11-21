@@ -77,6 +77,16 @@ class ArticleRepository(
 
     suspend fun markRead(articleId: Long) = articleDao.markRead(articleId, clock())
 
+    /**
+     * Cached AI summary for the detail screen. Generation is expensive, so a
+     * stored summary is reused instead of running inference on every open.
+     */
+    suspend fun getSummary(articleId: Long): String? = articleDao.getSummary(articleId)
+
+    /** Replaces the cached summary; regeneration overwrites the previous text. */
+    suspend fun saveSummary(articleId: Long, summary: String) =
+        articleDao.saveSummary(articleId, summary)
+
     private suspend fun pruneFeed(feedId: Long) {
         articleDao.deleteExpired(feedId, RetentionPolicy.cutoffEpochMillis(clock()))
         articleDao.trimToLimit(feedId, RetentionPolicy.MAX_ARTICLES_PER_FEED)

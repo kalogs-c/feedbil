@@ -51,6 +51,8 @@ data class ArticleEntity(
     val author: String?,
     val publishedAt: Long,
     val lastReadAt: Long?,
+    /** Regenerable AI summary cache; never supplied by the feed. */
+    val summary: String? = null,
 )
 
 /** Read model for the combined article list: the article plus its feed name. */

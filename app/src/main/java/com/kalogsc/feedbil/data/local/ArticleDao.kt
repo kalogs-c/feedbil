@@ -36,6 +36,13 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE id = :id")
     suspend fun findById(id: Long): ArticleEntity?
 
+    /** Cached AI summary, or `null` when the article has none (or is gone). */
+    @Query("SELECT summary FROM articles WHERE id = :id")
+    suspend fun getSummary(id: Long): String?
+
+    @Query("UPDATE articles SET summary = :summary WHERE id = :id")
+    suspend fun saveSummary(id: Long, summary: String)
+
     @Query("SELECT COUNT(*) FROM articles WHERE feedId = :feedId")
     suspend fun countByFeed(feedId: Long): Int
 

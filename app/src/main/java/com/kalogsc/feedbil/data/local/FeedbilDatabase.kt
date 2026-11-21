@@ -11,7 +11,7 @@ import com.kalogsc.feedbil.data.local.entity.FeedEntity
  */
 @Database(
     entities = [FeedEntity::class, ArticleEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class FeedbilDatabase : RoomDatabase() {
