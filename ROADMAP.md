@@ -685,6 +685,19 @@ in a row share the tallest cell's height instead of sizing independently. All
 verification of the table layout and TalkBack descriptions is pending. Decision
 and alternatives: `DECISIONS.md`.
 
+### Post-MVP — consistent green accent (2026-11-21)
+
+The feed-list floating action button and the add-feed arrow were purple because
+`primaryContainer`/`onPrimaryContainer` were unset in the dark color scheme and
+fell back to Material 3 defaults. Every color role used by the app's components
+is now set explicitly from the palette in `Color.kt`, with `FeedbilColorScheme`
+in `Theme.kt` as the single source of truth. No screen code changed: the buttons
+already read those roles, and future configuration can swap the scheme in one
+place. A tonal-green container shade was tried first, but the FAB still looked
+different from filled buttons, so the container roles now alias the primary
+pair and all accent surfaces share one tone. Manual device verification of the
+final colors is pending. Decision and alternatives: `DECISIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
@@ -711,8 +724,9 @@ manual refresh and no background work (Milestone 4), the fixed OLED palette
 **Sharing and appearance**
 
 - Add an action to share a feed.
-- Change the primary color (currently green) and apply it consistently to every
-  colored UI element.
+- ~~Change the primary color and apply it consistently to every colored UI
+  element.~~ Implemented — see the 2026-11-21 post-MVP entry above (the palette
+  is now complete and explicit; the accent itself stays green).
 
 **Tags, filtering, and search**
 
