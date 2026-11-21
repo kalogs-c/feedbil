@@ -8,6 +8,7 @@ import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.ai.SummaryError
 import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.domain.model.Article
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -39,12 +40,16 @@ class ArticleSummaryViewModelTest {
         article: Article? = this.article,
         summarizer: ArticleSummarizer = FakeSummarizer(),
         model: FakeModelManager = FakeModelManager(ModelState.Ready),
+        cachedSummary: String? = null,
+        saveSummary: suspend (Long, String) -> Unit = { _, _ -> },
     ) = ArticleDetailViewModel(
         loadArticle = { article },
         markRead = {},
         articleId = 7L,
         summarizer = summarizer,
         modelManager = model,
+        loadSummary = { cachedSummary },
+        saveSummary = saveSummary,
     )
 
     @Test
@@ -150,6 +155,46 @@ class ArticleSummaryViewModelTest {
 
         val state = viewModel.awaitState { it.summary != null }
         assertEquals("Resumo após nova tentativa.", state.summary)
+        assertNull(state.summaryError)
+    }
+
+    @Test
+    fun `a cached summary is shown without running inference`() = runBlocking {
+        val summarizer = FakeSummarizer()
+        val viewModel = viewModel(cachedSummary = "Resumo do banco", summarizer = summarizer)
+
+        val state = viewModel.awaitState { !it.isLoading }
+
+        assertEquals("Resumo do banco", state.summary)
+        assertEquals(0, summarizer.calls)
+    }
+
+    @Test
+    fun `a successful summary is saved to the cache`() = runBlocking {
+        val saved = CompletableDeferred<Pair<Long, String>>()
+        val viewModel = viewModel(
+            summarizer = FakeSummarizer(SummaryResult.Success("Resumo gerado localmente.")),
+            saveSummary = { id, text -> saved.complete(id to text) },
+        )
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.summarize()
+
+        assertEquals(7L to "Resumo gerado localmente.", withTimeout(AWAIT_TIMEOUT_MS) { saved.await() })
+    }
+
+    @Test
+    fun `a cache write failure does not hide the summary`() = runBlocking {
+        val viewModel = viewModel(
+            summarizer = FakeSummarizer(SummaryResult.Success("Resumo gerado localmente.")),
+            saveSummary = { _, _ -> error("Disk full") },
+        )
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.summarize()
+
+        val state = viewModel.awaitState { it.summary != null }
+        assertEquals("Resumo gerado localmente.", state.summary)
         assertNull(state.summaryError)
     }
 

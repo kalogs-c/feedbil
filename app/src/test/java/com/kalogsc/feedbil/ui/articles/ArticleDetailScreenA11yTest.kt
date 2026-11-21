@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.kalogsc.feedbil.R
+import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasStateDescription
@@ -66,6 +67,52 @@ class ArticleDetailScreenA11yTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText("Texto do feed.").assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.action_open_original)).assertIsDisplayed()
+    }
+
+    @Test
+    fun cachedSummaryIsVisibleWithoutTheModel() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                summary = "Resumo salvo no banco",
+                modelState = ModelState.NotDownloaded,
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_label)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Resumo salvo no banco").assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_button)).assertIsDisplayed()
+    }
+
+    @Test
+    fun cachedSummaryIsVisibleWhileTheModelDownloads() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                summary = "Resumo salvo no banco",
+                modelState = ModelState.Downloading(bytes = 1, total = 2),
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_label)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Resumo salvo no banco").assertIsDisplayed()
+    }
+
+    @Test
+    fun cachedSummaryIsVisibleWhenTheModelDownloadFailed() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                summary = "Resumo salvo no banco",
+                modelState = ModelState.Failed,
+            ),
+        )
+
+        composeTestRule.onNodeWithText("Resumo salvo no banco").assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_failed)).assertIsDisplayed()
     }
 
     private fun render(state: ArticleDetailUiState) {

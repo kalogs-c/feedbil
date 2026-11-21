@@ -52,12 +52,14 @@ class ArticleShareViewModelTest {
         article: Article = this.article,
         summarizer: ArticleSummarizer = FakeSummarizer(),
         model: FakeModelManager = FakeModelManager(ModelState.Ready),
+        cachedSummary: String? = null,
     ) = ArticleDetailViewModel(
         loadArticle = { article },
         markRead = {},
         articleId = article.id,
         summarizer = summarizer,
         modelManager = model,
+        loadSummary = { cachedSummary },
     )
 
     @Test
@@ -139,6 +141,26 @@ class ArticleShareViewModelTest {
         assertEquals("Resumo local.", content.summary)
         assertEquals(1, summarizer.calls)
         assertFalse(viewModel.uiState.value.showAiShareFallback)
+    }
+
+    @Test
+    fun `ai share reuses a cached summary without the model`() = runBlocking {
+        val summarizer = FakeSummarizer()
+        val viewModel = viewModel(
+            summarizer = summarizer,
+            model = FakeModelManager(ModelState.NotDownloaded),
+            cachedSummary = "Resumo do banco",
+        )
+        val shares = startShareCollector(viewModel)
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.shareWithAi()
+        yield()
+
+        val content = shares.single() as ShareContent.Ai
+        assertEquals("Resumo do banco", content.summary)
+        assertEquals(SOURCE_URL, content.url)
+        assertEquals(0, summarizer.calls)
     }
 
     @Test
