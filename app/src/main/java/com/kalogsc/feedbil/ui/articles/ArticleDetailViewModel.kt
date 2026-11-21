@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,6 +48,8 @@ class ArticleDetailViewModel(
     private val articleId: Long,
     private val summarizer: ArticleSummarizer? = null,
     private val modelManager: ModelManager? = null,
+    private val loadSummary: suspend (Long) -> String? = { null },
+    private val saveSummary: suspend (Long, String) -> Unit = { _, _ -> },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -151,7 +152,9 @@ class ArticleDetailViewModel(
             return
         }
         val input = SummaryPromptBuilder.build(prepared)
-        _uiState.update { it.copy(summaryLoading = true, summary = null, summaryError = null) }
+        // Keep any cached summary visible while regenerating: a failed attempt
+        // must not hide text that is still stored and still valid.
+        _uiState.update { it.copy(summaryLoading = true, summaryError = null) }
         viewModelScope.launch {
             try {
                 when (val result = activeSummarizer.summarize(input)) {
@@ -166,9 +169,14 @@ class ArticleDetailViewModel(
         }
     }
 
-    private fun setSummarySuccess(text: String) {
-        if (!viewModelScope.isActive) return
+    private suspend fun setSummarySuccess(text: String) {
         _uiState.update { it.copy(summary = text, summaryLoading = false) }
+        // Leaving the screen clears this ViewModel's scope, so the cache write
+        // must happen even if cancellation arrives after inference finished.
+        // A storage failure is swallowed: reading and sharing still work.
+        withContext(NonCancellable) {
+            runCatching { saveSummary(articleId, text) }
+        }
         pendingAiShareUrl?.let { url ->
             pendingAiShareUrl = null
             _shareContent.tryEmit(ShareContent.Ai(text, url))
@@ -180,7 +188,6 @@ class ArticleDetailViewModel(
         pendingAiShareUrl = null
         _uiState.update {
             it.copy(
-                summary = null,
                 summaryError = error,
                 summaryLoading = false,
                 showAiShareFallback = wasAiSharePending,
@@ -211,7 +218,12 @@ class ArticleDetailViewModel(
                     }
                     return@launch
                 }
-                _uiState.update { it.copy(isLoading = false, article = article) }
+                // The cache holds local text: show it immediately, with no model and
+                // no inference. A failed cache read must not hide the article.
+                val cachedSummary = runCatching { loadSummary(articleId) }.getOrNull()
+                _uiState.update {
+                    it.copy(isLoading = false, article = article, summary = cachedSummary)
+                }
                 // Finishing this write matters for retention and read state, even if the
                 // user taps back immediately and clears this ViewModel's scope.
                 runCatching {

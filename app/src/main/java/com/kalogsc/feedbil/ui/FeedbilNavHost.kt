@@ -86,6 +86,8 @@ fun FeedbilNavHost(
                     articleId = articleId,
                     summarizer = container.articleSummarizer,
                     modelManager = container.modelManager,
+                    loadSummary = container.articleRepository::getSummary,
+                    saveSummary = container.articleRepository::saveSummary,
                 )
             }
             ArticleDetailRoute(

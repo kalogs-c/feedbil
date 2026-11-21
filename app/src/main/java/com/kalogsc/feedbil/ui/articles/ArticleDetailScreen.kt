@@ -400,6 +400,17 @@ private fun SummarySection(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(12.dp),
     ) {
+        // A cached summary is local text and needs no model, so it stays visible
+        // even while the model is missing or downloading.
+        state.summary?.let { summary ->
+            Text(
+                text = stringResource(R.string.ai_summary_label),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(text = summary, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(12.dp))
+        }
         when (val model = state.modelState) {
             is ModelState.Downloading -> {
                 Text(
@@ -442,15 +453,6 @@ private fun SummarySection(
             }
 
             ModelState.Ready -> {
-                state.summary?.let { summary ->
-                    Text(
-                        text = stringResource(R.string.ai_summary_label),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(text = summary, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(12.dp))
-                }
                 if (state.summaryLoading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(
