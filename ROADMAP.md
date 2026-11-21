@@ -726,6 +726,21 @@ generation, cache or sharing behavior changed. Decision and alternatives:
 `DECISIONS.md`. Manual device verification of the spinner and TalkBack is
 pending.
 
+### Post-MVP — group articles by date in the list (2026-11-21)
+
+The combined article list is now split into day sections in the style of a
+Nubank card list: a sticky header ("Hoje", "Ontem", or a weekday name such as
+"Segunda") sits above a rounded card containing that day's articles. Grouping
+is derived in the UI by a pure `groupArticlesByDate` helper from the already
+date-ordered repository flow, so no ViewModel, Room, or schema change was
+needed. Rows keep their full date in the subtitle. Future-dated articles are
+clamped to "Hoje" so a misconfigured feed cannot produce a stray weekday
+header. Row titles use a tighter 20.sp line height and a 4.dp gap above the
+subtitle, both set locally in `ArticleRow` so the article reader's typography
+is unchanged. All 286 JVM tests pass and the debug APK assembles. Manual
+device verification of the sticky header and card appearance is pending.
+Decision and alternatives: `DECISIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
@@ -741,7 +756,9 @@ regeneration — see the 2026-11-21 sparkles-icon entry above.
 - Show "Feedbil" instead of "Artigos" in the article list top bar.
 - Show an end-of-news indicator when the reader reaches the last article.
 - Replace the refresh button with pull-to-refresh.
-- Group articles by date in the list, in the style of a Nubank card section.
+- ~~Group articles by date in the list, in the style of a Nubank card section.~~
+  Implemented — see the 2026-11-21 post-MVP entry above (sticky day headers
+  with a rounded card per day).
 - ~~Render HTML tables in article content.~~ Implemented — see the
   2026-11-21 post-MVP entry above (tables plus heading/list/quote styling).
 - Add infinite scroll that loads more articles as the user scrolls.

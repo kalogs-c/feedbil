@@ -139,3 +139,13 @@ issues only; it is not a roadmap. Update it as milestones complete.
   signed with a self-signed key held in Actions secrets, not reviewed by
   Google Play. If that key is lost or rotated, users must uninstall before
   installing a build signed with a different key.
+- Article day-group headers are computed from the current local date when the
+  list recomposes. An app left open across local midnight keeps the previous
+  "Hoje"/"Ontem"/weekday labels until the list recomposes (for example after a
+  refresh or navigation).
+- A day section's rows are composed together inside one rounded card, so the
+  list is lazy per day rather than per row. The 7-day retention limit keeps the
+  number of sections small, but a single very busy day renders all of its rows
+  at once. Header text, card content and heading semantics are checked in
+  Robolectric Compose tests, but pinning and appearance need a visual device
+  check.
