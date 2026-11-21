@@ -726,6 +726,28 @@ generation, cache or sharing behavior changed. Decision and alternatives:
 `DECISIONS.md`. Manual device verification of the spinner and TalkBack is
 pending.
 
+### Post-MVP — shorter AI-share summary with a streaming preview (2026-11-21)
+
+There are now two on-device prompts: the reading summary keeps its ≤3-sentence
+instruction and 200-token cap, while a new sharing prompt asks for one direct
+sentence of at most 15 words with a 40-token cap. `SummaryInput.maxOutputTokens`
+carries the cap into LiteRT. AI sharing generates its own short summary instead
+of reusing the cached reading summary; that text lives only in the article
+screen's memory, so no schema or migration changed.
+
+The "Compartilhar com resumo de IA" dropdown item now has a right-aligned
+sparkles icon that becomes a loading indicator while generation starts. The
+first streamed token opens a read-only preview popup showing the exact text to
+be sent (short summary, blank line, source URL); the "Compartilhar" button stays
+disabled until generation finishes, and "Cancelar" aborts it. Normal sharing is
+unchanged and still opens the chooser immediately. A failed share generation
+closes the preview and offers the existing fallback dialog.
+
+All 293 JVM tests pass and both debug and release APKs assemble. Manual device
+verification of the menu icon, streaming cadence, popup layout and TalkBack
+behavior is pending. Decision, superseded choices and alternatives:
+`DECISIONS.md`; new limitation: `LIMITATIONS.md`.
+
 ### Post-MVP — group articles by date in the list (2026-11-21)
 
 The combined article list is now split into day sections in the style of a

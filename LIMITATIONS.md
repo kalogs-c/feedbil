@@ -92,9 +92,9 @@ issues only; it is not a roadmap. Update it as milestones complete.
   by an older model would not be regenerated automatically if the app ever
   used a different model. Since summaries are never regenerated, changing the
   model would require clearing the stored value (or a future migration). Cached
-  text is hidden until the user taps the sparkles icon. AI sharing reuses it
-  even when the model is absent and even while it is hidden; the cached text is
-  never re-checked for correctness. A failed cache write is silent: the generated
+  text is hidden until the user taps the sparkles icon. AI sharing does not
+  reuse it: a separate short summary is generated with the sharing prompt. A
+  failed cache write is silent: the generated
   text is still shown for the current screen, but the next open falls back to
   generation.
 - Shared AI text contains only the summary and the source URL, with no
@@ -103,6 +103,15 @@ issues only; it is not a roadmap. Update it as milestones complete.
   see `DECISIONS.md`).
 - Share actions are hidden when the article's feed link is not a valid
   `http(s)` URL, because only such URLs are opened or shared.
+- AI sharing generates a second, shorter summary with its own prompt (one
+  sentence, at most 15 words, 40 output tokens). It is kept only in the article
+  screen's memory: the first AI share on a freshly opened article needs the model
+  and a new inference even when the reading summary is cached in the database,
+  and leaving the screen discards it.
+- The AI-share preview is read-only and its share button is disabled while the
+  short summary streams, so only final text can be sent. Cancel aborts generation
+  and a failure closes the preview in favor of the fallback dialog. If the app is
+  backgrounded before confirmation, no preview or chooser is restored.
 - If the app is backgrounded while AI-share inference is running, the share
   is not opened when inference finishes. Collection is limited to RESUMED
   to avoid starting an activity from the background, and share events are
