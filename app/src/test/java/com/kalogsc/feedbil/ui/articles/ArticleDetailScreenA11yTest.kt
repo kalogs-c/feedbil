@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.ui.articles
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -113,6 +114,40 @@ class ArticleDetailScreenA11yTest {
 
         composeTestRule.onNodeWithText("Resumo salvo no banco").assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_failed)).assertIsDisplayed()
+    }
+
+    @Test
+    fun streamedDraftIsVisibleWhileGenerating() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                summaryDraft = "Resumo em escrita",
+                summaryLoading = true,
+                modelState = ModelState.Ready,
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_label)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Resumo em escrita").assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_generating)).assertIsDisplayed()
+    }
+
+    @Test
+    fun streamedDraftReplacesTheCachedSummary() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                summary = "Resumo antigo",
+                summaryDraft = "Resumo novo",
+                summaryLoading = true,
+                modelState = ModelState.Ready,
+            ),
+        )
+
+        composeTestRule.onNodeWithText("Resumo novo").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Resumo antigo").assertIsNotDisplayed()
     }
 
     private fun render(state: ArticleDetailUiState) {

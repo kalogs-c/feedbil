@@ -400,9 +400,11 @@ private fun SummarySection(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(12.dp),
     ) {
-        // A cached summary is local text and needs no model, so it stays visible
-        // even while the model is missing or downloading.
-        state.summary?.let { summary ->
+        // A streamed draft replaces the cached text while generating, so the
+        // reader sees the new answer being written. When generation fails the
+        // draft is cleared and the cached summary comes back.
+        val visibleSummary = state.summaryDraft ?: state.summary
+        visibleSummary?.let { summary ->
             Text(
                 text = stringResource(R.string.ai_summary_label),
                 style = MaterialTheme.typography.labelLarge,

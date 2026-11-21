@@ -1,5 +1,7 @@
 package com.kalogsc.feedbil.ai
 
+import kotlinx.coroutines.flow.Flow
+
 /**
  * The text sent to the on-device model. Keeping the runtime behind this small
  * interface lets the article screen use a fake in tests and keeps LiteRT-LM
@@ -19,12 +21,23 @@ enum class SummaryError {
     INFERENCE_FAILED,
 }
 
+/**
+ * One emission in a summary generation. [InProgress] carries the text produced
+ * so far so the screen can reveal it as the model writes; [Success] and
+ * [Failure] are terminal and are the only values that may be cached or shared.
+ */
 sealed interface SummaryResult {
+    data class InProgress(val text: String) : SummaryResult
     data class Success(val text: String) : SummaryResult
     data class Failure(val error: SummaryError) : SummaryResult
 }
 
-/** Runs inference locally; implementations must never send text to a service. */
+/**
+ * Runs inference locally; implementations must never send text to a service.
+ *
+ * The returned Flow is cold: collecting it starts inference, so callers must
+ * collect exactly once per summary rather than observe it directly from the UI.
+ */
 interface ArticleSummarizer {
-    suspend fun summarize(input: SummaryInput): SummaryResult
+    fun summarize(input: SummaryInput): Flow<SummaryResult>
 }

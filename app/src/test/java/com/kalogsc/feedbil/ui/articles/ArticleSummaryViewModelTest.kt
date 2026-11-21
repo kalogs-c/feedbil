@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.ui.articles
 
 import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.ai.ArticleSummarizer
+import com.kalogsc.feedbil.ai.DeferredSummarizer
 import com.kalogsc.feedbil.ai.FakeModelManager
 import com.kalogsc.feedbil.ai.FakeSummarizer
 import com.kalogsc.feedbil.ai.ModelState
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -196,6 +198,62 @@ class ArticleSummaryViewModelTest {
         val state = viewModel.awaitState { it.summary != null }
         assertEquals("Resumo gerado localmente.", state.summary)
         assertNull(state.summaryError)
+    }
+
+    @Test
+    fun `streamed text is exposed as a draft and replaced by the final summary`() = runBlocking {
+        val summarizer = DeferredSummarizer(partial = "Resumo em escrita")
+        val viewModel = viewModel(summarizer = summarizer)
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.summarize()
+
+        val streaming = viewModel.awaitState { it.summaryDraft != null }
+        assertEquals("Resumo em escrita", streaming.summaryDraft)
+        assertNull(streaming.summary)
+        assertTrue(streaming.summaryLoading)
+
+        summarizer.result.complete(SummaryResult.Success("Resumo final."))
+
+        val done = viewModel.awaitState { it.summary != null }
+        assertEquals("Resumo final.", done.summary)
+        assertNull(done.summaryDraft)
+        assertFalse(done.summaryLoading)
+    }
+
+    @Test
+    fun `only the final text is cached, not the streamed draft`() = runBlocking {
+        val saved = CompletableDeferred<String>()
+        val summarizer = DeferredSummarizer(partial = "Resumo parcial")
+        val viewModel = viewModel(
+            summarizer = summarizer,
+            saveSummary = { _, text -> saved.complete(text) },
+        )
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.summarize()
+        viewModel.awaitState { it.summaryDraft != null }
+        assertTrue(saved.isActive)
+
+        summarizer.result.complete(SummaryResult.Success("Resumo final."))
+
+        assertEquals("Resumo final.", withTimeout(AWAIT_TIMEOUT_MS) { saved.await() })
+    }
+
+    @Test
+    fun `a failed generation clears the draft and keeps the cached summary`() = runBlocking {
+        val summarizer = DeferredSummarizer(partial = "Resumo parcial")
+        val viewModel = viewModel(summarizer = summarizer, cachedSummary = "Resumo antigo")
+        viewModel.awaitState { !it.isLoading && it.summary == "Resumo antigo" }
+
+        viewModel.summarize()
+        viewModel.awaitState { it.summaryDraft != null }
+
+        summarizer.result.complete(SummaryResult.Failure(SummaryError.INFERENCE_FAILED))
+
+        val state = viewModel.awaitState { it.summaryError != null }
+        assertNull(state.summaryDraft)
+        assertEquals("Resumo antigo", state.summary)
     }
 
     private suspend fun ArticleDetailViewModel.awaitState(

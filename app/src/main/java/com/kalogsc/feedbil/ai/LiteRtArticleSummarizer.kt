@@ -9,10 +9,12 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -20,6 +22,9 @@ import java.io.File
  * so one instance is kept for the lifetime of this object and reused; the
  * mutex keeps native calls serialized. Native work runs off the main thread
  * and no article text ever leaves the device.
+ *
+ * Dispatcher changes use flowOn rather than withContext so emits stay in the
+ * flow's own context, as required by Flow's context-preservation invariant.
  */
 class LiteRtArticleSummarizer(
     private val modelPath: String,
@@ -28,13 +33,14 @@ class LiteRtArticleSummarizer(
     private val mutex = Mutex()
     private var engine: Engine? = null
 
-    override suspend fun summarize(input: SummaryInput): SummaryResult = mutex.withLock {
-        withContext(Dispatchers.Default) {
+    override fun summarize(input: SummaryInput): Flow<SummaryResult> = flow {
+        mutex.withLock {
             var phase = Phase.LOADING_MODEL
             var conversation: Conversation? = null
             try {
                 if (!File(modelPath).isFile) {
-                    return@withContext SummaryResult.Failure(SummaryError.MODEL_UNAVAILABLE)
+                    emit(SummaryResult.Failure(SummaryError.MODEL_UNAVAILABLE))
+                    return@withLock
                 }
                 val activeEngine = engine ?: createEngine().also { engine = it }
                 phase = Phase.GENERATING
@@ -46,29 +52,39 @@ class LiteRtArticleSummarizer(
                     ),
                 )
                 val response = StringBuilder()
+                var lastCleaned = ""
                 try {
-                    conversation.sendMessageAsync(input.prompt).collect { response.append(it) }
+                    conversation.sendMessageAsync(input.prompt).collect { token ->
+                        response.append(token)
+                        // Clean every partial with the same function used for the
+                        // final text: the stream needs no visible cleanup at the
+                        // end and the last InProgress equals the Success text.
+                        val partial = cleanOutput(response.toString())
+                        lastCleaned = partial
+                        if (partial.isNotEmpty()) {
+                            emit(SummaryResult.InProgress(partial))
+                        }
+                    }
                 } catch (cancellation: CancellationException) {
                     // The runtime's Flow does not cancel native generation on its own.
                     runCatching { conversation.cancelProcess() }
                     throw cancellation
                 }
-                val cleaned = cleanOutput(response.toString())
-                if (cleaned.isEmpty()) {
-                    SummaryResult.Failure(SummaryError.EMPTY_OUTPUT)
+                if (lastCleaned.isEmpty()) {
+                    emit(SummaryResult.Failure(SummaryError.EMPTY_OUTPUT))
                 } else {
-                    SummaryResult.Success(cleaned)
+                    emit(SummaryResult.Success(lastCleaned))
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
                 // Errors (native ABI, OOM) are as real a failure here as exceptions.
-                SummaryResult.Failure(classify(error, phase))
+                emit(SummaryResult.Failure(classify(error, phase)))
             } finally {
                 conversation?.let { runCatching { it.close() } }
             }
         }
-    }
+    }.flowOn(Dispatchers.Default)
 
     private fun createEngine(): Engine {
         val created = Engine(EngineConfig(modelPath = modelPath, backend = Backend.CPU()))
@@ -96,7 +112,7 @@ class LiteRtArticleSummarizer(
         }
     }
 
-    private fun cleanOutput(text: String): String {
+    internal fun cleanOutput(text: String): String {
         var cleaned = text.trim()
         var stripped = true
         while (stripped) {

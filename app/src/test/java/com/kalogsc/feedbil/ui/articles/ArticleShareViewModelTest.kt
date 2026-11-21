@@ -2,15 +2,14 @@ package com.kalogsc.feedbil.ui.articles
 
 import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.ai.ArticleSummarizer
+import com.kalogsc.feedbil.ai.DeferredSummarizer
 import com.kalogsc.feedbil.ai.FakeModelManager
 import com.kalogsc.feedbil.ai.FakeSummarizer
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.ai.SummaryError
-import com.kalogsc.feedbil.ai.SummaryInput
 import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.model.Article
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -203,7 +202,8 @@ class ArticleShareViewModelTest {
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
         viewModel.summarize()
-        viewModel.awaitState { it.summaryLoading }
+        val streaming = viewModel.awaitState { it.summaryDraft != null }
+        assertEquals("Resumo parcial", streaming.summaryDraft)
 
         viewModel.shareWithAi()
         yield()
@@ -215,6 +215,28 @@ class ArticleShareViewModelTest {
 
         val content = shares.single() as ShareContent.Ai
         assertEquals("Resumo em andamento.", content.summary)
+        assertEquals(1, summarizer.calls)
+    }
+
+    @Test
+    fun `ai share during a streaming regeneration waits for the new summary`() = runBlocking {
+        val summarizer = DeferredSummarizer()
+        val viewModel = viewModel(summarizer = summarizer, cachedSummary = "Resumo antigo")
+        val shares = startShareCollector(viewModel)
+        viewModel.awaitState { !it.isLoading && it.summary == "Resumo antigo" }
+
+        viewModel.summarize()
+        viewModel.awaitState { it.summaryDraft != null }
+
+        viewModel.shareWithAi()
+        yield()
+        assertTrue(shares.isEmpty())
+
+        summarizer.result.complete(SummaryResult.Success("Resumo novo."))
+        yield()
+
+        val content = shares.single() as ShareContent.Ai
+        assertEquals("Resumo novo.", content.summary)
         assertEquals(1, summarizer.calls)
     }
 
@@ -370,17 +392,6 @@ class ArticleShareViewModelTest {
     private suspend fun ArticleDetailViewModel.awaitState(
         predicate: (ArticleDetailUiState) -> Boolean,
     ): ArticleDetailUiState = withTimeout(AWAIT_TIMEOUT_MS) { uiState.first(predicate) }
-
-    /** Holds a generation open so a share request can arrive while it runs. */
-    private class DeferredSummarizer : ArticleSummarizer {
-        val result = CompletableDeferred<SummaryResult>()
-        var calls = 0
-
-        override suspend fun summarize(input: SummaryInput): SummaryResult {
-            calls++
-            return result.await()
-        }
-    }
 
     private companion object {
         const val SOURCE_URL = "https://example.com/story"

@@ -31,6 +31,8 @@ data class ArticleDetailUiState(
     val loadFailed: Boolean = false,
     val modelState: ModelState = ModelState.NotDownloaded,
     val summary: String? = null,
+    /** Text streamed so far; shown while generating and never cached or shared. */
+    val summaryDraft: String? = null,
     val summaryLoading: Boolean = false,
     val summaryError: SummaryError? = null,
     val showAiShareFallback: Boolean = false,
@@ -119,9 +121,13 @@ class ArticleDetailViewModel(
         val url = HttpUrlValidator.sanitize(article.link) ?: return
         if (pendingAiShareUrl != null) return
 
-        current.summary?.let { summary ->
-            _shareContent.tryEmit(ShareContent.Ai(summary, url))
-            return
+        // While regenerating, the screen shows the new draft, not the cached
+        // summary, so a share request must wait for the replacement text.
+        if (current.summaryDraft == null) {
+            current.summary?.let { summary ->
+                _shareContent.tryEmit(ShareContent.Ai(summary, url))
+                return
+            }
         }
         if (current.modelState !is ModelState.Ready || summarizer == null) {
             _uiState.update { it.copy(showAiShareFallback = true) }
@@ -154,12 +160,18 @@ class ArticleDetailViewModel(
         val input = SummaryPromptBuilder.build(prepared)
         // Keep any cached summary visible while regenerating: a failed attempt
         // must not hide text that is still stored and still valid.
-        _uiState.update { it.copy(summaryLoading = true, summaryError = null) }
+        _uiState.update {
+            it.copy(summaryLoading = true, summaryDraft = null, summaryError = null)
+        }
         viewModelScope.launch {
             try {
-                when (val result = activeSummarizer.summarize(input)) {
-                    is SummaryResult.Success -> setSummarySuccess(result.text)
-                    is SummaryResult.Failure -> setSummaryFailure(result.error)
+                activeSummarizer.summarize(input).collect { result ->
+                    when (result) {
+                        is SummaryResult.InProgress ->
+                            _uiState.update { it.copy(summaryDraft = result.text) }
+                        is SummaryResult.Success -> setSummarySuccess(result.text)
+                        is SummaryResult.Failure -> setSummaryFailure(result.error)
+                    }
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -170,7 +182,7 @@ class ArticleDetailViewModel(
     }
 
     private suspend fun setSummarySuccess(text: String) {
-        _uiState.update { it.copy(summary = text, summaryLoading = false) }
+        _uiState.update { it.copy(summary = text, summaryDraft = null, summaryLoading = false) }
         // Leaving the screen clears this ViewModel's scope, so the cache write
         // must happen even if cancellation arrives after inference finished.
         // A storage failure is swallowed: reading and sharing still work.
@@ -189,6 +201,7 @@ class ArticleDetailViewModel(
         _uiState.update {
             it.copy(
                 summaryError = error,
+                summaryDraft = null,
                 summaryLoading = false,
                 showAiShareFallback = wasAiSharePending,
             )
@@ -204,6 +217,7 @@ class ArticleDetailViewModel(
                 notFound = false,
                 loadFailed = false,
                 summary = null,
+                summaryDraft = null,
                 summaryLoading = false,
                 summaryError = null,
                 showAiShareFallback = false,

@@ -1,8 +1,11 @@
 package com.kalogsc.feedbil.ai
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -13,10 +16,24 @@ internal class FakeSummarizer(
     var calls = 0
     var lastInput: SummaryInput? = null
 
-    override suspend fun summarize(input: SummaryInput): SummaryResult {
+    override fun summarize(input: SummaryInput): Flow<SummaryResult> = flow {
         calls++
         lastInput = input
-        return result
+        emit(result)
+    }
+}
+
+/** Holds a generation open so a test can observe streaming and late events. */
+internal class DeferredSummarizer(
+    private val partial: String = "Resumo parcial",
+) : ArticleSummarizer {
+    val result = CompletableDeferred<SummaryResult>()
+    var calls = 0
+
+    override fun summarize(input: SummaryInput): Flow<SummaryResult> = flow {
+        calls++
+        emit(SummaryResult.InProgress(partial))
+        emit(result.await())
     }
 }
 
