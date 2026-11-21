@@ -274,6 +274,7 @@ class FeedFormViewModelTest {
         viewModel.advanceToNameStep()
 
         viewModel.save()
+        viewModel.awaitState { it.saved }
 
         assertEquals("X".repeat(FeedInputValidator.MAX_NAME_LENGTH), repository.getAll().single().name)
     }
