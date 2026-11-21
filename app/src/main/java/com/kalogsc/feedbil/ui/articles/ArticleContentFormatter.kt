@@ -13,10 +13,36 @@ import com.kalogsc.feedbil.domain.model.Article
 sealed interface ArticleBlock {
     data class Paragraph(val text: AnnotatedString) : ArticleBlock
     data class Image(val url: String, val alt: String? = null) : ArticleBlock
+    data class Heading(val text: AnnotatedString, val level: Int) : ArticleBlock
+    data class ListItem(val text: AnnotatedString, val ordered: Boolean, val index: Int) : ArticleBlock
+    data class Quote(val text: AnnotatedString) : ArticleBlock
+    data class Table(val caption: AnnotatedString?, val rows: List<Row>) : ArticleBlock {
+        data class Row(val cells: List<Cell>, val isHeader: Boolean = false)
+        data class Cell(val text: AnnotatedString, val isHeader: Boolean = false)
+    }
 }
 
 /**
- * Turns the HTML supplied by a feed into Compose text and image blocks.
+ * The text a block contributes to the AI prompt. Images have no feed-provided
+ * text (alt text is a description, not article content), so they contribute
+ * nothing; table cells are joined so their content is not lost from summaries.
+ */
+fun ArticleBlock.plainText(): String = when (this) {
+    is ArticleBlock.Paragraph -> text.text
+    is ArticleBlock.Image -> ""
+    is ArticleBlock.Heading -> text.text
+    is ArticleBlock.ListItem -> text.text
+    is ArticleBlock.Quote -> text.text
+    is ArticleBlock.Table -> buildString {
+        caption?.let { append(it.text).append('\n') }
+        rows.joinTo(this, separator = "\n") { row ->
+            row.cells.joinToString(" | ") { it.text.text }
+        }
+    }
+}
+
+/**
+ * Turns the HTML supplied by a feed into Compose text, image and table blocks.
  *
  * Feed content is untrusted: scripts, styles, iframes and every non-http(s)
  * URL are dropped. Only a small set of formatting tags is kept. The parser is
@@ -27,6 +53,16 @@ sealed interface ArticleBlock {
 object ArticleContentFormatter {
 
     private const val MAX_HTML_CHARS = 200_000
+    private const val MAX_TABLE_ROWS = 50
+    private const val MAX_TABLE_COLUMNS = 20
+
+    /** The structured block currently receiving text, if any. */
+    private sealed interface ActiveBlock {
+        data object Text : ActiveBlock
+        data class Heading(val level: Int) : ActiveBlock
+        data class ListItem(val ordered: Boolean, val index: Int) : ActiveBlock
+        data object Quote : ActiveBlock
+    }
 
     private val tagName = Regex("</?([A-Za-z][A-Za-z0-9:-]*)")
     private val whitespace = Regex("\\s+")
@@ -34,9 +70,12 @@ object ArticleContentFormatter {
     private val skippedTags = setOf(
         "script", "style", "iframe", "noscript", "svg", "object", "embed", "form",
     )
+    private val headingTags = setOf("h1", "h2", "h3", "h4", "h5", "h6")
     private val paragraphTags = setOf(
-        "p", "div", "li", "ul", "ol", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6",
-        "table", "tr", "section", "article", "figure", "figcaption",
+        "p", "div", "section", "article", "figure", "figcaption",
+    )
+    private val tableTags = setOf(
+        "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption",
     )
     private val skippedCloseTags = skippedTags.associateWith {
         Regex("""(?i)</\s*$it\s*>""")
@@ -55,10 +94,74 @@ object ArticleContentFormatter {
         val source = html.take(MAX_HTML_CHARS)
         val blocks = mutableListOf<ArticleBlock>()
         var paragraph = Paragraph()
+        var table: TableBuilder? = null
+        var activeBlock: ActiveBlock = ActiveBlock.Text
+        val listStack = ArrayDeque<ListState>()
 
+        /** Inline formatting applies to the cell/caption when inside a table. */
+        fun activeParagraph(): Paragraph = table?.activeParagraph() ?: paragraph
+
+        /**
+         * Emits the accumulated text as whichever block is open. Block-level
+         * tags inside a heading/list item/quote call this too, so the block
+         * type is preserved instead of falling back to a plain paragraph.
+         */
         fun finishParagraph() {
-            paragraph.toAnnotatedString()?.let { blocks += ArticleBlock.Paragraph(it) }
+            paragraph.toAnnotatedString()?.let { text ->
+                blocks += when (val block = activeBlock) {
+                    ActiveBlock.Text -> ArticleBlock.Paragraph(text)
+                    is ActiveBlock.Heading -> ArticleBlock.Heading(text, block.level)
+                    is ActiveBlock.ListItem -> ArticleBlock.ListItem(text, block.ordered, block.index)
+                    ActiveBlock.Quote -> ArticleBlock.Quote(text)
+                }
+            }
             paragraph = Paragraph()
+        }
+
+        fun closeActiveBlock() {
+            finishParagraph()
+            activeBlock = ActiveBlock.Text
+        }
+
+        fun finishTable() {
+            table?.finish()?.let { blocks += it }
+            table = null
+        }
+
+        fun handleTableTag(name: String, closing: Boolean) {
+            val current = table
+            if (name == "table") {
+                when {
+                    closing && current != null && current.nestedDepth > 0 -> current.nestedDepth--
+                    closing -> finishTable()
+                    current == null -> {
+                        finishParagraph()
+                        activeBlock = ActiveBlock.Text
+                        table = TableBuilder()
+                    }
+                    current.isInsideCell() -> current.nestedDepth++
+                    else -> {
+                        // A sibling table with a missing closing tag: start fresh.
+                        finishTable()
+                        finishParagraph()
+                        activeBlock = ActiveBlock.Text
+                        table = TableBuilder()
+                    }
+                }
+                return
+            }
+            // Nested table markup is flattened into the surrounding cell text.
+            val builder = current ?: return
+            if (builder.nestedDepth > 0) return
+            when (name) {
+                "thead", "tbody", "tfoot" -> builder.inHead = !closing && name == "thead"
+                "caption" -> {
+                    builder.finishCaption()
+                    if (!closing) builder.inCaption = true
+                }
+                "tr" -> if (closing) builder.finishRow() else builder.startRow(builder.inHead)
+                "th", "td" -> if (closing) builder.finishCell() else builder.startCell(name == "th")
+            }
         }
 
         var index = 0
@@ -66,14 +169,14 @@ object ArticleContentFormatter {
             if (source[index] != '<') {
                 val next = source.indexOf('<', index).let { if (it < 0) source.length else it }
                 val text = decodeEntities(source.substring(index, next)).replace(whitespace, " ")
-                if (text.isNotEmpty()) paragraph.append(text)
+                if (text.isNotEmpty()) activeParagraph().append(text)
                 index = next
                 continue
             }
 
             val tagEnd = findTagEnd(source, index)
             if (tagEnd < 0) {
-                paragraph.append("<")
+                activeParagraph().append("<")
                 index++
                 continue
             }
@@ -83,7 +186,7 @@ object ArticleContentFormatter {
 
             val nameMatch = tagName.find(rawTag)
             if (nameMatch == null) {
-                paragraph.append(decodeEntities(rawTag))
+                activeParagraph().append(decodeEntities(rawTag))
                 continue
             }
 
@@ -93,7 +196,7 @@ object ArticleContentFormatter {
                     index = skipSkippedContent(source, index, rawTag, name)
                 }
 
-                "img" -> if (!closing) {
+                "img" -> if (!closing && table == null) {
                     val src = HttpUrlValidator.sanitize(decodeEntities(attribute(rawTag, srcAttribute)))
                     if (src != null) {
                         val alt = decodeEntities(attribute(rawTag, altAttribute))
@@ -104,26 +207,78 @@ object ArticleContentFormatter {
                     }
                 }
 
-                "br" -> paragraph.append("\n")
-                in paragraphTags -> finishParagraph()
+                "br" -> activeParagraph().append("\n")
+
+                in tableTags -> handleTableTag(name, closing)
+
+                in headingTags -> if (table == null) {
+                    if (closing) {
+                        closeActiveBlock()
+                    } else {
+                        closeActiveBlock()
+                        activeBlock = ActiveBlock.Heading(name[1] - '0')
+                    }
+                }
+
+                "ul", "ol" -> if (table == null) {
+                    if (closing) {
+                        closeActiveBlock()
+                        if (listStack.isNotEmpty()) listStack.removeLast()
+                    } else {
+                        listStack.addLast(ListState(name == "ol"))
+                    }
+                }
+
+                "li" -> if (table == null) {
+                    if (closing) {
+                        closeActiveBlock()
+                    } else {
+                        closeActiveBlock()
+                        val state = listStack.lastOrNull()
+                        state?.let { it.index += 1 }
+                        activeBlock = ActiveBlock.ListItem(
+                            ordered = state?.ordered ?: false,
+                            index = state?.index ?: 1,
+                        )
+                    }
+                }
+
+                "blockquote" -> if (table == null) {
+                    if (closing) {
+                        if (activeBlock is ActiveBlock.Quote) closeActiveBlock()
+                    } else {
+                        closeActiveBlock()
+                        activeBlock = ActiveBlock.Quote
+                    }
+                }
+
+                in paragraphTags -> {
+                    if (table == null) finishParagraph()
+                    else table?.markBlockBoundary()
+                }
+
                 "b", "strong" -> {
-                    paragraph.flushRun()
-                    paragraph.bold = !closing
+                    val target = activeParagraph()
+                    target.flushRun()
+                    target.bold = !closing
                 }
 
                 "i", "em" -> {
-                    paragraph.flushRun()
-                    paragraph.italic = !closing
+                    val target = activeParagraph()
+                    target.flushRun()
+                    target.italic = !closing
                 }
 
                 "u" -> {
-                    paragraph.flushRun()
-                    paragraph.underline = !closing
+                    val target = activeParagraph()
+                    target.flushRun()
+                    target.underline = !closing
                 }
 
                 "a" -> {
-                    paragraph.flushRun()
-                    paragraph.link = if (closing) null else {
+                    val target = activeParagraph()
+                    target.flushRun()
+                    target.link = if (closing) null else {
                         HttpUrlValidator.sanitize(decodeEntities(attribute(rawTag, hrefAttribute)))
                     }
                 }
@@ -132,6 +287,7 @@ object ArticleContentFormatter {
             }
         }
 
+        finishTable()
         finishParagraph()
         return blocks
     }
@@ -240,6 +396,10 @@ object ArticleContentFormatter {
             run.append(text)
         }
 
+        fun appendBlockSeparator() {
+            if (run.isNotEmpty() && !run.last().isWhitespace()) run.append('\n')
+        }
+
         fun flushRun() {
             if (run.isEmpty()) return
             val start = builder.length
@@ -262,6 +422,84 @@ object ArticleContentFormatter {
             val trailing = full.text.takeLastWhile { it.isWhitespace() }.length
             if (leading + trailing >= full.text.length) return null
             return full.subSequence(leading, full.text.length - trailing)
+        }
+    }
+
+    private class ListState(val ordered: Boolean) {
+        var index = 0
+    }
+
+    /** Collects rows and cells while a `<table>` is open. */
+    private class TableBuilder {
+        var caption: AnnotatedString? = null
+            private set
+        var inCaption = false
+        var inHead = false
+        var nestedDepth = 0
+
+        private var captionParagraph = Paragraph()
+        private val strayParagraph = Paragraph()
+        private val rows = mutableListOf<ArticleBlock.Table.Row>()
+        private val cells = mutableListOf<ArticleBlock.Table.Cell>()
+        private var currentCell: Paragraph? = null
+        private var cellIsHeader = false
+        private var rowIsHeader = false
+
+        fun isInsideCell(): Boolean = currentCell != null
+
+        fun activeParagraph(): Paragraph = when {
+            inCaption -> captionParagraph
+            currentCell != null -> currentCell!!
+            else -> strayParagraph
+        }
+
+        /** Keeps words in separate block-level elements inside a cell apart. */
+        fun markBlockBoundary() {
+            if (inCaption) captionParagraph.appendBlockSeparator()
+            else currentCell?.appendBlockSeparator()
+        }
+
+        fun startRow(isHeader: Boolean) {
+            finishRow()
+            rowIsHeader = isHeader
+        }
+
+        fun startCell(isHeader: Boolean) {
+            finishCell()
+            currentCell = Paragraph()
+            cellIsHeader = isHeader
+            if (isHeader) rowIsHeader = true
+        }
+
+        fun finishCell() {
+            val cell = currentCell ?: return
+            if (cells.size < MAX_TABLE_COLUMNS) {
+                cell.toAnnotatedString()?.let { cells += ArticleBlock.Table.Cell(it, cellIsHeader) }
+            }
+            currentCell = null
+            cellIsHeader = false
+        }
+
+        fun finishRow() {
+            finishCell()
+            if (cells.isNotEmpty() && rows.size < MAX_TABLE_ROWS) {
+                rows += ArticleBlock.Table.Row(cells.toList(), rowIsHeader)
+            }
+            cells.clear()
+            rowIsHeader = false
+        }
+
+        fun finishCaption() {
+            if (!inCaption) return
+            captionParagraph.toAnnotatedString()?.let { caption = it }
+            captionParagraph = Paragraph()
+            inCaption = false
+        }
+
+        fun finish(): ArticleBlock.Table? {
+            finishCaption()
+            finishRow()
+            return if (rows.isEmpty()) null else ArticleBlock.Table(caption, rows)
         }
     }
 }

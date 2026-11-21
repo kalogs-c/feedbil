@@ -95,6 +95,39 @@ class SummaryInputBuilderTest {
     }
 
     @Test
+    fun `table cells and structural blocks reach the prompt`() {
+        val prepared = SummaryInputBuilder.prepare(
+            article(
+                contentHtml = """
+                    <h1>Título</h1>
+                    <ul><li>Primeiro</li></ul>
+                    <blockquote>Citação</blockquote>
+                    <table><caption>Dados</caption>
+                        <tr><th>Nome</th><th>Valor</th></tr>
+                        <tr><td>A</td><td>1</td></tr>
+                    </table>
+                """.trimIndent(),
+            ),
+        )
+
+        assertTrue(prepared!!.text.contains("Título"))
+        assertTrue(prepared.text.contains("Primeiro"))
+        assertTrue(prepared.text.contains("Citação"))
+        assertTrue(prepared.text.contains("Dados"))
+        assertTrue(prepared.text.contains("Nome | Valor"))
+        assertTrue(prepared.text.contains("A | 1"))
+    }
+
+    @Test
+    fun `images do not add blank lines to the prompt`() {
+        val prepared = SummaryInputBuilder.prepare(
+            article(contentHtml = """<p>Antes</p><img src="https://example.com/x.jpg"><p>Depois</p>"""),
+        )
+
+        assertEquals("Antes\n\nDepois", prepared?.text)
+    }
+
+    @Test
     fun `a blank title is treated as absent`() {
         val prepared = SummaryInputBuilder.prepare(
             article(title = "   ", contentHtml = "<p>Texto.</p>"),

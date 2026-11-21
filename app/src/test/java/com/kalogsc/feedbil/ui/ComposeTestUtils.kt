@@ -7,8 +7,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.core.app.ApplicationProvider
 
 /** Reads the shipped pt-BR string so assertions do not duplicate its text. */
-internal fun appString(id: Int): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(id)
+internal fun appString(id: Int, vararg formatArgs: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(id, *formatArgs)
 
 internal fun hasRole(role: Role): SemanticsMatcher =
     SemanticsMatcher.expectValue(SemanticsProperties.Role, role)

@@ -663,6 +663,28 @@ both debug and release APKs assemble. Manual device verification of the reading
 cadence and TalkBack behavior is pending. Decision and alternatives:
 `DECISIONS.md`.
 
+### Post-MVP — HTML tables and richer article content (2026-11-21)
+
+The article renderer now shows real tables instead of collapsing every cell
+into one paragraph. `ArticleContentFormatter` emits `Heading`, `ListItem`,
+`Quote` and `Table` blocks alongside paragraphs and images; tables carry a
+caption, header cells and inline formatting. Compose renders aligned rows and
+columns (wrapping text, horizontal scroll for wide tables) with accessible cell
+descriptions, and gives headings, lists and blockquotes distinct styling.
+`SummaryInputBuilder` uses a shared `plainText()` helper so text from the new
+blocks still reaches on-device summaries.
+
+`colspan`/`rowspan` and nested tables are not supported in this first version;
+they are documented in `LIMITATIONS.md`. A review pass also fixed structured
+markup such as `<blockquote><p>…</p></blockquote>` (block type is now preserved
+through nested block tags), header-row misclassification after `</thead>`,
+caption/table boundary handling, extra blank lines in AI input from images, and
+added deterministic caps on table rows and columns. A follow-up made all cells
+in a row share the tallest cell's height instead of sizing independently. All
+265 JVM tests pass and both debug and release APKs assemble. Manual device
+verification of the table layout and TalkBack descriptions is pending. Decision
+and alternatives: `DECISIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
@@ -679,7 +701,8 @@ manual refresh and no background work (Milestone 4), the fixed OLED palette
 - Show an end-of-news indicator when the reader reaches the last article.
 - Replace the refresh button with pull-to-refresh.
 - Group articles by date in the list, in the style of a Nubank card section.
-- Render HTML tables in article content.
+- ~~Render HTML tables in article content.~~ Implemented — see the
+  2026-11-21 post-MVP entry above (tables plus heading/list/quote styling).
 - Add infinite scroll that loads more articles as the user scrolls.
 - Move the summary action into the metadata row next to "Publicado em …" and
   "Por …", right-aligned and icon-only (AI sparkles). Remove the separate

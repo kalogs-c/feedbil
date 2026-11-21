@@ -9,6 +9,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import com.kalogsc.feedbil.domain.model.Article
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,7 +112,7 @@ class ArticleContentFormatterTest {
     fun `separates paragraphs and list items`() {
         val blocks = ArticleContentFormatter.parse("<p>One</p><ul><li>Two</li><li>Three</li></ul>")
 
-        assertEquals(listOf("One", "Two", "Three"), blocks.texts())
+        assertEquals(listOf("One", "Two", "Three"), blocks.map { it.plainText() })
     }
 
     @Test
@@ -170,6 +171,186 @@ class ArticleContentFormatterTest {
             ArticleBlock.Image("https://cdn.example/a.jpg", "Foto & texto"),
             blocks.single(),
         )
+    }
+
+    @Test
+    fun `renders a table with a header row and body rows`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><thead><tr><th>Name</th><th>Value</th></tr></thead>""" +
+                """<tbody><tr><td>A</td><td>1</td></tr><tr><td>B</td><td>2</td></tr></tbody></table>""",
+        )
+
+        val table = blocks.single() as ArticleBlock.Table
+        assertNull(table.caption)
+        assertEquals(3, table.rows.size)
+        assertTrue(table.rows[0].isHeader)
+        assertTrue(table.rows[0].cells.all { it.isHeader })
+        assertEquals(listOf("Name", "Value"), table.rows[0].cells.map { it.text.text })
+        assertFalse(table.rows[1].isHeader)
+        assertEquals(listOf("A", "1"), table.rows[1].cells.map { it.text.text })
+        assertEquals(listOf("B", "2"), table.rows[2].cells.map { it.text.text })
+    }
+
+    @Test
+    fun `keeps caption and inline formatting inside table cells`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><caption>Results</caption><tr><td><b>Bold</b> and """ +
+                """<a href="https://example.com/more">link</a></td></tr></table>""",
+        )
+
+        val table = blocks.single() as ArticleBlock.Table
+        assertEquals("Results", table.caption?.text)
+        val cell = table.rows.single().cells.single()
+        assertEquals("Bold and link", cell.text.text)
+        cell.text.assertStyled("Bold") { it.fontWeight == FontWeight.Bold }
+        val links = cell.text.getLinkAnnotations(0, cell.text.length)
+        assertEquals(1, links.size)
+        assertEquals("https://example.com/more", (links.single().item as LinkAnnotation.Url).url)
+    }
+
+    @Test
+    fun `drops scripts inside tables and keeps content after the table`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><tr><td><script>alert(1)</script>Safe</td></tr></table><p>After</p>""",
+        )
+
+        assertEquals(2, blocks.size)
+        val table = blocks[0] as ArticleBlock.Table
+        assertEquals("Safe", table.rows.single().cells.single().text.text)
+        assertEquals("After", blocks.texts().single())
+    }
+
+    @Test
+    fun `unclosed table keeps the rows that were parsed`() {
+        val blocks = ArticleContentFormatter.parse("<table><tr><td>One</td></tr>")
+
+        val table = blocks.single() as ArticleBlock.Table
+        assertEquals(listOf("One"), table.rows.single().cells.map { it.text.text })
+    }
+
+    @Test
+    fun `nested table markup is flattened into the surrounding cell`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><tr><td>Outer<table><tr><td>Inner</td></tr></table>End</td></tr></table>""",
+        )
+
+        val table = blocks.single() as ArticleBlock.Table
+        assertEquals(1, table.rows.size)
+        assertEquals("OuterInnerEnd", table.rows.single().cells.single().text.text)
+    }
+
+    @Test
+    fun `colspan and rowspan attributes do not discard cell text`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><tr><td colspan="2" rowspan="3">Wide</td></tr></table>""",
+        )
+
+        val table = blocks.single() as ArticleBlock.Table
+        assertEquals("Wide", table.rows.single().cells.single().text.text)
+    }
+
+    @Test
+    fun `renders headings with their level`() {
+        val blocks = ArticleContentFormatter.parse("<h1>Title</h1><h3>Sub</h3><p>Body</p>")
+
+        assertEquals(3, blocks.size)
+        val first = blocks[0] as ArticleBlock.Heading
+        assertEquals("Title", first.text.text)
+        assertEquals(1, first.level)
+        val second = blocks[1] as ArticleBlock.Heading
+        assertEquals("Sub", second.text.text)
+        assertEquals(3, second.level)
+        assertEquals("Body", blocks[2].plainText())
+    }
+
+    @Test
+    fun `renders ordered and unordered list items with indexes`() {
+        val blocks = ArticleContentFormatter.parse(
+            "<ul><li>One</li><li>Two</li></ul><ol><li>First</li><li>Second</li></ol>",
+        )
+
+        val items = blocks.filterIsInstance<ArticleBlock.ListItem>()
+        assertEquals(listOf("One", "Two", "First", "Second"), items.map { it.text.text })
+        assertEquals(listOf(false, false, true, true), items.map { it.ordered })
+        assertEquals(listOf(1, 2, 1, 2), items.map { it.index })
+    }
+
+    @Test
+    fun `renders blockquotes as distinct blocks`() {
+        val blocks = ArticleContentFormatter.parse("<blockquote>Quoted <b>text</b></blockquote><p>After</p>")
+
+        val quote = blocks[0] as ArticleBlock.Quote
+        assertEquals("Quoted text", quote.text.text)
+        assertEquals("After", blocks[1].plainText())
+    }
+
+    @Test
+    fun `block level markup inside structured blocks keeps the block type`() {
+        val blocks = ArticleContentFormatter.parse(
+            "<h2><p>Title</p></h2>" +
+                "<ul><li><p>One</p></li></ul>" +
+                "<blockquote><p>Quoted</p></blockquote>",
+        )
+
+        assertEquals(3, blocks.size)
+        val heading = blocks[0] as ArticleBlock.Heading
+        assertEquals("Title", heading.text.text)
+        assertEquals(2, heading.level)
+        assertEquals("One", (blocks[1] as ArticleBlock.ListItem).text.text)
+        assertEquals("Quoted", (blocks[2] as ArticleBlock.Quote).text.text)
+    }
+
+    @Test
+    fun `body rows after thead are not marked as headers`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><thead><tr><th>H</th></tr></thead><tr><td>Body</td></tr></table>""",
+        )
+
+        val table = blocks.single() as ArticleBlock.Table
+        assertTrue(table.rows[0].isHeader)
+        assertFalse(table.rows[1].isHeader)
+        assertFalse(table.rows[1].cells.single().isHeader)
+    }
+
+    @Test
+    fun `a later caption replaces the earlier one`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><caption>One</caption><tr><td>A</td></tr><caption>Two</caption></table>""",
+        )
+
+        val table = blocks.single() as ArticleBlock.Table
+        assertEquals("Two", table.caption?.text)
+    }
+
+    @Test
+    fun `a sibling table with a missing close tag starts a new table`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><tr><td>One</td></tr><table><tr><td>Two</td></tr></table>""",
+        )
+
+        assertEquals(2, blocks.size)
+        assertEquals("One", (blocks[0] as ArticleBlock.Table).rows.single().cells.single().text.text)
+        assertEquals("Two", (blocks[1] as ArticleBlock.Table).rows.single().cells.single().text.text)
+    }
+
+    @Test
+    fun `block tags inside a cell keep words separated`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><tr><td><p>One</p><p>Two</p></td></tr></table>""",
+        )
+
+        val cell = (blocks.single() as ArticleBlock.Table).rows.single().cells.single()
+        assertEquals("One\nTwo", cell.text.text)
+    }
+
+    @Test
+    fun `table size is capped`() {
+        val cells = (1..40).joinToString("") { "<td>$it</td>" }
+        val rows = (1..80).joinToString("") { "<tr>$cells</tr>" }
+
+        val table = ArticleContentFormatter.parse("<table>$rows</table>").single() as ArticleBlock.Table
+        assertEquals(50, table.rows.size)
+        assertEquals(20, table.rows.first().cells.size)
     }
 
     private fun AnnotatedString.assertStyled(expected: String, matches: (SpanStyle) -> Boolean) {

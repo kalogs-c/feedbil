@@ -83,6 +83,10 @@
     <string name="article_detail_error_description">Tente novamente em instantes.</string>
     <string name="article_detail_loading">Carregando artigo…</string>
     <string name="article_detail_image">Imagem do artigo</string>
+    <string name="article_list_number">%1$d.</string>
+    <string name="article_list_bullet">•</string>
+    <string name="article_table_header_cell">Cabeçalho: %1$s</string>
+    <string name="article_table_body_cell">Linha %1$d, coluna %2$d: %3$s</string>
     <string name="action_open_original">Abrir original</string>
     <string name="action_open_article">Abrir artigo</string>
 

@@ -25,6 +25,22 @@ issues only; it is not a roadmap. Update it as milestones complete.
   which may be a third-party tracker.
 - Images embedded inside a sentence are rendered as their own block between
   paragraphs instead of flowing inline with the text.
+- HTML tables render as aligned rows and columns, but `colspan` and `rowspan`
+  are ignored: a cell that uses them occupies a single column, so the layout
+  may not match the publisher's original table. Its text is still shown.
+- A table nested inside a table cell is flattened into that cell's text instead
+  of being rendered as a separate table.
+- Images inside a table are dropped rather than rendered as images; the rest of
+  the table and article still render. This keeps the table layout intact.
+- Tables are capped at 50 rows and 20 columns per row. Extra rows and cells are
+  parsed but discarded, so a pathological feed cannot stall layout; the cap is
+  deliberately below the 200,000-character HTML limit.
+- Tables wider than the screen scroll horizontally instead of shrinking text.
+  Column widths fill the available space up to a capped maximum, then use a
+  minimum width that triggers the horizontal scroll.
+- Table layout and TalkBack cell descriptions are covered by JVM Compose tests,
+  but visual rendering and real TalkBack traversal still need a manual device
+  check by the user.
 - If feed markup contains a skipped tag such as `<script>` or `<iframe>` with
   no closing tag, parsing continues after its opening tag, so that tag's body
   may be shown as plain text. It is never executed, but it can be noisy.
