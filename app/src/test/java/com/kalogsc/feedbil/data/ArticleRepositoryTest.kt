@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -224,5 +225,19 @@ class ArticleRepositoryTest {
         val read = repository.getByFeed(feedId).single()
         assertTrue(read.isRead)
         assertEquals(now, read.lastReadAt)
+    }
+
+    @Test
+    fun `a summary is cached and overwritten through the repository`() = runBlocking {
+        val feedId = createFeed()
+        repository.store(feedId, listOf(article(feedId = feedId, link = "https://example.com/1")))
+        val id = repository.getByFeed(feedId).single().id
+        assertNull(repository.getSummary(id))
+
+        repository.saveSummary(id, "Resumo")
+
+        assertEquals("Resumo", repository.getSummary(id))
+        repository.saveSummary(id, "Novo resumo")
+        assertEquals("Novo resumo", repository.getSummary(id))
     }
 }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -280,5 +281,33 @@ class ArticleStorageTest {
         val stored = articleDao.findById(id)
         assertNotNull(stored)
         assertEquals(4_242L, stored?.lastReadAt)
+    }
+
+    @Test
+    fun `a summary can be saved, replaced and read back`() = runBlocking {
+        val feedId = createFeed()
+        val id = articleDao.insertAll(
+            listOf(articleEntity(feedId = feedId, link = "https://example.com/1", publishedAt = 10)),
+        ).single()
+        assertNull(articleDao.getSummary(id))
+
+        articleDao.saveSummary(id, "Primeiro resumo")
+        assertEquals("Primeiro resumo", articleDao.getSummary(id))
+
+        articleDao.saveSummary(id, "Resumo atualizado")
+        assertEquals("Resumo atualizado", articleDao.getSummary(id))
+    }
+
+    @Test
+    fun `a deleted article leaves no summary behind`() = runBlocking {
+        val feedId = createFeed()
+        val id = articleDao.insertAll(
+            listOf(articleEntity(feedId = feedId, link = "https://example.com/1", publishedAt = 10)),
+        ).single()
+        articleDao.saveSummary(id, "Resumo")
+
+        articleDao.deleteExpired(feedId = feedId, cutoffEpochMillis = 11)
+
+        assertNull(articleDao.getSummary(id))
     }
 }
