@@ -4,10 +4,8 @@ Quando chegar no final, mostrar que terminou as noticias
 O botão de recarregar pode sumir. Faz ele recarregar os artigos ao puxar a tela pra baixo.
 
 Compartilhar feed
-Apenas o endereço pra adicionar feeds, e ao sair do input ele puxar do proprio feed o nome do feed.
 Mudar a Primary Color e manter em todos os elementos da UI que são coloridos (atualmente é um verde)
 
-Salvar o resumo gerado no banco de dados
 Ser possivel renderizar tabelas que vem do html
 Mudar a UI para separar os artigos por data (igual a parte de cartão do nubank)
 Mover o botão de gerar resumo para alinhar com o "Publicado em ..." e "Por ..." deixando bem alinhado na direita e apenas o icone de IA (aquelas estrelinhas)
