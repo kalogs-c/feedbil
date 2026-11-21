@@ -5,6 +5,8 @@ enum class ChapterSource {
     PODLOVE,
     DESCRIPTION,
     PODCAST_INDEX,
+    /** Stored value was not produced by this app; ranked below all real sources. */
+    UNKNOWN,
 }
 
 /**

@@ -73,7 +73,7 @@ data class ChapterEntity(
     val articleId: Long,
     val startMs: Long,
     val title: String,
-    /** Name of a [com.kalogsc.feedbil.domain.model.ChapterSource]. */
+    /** Name of a ChapterSource value; unrecognized names map to UNKNOWN. */
     val source: String,
 )
 

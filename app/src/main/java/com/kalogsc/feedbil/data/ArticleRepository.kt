@@ -91,7 +91,11 @@ class ArticleRepository(
     suspend fun saveSummary(articleId: Long, summary: String) =
         articleDao.saveSummary(articleId, summary)
 
-    /** Chapters for an article in playback order, or an empty list. */
+    /**
+     * One-shot read of an article's chapters in playback order, or an empty
+     * list. A refresh can replace the list while the screen is open; if live
+     * updates are needed later, expose a Flow from the chapters DAO instead.
+     */
     suspend fun getChapters(articleId: Long): List<Chapter> =
         chapterDao.getForArticle(articleId).map { it.toDomain() }
 

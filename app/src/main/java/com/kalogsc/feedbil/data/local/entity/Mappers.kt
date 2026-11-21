@@ -59,7 +59,7 @@ fun ChapterEntity.toDomain(): Chapter = Chapter(
     articleId = articleId,
     startMs = startMs,
     title = title,
-    source = ChapterSource.entries.find { it.name == source } ?: ChapterSource.DESCRIPTION,
+    source = ChapterSource.entries.find { it.name == source } ?: ChapterSource.UNKNOWN,
 )
 
 fun Chapter.toEntity(): ChapterEntity = ChapterEntity(

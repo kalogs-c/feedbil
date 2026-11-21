@@ -1,27 +1,33 @@
 package com.kalogsc.feedbil.data
 
 import android.content.Context
+import androidx.room.Room
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.articleEntity
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
+import com.kalogsc.feedbil.data.local.entity.ChapterEntity
 import com.kalogsc.feedbil.data.local.feedEntity
 import com.kalogsc.feedbil.data.local.testContext
 import com.kalogsc.feedbil.domain.model.Chapter
 import com.kalogsc.feedbil.domain.model.ChapterSource
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Storage behavior for chapters and playback positions (milestone 9a). */
+/** Storage behavior for chapters and playback positions (podcast Step 1, schema v4). */
 @RunWith(RobolectricTestRunner::class)
 class PodcastStorageTest {
 
@@ -54,20 +60,56 @@ class PodcastStorageTest {
     fun `chapters are returned in playback order and replaced on refresh`() = runBlocking {
         val articleId = storeArticle()
         val intro = Chapter(articleId = articleId, startMs = 0L, title = "Introdução", source = ChapterSource.PODLOVE)
-        val finale = Chapter(articleId = articleId, startMs = 5_000L, title = "Finale", source = ChapterSource.PODLOVE)
         val middle = Chapter(articleId = articleId, startMs = 2_000L, title = "Middle", source = ChapterSource.PODLOVE)
+        val jsonChapter = Chapter(articleId = articleId, startMs = 3_000L, title = "Json", source = ChapterSource.PODCAST_INDEX)
+        val finale = Chapter(articleId = articleId, startMs = 5_000L, title = "Finale", source = ChapterSource.PODLOVE)
 
-        repository.replaceChapters(articleId, listOf(finale, intro, middle))
+        repository.replaceChapters(articleId, listOf(finale, jsonChapter, intro, middle))
 
         assertEquals(
-            listOf(intro, middle, finale),
+            listOf(intro, middle, jsonChapter, finale),
             repository.getChapters(articleId).map { it.copy(id = Chapter.UNSAVED_ID) },
         )
 
         val replacement = Chapter(articleId = articleId, startMs = 1_000L, title = "Only", source = ChapterSource.DESCRIPTION)
         repository.replaceChapters(articleId, listOf(replacement))
 
-        assertEquals(listOf(replacement), repository.getChapters(articleId).map { it.copy(id = 0L) })
+        assertEquals(
+            listOf(replacement),
+            repository.getChapters(articleId).map { it.copy(id = Chapter.UNSAVED_ID) },
+        )
+    }
+
+    @Test
+    fun `an unrecognized stored source maps to UNKNOWN`() = runBlocking {
+        val articleId = storeArticle()
+        database.chapterDao().insertAll(
+            listOf(
+                ChapterEntity(
+                    articleId = articleId,
+                    startMs = 0L,
+                    title = "From a future version",
+                    source = "FUTURE_SOURCE",
+                ),
+            ),
+        )
+
+        assertEquals(ChapterSource.UNKNOWN, repository.getChapters(articleId).single().source)
+    }
+
+    @Test
+    fun `replaceChapters rejects a chapter belonging to another article`() = runBlocking {
+        val articleId = storeArticle()
+        val foreign = Chapter(
+            articleId = articleId + 1,
+            startMs = 0L,
+            title = "Foreign",
+            source = ChapterSource.PODLOVE,
+        )
+
+        val result = runCatching { repository.replaceChapters(articleId, listOf(foreign)) }
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(emptyList<Chapter>(), repository.getChapters(articleId))
     }
 
     @Test
@@ -87,31 +129,47 @@ class PodcastStorageTest {
         assertEquals(0L, repository.getPlaybackPosition(articleId)?.positionMs)
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    /**
+     * Room dispatches query results on its own executors. Pinning them to the
+     * test dispatcher makes the "no extra emission" assertion deterministic
+     * instead of relying on wall-clock delays.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `saving a position does not re-emit the observed article list`() = runBlocking {
-        val articleId = storeArticle()
-        repository.observeAllWithFeed().first()
+    fun `saving a position does not re-emit the observed article list`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val scopedDatabase = Room.inMemoryDatabaseBuilder(testContext(), FeedbilDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(dispatcher.asExecutor())
+            .setTransactionExecutor(dispatcher.asExecutor())
+            .build()
+        val scopedRepository = ArticleRepository(scopedDatabase) { currentTime }
+        try {
+            val feedId = scopedDatabase.feedDao().insert(feedEntity())
+            val articleId = scopedDatabase.articleDao().insertAll(
+                listOf(articleEntity(feedId = feedId, link = "https://example.com/ep", publishedAt = 1_000L)),
+            ).single()
 
-        val emissions = AtomicInteger()
-        val job = launch(UnconfinedTestDispatcher()) {
-            repository.observeAllWithFeed().collect { emissions.incrementAndGet() }
+            val emissions = AtomicInteger()
+            val job = launch {
+                scopedRepository.observeAllWithFeed().collect { emissions.incrementAndGet() }
+            }
+            advanceUntilIdle()
+            assertEquals(1, emissions.get())
+
+            scopedRepository.savePlaybackPosition(articleId, 10_000L)
+            scopedRepository.replaceChapters(
+                articleId,
+                listOf(Chapter(articleId = articleId, startMs = 0L, title = "Intro", source = ChapterSource.PODLOVE)),
+            )
+            advanceUntilIdle()
+            assertEquals(1, emissions.get())
+
+            job.cancel()
+            job.join()
+        } finally {
+            scopedDatabase.close()
         }
-
-        // Room dispatches the collector's first value asynchronously, so wait
-        // for it before measuring whether a write causes another emission.
-        kotlinx.coroutines.delay(200)
-        val before = emissions.get()
-        assertEquals(1, before)
-
-        repository.savePlaybackPosition(articleId, 10_000L)
-        repository.replaceChapters(
-            articleId,
-            listOf(Chapter(articleId = articleId, startMs = 0L, title = "Intro", source = ChapterSource.PODLOVE)),
-        )
-        kotlinx.coroutines.delay(200)
-        assertEquals(before, emissions.get())
-        job.cancel()
     }
 
     @Test

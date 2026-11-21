@@ -196,7 +196,7 @@ class DatabaseMigrationTest {
             // Deleting the article must remove both new rows through the cascade.
             migrated.openHelper.writableDatabase.execSQL("DELETE FROM articles WHERE id = 1")
             assertEquals(emptyList<Chapter>(), repository.getChapters(1))
-            assertEquals(null, repository.getPlaybackPosition(1))
+            assertNull(repository.getPlaybackPosition(1))
         } finally {
             migrated.close()
         }
