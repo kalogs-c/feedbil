@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +46,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -61,8 +61,14 @@ import com.kalogsc.feedbil.data.FeedRefreshFailure
 import com.kalogsc.feedbil.data.remote.FeedFetchResult
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleListItem
+import com.kalogsc.feedbil.ui.common.ArticleDateGroup
+import com.kalogsc.feedbil.ui.common.ArticleDateGroupLabel
+import com.kalogsc.feedbil.ui.common.groupArticlesByDate
 import com.kalogsc.feedbil.ui.common.formatDateTime
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
 
 @Composable
 fun ArticleListRoute(
@@ -95,6 +101,8 @@ fun ArticleListScreen(
     onAddFeed: () -> Unit,
     onOpenArticle: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    now: Instant = Instant.now(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
 ) {
     var showFailureDetails by remember { mutableStateOf(false) }
     val refreshingLabel = stringResource(R.string.articles_refreshing)
@@ -182,7 +190,12 @@ fun ArticleListScreen(
                     onAction = onRefresh,
                 )
 
-                else -> ArticleList(articles = state.articles, onOpenArticle = onOpenArticle)
+                else -> ArticleList(
+                    articles = state.articles,
+                    onOpenArticle = onOpenArticle,
+                    now = now,
+                    zoneId = zoneId,
+                )
             }
         }
     }
@@ -293,19 +306,83 @@ private fun fetchResultText(result: FeedFetchResult): String = when (result) {
 private fun ArticleList(
     articles: List<ArticleListItem>,
     onOpenArticle: (Long) -> Unit,
+    now: Instant,
+    zoneId: ZoneId,
 ) {
+    val groups = groupArticlesByDate(articles, now, zoneId)
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        itemsIndexed(items = articles, key = { _, item -> item.article.id }) { index, item ->
-            ArticleRow(item = item, onClick = { onOpenArticle(item.article.id) })
-            if (index < articles.lastIndex) {
-                HorizontalDivider()
+        groups.forEach { group ->
+            stickyHeader(key = "header_${group.date}") {
+                ArticleDateHeader(label = group.label)
+            }
+            item(key = "group_${group.date}") {
+                ArticleGroupCard(
+                    group = group,
+                    onOpenArticle = onOpenArticle,
+                    zoneId = zoneId,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ArticleRow(item: ArticleListItem, onClick: () -> Unit) {
+private fun ArticleDateHeader(label: ArticleDateGroupLabel) {
+    Text(
+        text = stringResource(articleDateGroupLabelRes(label)),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics { heading() },
+    )
+}
+
+private fun articleDateGroupLabelRes(label: ArticleDateGroupLabel): Int = when (label) {
+    ArticleDateGroupLabel.Today -> R.string.date_group_today
+    ArticleDateGroupLabel.Yesterday -> R.string.date_group_yesterday
+    is ArticleDateGroupLabel.Weekday -> when (label.dayOfWeek) {
+        DayOfWeek.MONDAY -> R.string.date_weekday_monday
+        DayOfWeek.TUESDAY -> R.string.date_weekday_tuesday
+        DayOfWeek.WEDNESDAY -> R.string.date_weekday_wednesday
+        DayOfWeek.THURSDAY -> R.string.date_weekday_thursday
+        DayOfWeek.FRIDAY -> R.string.date_weekday_friday
+        DayOfWeek.SATURDAY -> R.string.date_weekday_saturday
+        DayOfWeek.SUNDAY -> R.string.date_weekday_sunday
+    }
+}
+
+@Composable
+private fun ArticleGroupCard(
+    group: ArticleDateGroup,
+    onOpenArticle: (Long) -> Unit,
+    zoneId: ZoneId,
+) {
+    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            group.articles.forEachIndexed { index, item ->
+                ArticleRow(
+                    item = item,
+                    onClick = { onOpenArticle(item.article.id) },
+                    zoneId = zoneId,
+                )
+                if (index < group.articles.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArticleRow(item: ArticleListItem, onClick: () -> Unit, zoneId: ZoneId) {
     val unread = !item.article.isRead
     val readStateLabel = stringResource(
         if (unread) R.string.article_unread else R.string.article_read,
@@ -345,7 +422,7 @@ private fun ArticleRow(item: ArticleListItem, onClick: () -> Unit) {
                 text = stringResource(
                     R.string.article_list_meta,
                     item.feedName,
-                    formatDateTime(item.article.publishedAt),
+                    formatDateTime(item.article.publishedAt, zoneId),
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -69,6 +69,18 @@
     <string name="error_articles_storage">Não foi possível salvar os artigos.</string>
     <string name="action_details">Detalhes</string>
     <string name="action_close">Fechar</string>
+
+    <!-- Article date group headers -->
+    <string name="date_group_today">Hoje</string>
+    <string name="date_group_yesterday">Ontem</string>
+    <string name="date_weekday_monday">Segunda</string>
+    <string name="date_weekday_tuesday">Terça</string>
+    <string name="date_weekday_wednesday">Quarta</string>
+    <string name="date_weekday_thursday">Quinta</string>
+    <string name="date_weekday_friday">Sexta</string>
+    <string name="date_weekday_saturday">Sábado</string>
+    <string name="date_weekday_sunday">Domingo</string>
+
     <string name="feed_last_updated">Atualizado em %1$s</string>
     <string name="feed_never_updated">Nunca atualizado</string>
 
