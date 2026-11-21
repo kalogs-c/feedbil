@@ -1,8 +1,11 @@
 package com.kalogsc.feedbil.ui.articles
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -12,6 +15,7 @@ import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasStateDescription
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,28 +75,62 @@ class ArticleDetailScreenA11yTest {
     }
 
     @Test
-    fun cachedSummaryIsVisibleWithoutTheModel() {
-        render(
-            ArticleDetailUiState(
-                isLoading = false,
-                article = article(),
-                summary = "Resumo salvo no banco",
-                modelState = ModelState.NotDownloaded,
-            ),
-        )
+    fun cachedSummaryStartsHiddenAndTheIconOffersToShowIt() {
+        render(cachedSummaryState())
 
-        composeTestRule.onNodeWithText(appString(R.string.ai_summary_label)).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Resumo salvo no banco").assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_button)).assertIsDisplayed()
+        assertAbsentText(appString(R.string.ai_summary_label))
+        assertAbsentText("Resumo salvo no banco")
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.ai_summary_action_show),
+        ).assertIsDisplayed()
+        // Every summary action now starts from the icon, not from a card button.
+        assertAbsentText(appString(R.string.ai_summary_download_button))
     }
 
     @Test
-    fun cachedSummaryIsVisibleWhileTheModelDownloads() {
+    fun summaryIconInvokesTheAction() {
+        var clicks = 0
+        render(cachedSummaryState(), onSummaryAction = { clicks++ })
+
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.ai_summary_action_show),
+        ).performClick()
+
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun generatingIconIsDisabledAndLabelled() {
         render(
             ArticleDetailUiState(
                 isLoading = false,
                 article = article(),
-                summary = "Resumo salvo no banco",
+                summaryVisible = true,
+                summaryLoading = true,
+                modelState = ModelState.Ready,
+            ),
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.ai_summary_generating))
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun revealedSummaryIsVisibleWithoutTheModel() {
+        render(cachedSummaryState().copy(summaryVisible = true))
+
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_label)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Resumo salvo no banco").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.ai_summary_action_hide),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun revealedSummaryIsVisibleWhileTheModelDownloads() {
+        render(
+            cachedSummaryState().copy(
+                summaryVisible = true,
                 modelState = ModelState.Downloading(bytes = 1, total = 2),
             ),
         )
@@ -102,18 +140,71 @@ class ArticleDetailScreenA11yTest {
     }
 
     @Test
-    fun cachedSummaryIsVisibleWhenTheModelDownloadFailed() {
+    fun revealedSummaryIsVisibleWhenTheModelDownloadFailed() {
         render(
-            ArticleDetailUiState(
-                isLoading = false,
-                article = article(),
-                summary = "Resumo salvo no banco",
+            cachedSummaryState().copy(
+                summaryVisible = true,
                 modelState = ModelState.Failed,
             ),
         )
 
         composeTestRule.onNodeWithText("Resumo salvo no banco").assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_failed)).assertIsDisplayed()
+        assertAbsentText(appString(R.string.ai_summary_download_failed))
+    }
+
+    @Test
+    fun modelDownloadDialogOffersDownloadAndCancel() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                modelState = ModelState.NotDownloaded,
+                showModelDownloadDialog = true,
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_description))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_button))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.action_cancel)).assertIsDisplayed()
+    }
+
+    @Test
+    fun modelDownloadDialogShowsProgressAndCancelOnly() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                modelState = ModelState.Downloading(bytes = 1, total = 2),
+                showModelDownloadDialog = true,
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_downloading, 50))
+            .assertIsDisplayed()
+        assertAbsentText(appString(R.string.ai_summary_download_button))
+        composeTestRule.onNodeWithText(appString(R.string.action_cancel)).assertIsDisplayed()
+    }
+
+    @Test
+    fun downloadDialogShowsTheFailureText() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                modelState = ModelState.Failed,
+                showModelDownloadDialog = true,
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_failed))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.ai_summary_download_button))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.action_cancel)).assertIsDisplayed()
     }
 
     @Test
@@ -123,6 +214,7 @@ class ArticleDetailScreenA11yTest {
                 isLoading = false,
                 article = article(),
                 summaryDraft = "Resumo em escrita",
+                summaryVisible = true,
                 summaryLoading = true,
                 modelState = ModelState.Ready,
             ),
@@ -131,6 +223,7 @@ class ArticleDetailScreenA11yTest {
         composeTestRule.onNodeWithText(appString(R.string.ai_summary_label)).assertIsDisplayed()
         composeTestRule.onNodeWithText("Resumo em escrita").assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.ai_summary_generating)).assertIsDisplayed()
+        assertAbsentText(appString(R.string.ai_summary_download_button))
     }
 
     @Test
@@ -141,6 +234,7 @@ class ArticleDetailScreenA11yTest {
                 article = article(),
                 summary = "Resumo antigo",
                 summaryDraft = "Resumo novo",
+                summaryVisible = true,
                 summaryLoading = true,
                 modelState = ModelState.Ready,
             ),
@@ -150,15 +244,31 @@ class ArticleDetailScreenA11yTest {
         composeTestRule.onNodeWithText("Resumo antigo").assertIsNotDisplayed()
     }
 
-    private fun render(state: ArticleDetailUiState) {
+    private fun assertAbsentText(text: String) {
+        composeTestRule.onAllNodesWithText(text).assertCountEquals(0)
+    }
+
+    private fun cachedSummaryState() = ArticleDetailUiState(
+        isLoading = false,
+        article = article(),
+        summary = "Resumo salvo no banco",
+        modelState = ModelState.NotDownloaded,
+    )
+
+    private fun render(
+        state: ArticleDetailUiState,
+        onSummaryAction: () -> Unit = {},
+    ) {
         composeTestRule.setContent {
             FeedbilTheme {
                 ArticleDetailScreen(
                     state = state,
                     onBack = {},
                     onRetry = {},
-                    onSummarize = {},
+                    onSummaryAction = onSummaryAction,
                     onDownloadModel = {},
+                    onCancelModelDownload = {},
+                    onDismissModelDownload = {},
                     onShareNormal = {},
                     onShareAi = {},
                     onDismissAiShareFallback = {},
