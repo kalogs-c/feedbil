@@ -652,3 +652,13 @@ pass and the debug APK assembles. Manual device verification of reopening an
 article after leaving the screen and after an app restart is pending. Decision,
 superseded choice, and alternatives: `DECISIONS.md`; cache limits:
 `LIMITATIONS.md`.
+
+### Post-MVP — streamed AI summaries (2026-11-21)
+
+The summary is now revealed as the model writes it. The LiteRT token stream is
+exposed as a cold `Flow<SummaryResult>` that emits `InProgress` text; the article
+screen shows a growing draft and switches to the finished text when generation
+completes. Only the final text is cached or shared. All 244 JVM tests pass and
+both debug and release APKs assemble. Manual device verification of the reading
+cadence and TalkBack behavior is pending. Decision and alternatives:
+`DECISIONS.md`.
