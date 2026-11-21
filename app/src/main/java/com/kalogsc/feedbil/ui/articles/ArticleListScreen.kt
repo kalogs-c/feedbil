@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.data.FeedRefreshError
@@ -411,10 +412,11 @@ private fun ArticleRow(item: ArticleListItem, onClick: () -> Unit, zoneId: ZoneI
         headlineContent = {
             Text(
                 text = item.article.title ?: stringResource(R.string.article_untitled),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 20.sp),
                 fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 4.dp),
             )
         },
         supportingContent = {
