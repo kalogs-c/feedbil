@@ -35,7 +35,10 @@ class FeedFetcher(
             // rssparser dispatches its own parsing to Dispatchers.Default; this
             // IO context keeps the surrounding fetch and error mapping off the main thread.
             val channel = fetchChannel(url)
-            FeedFetchResult.Success(items = channel.items)
+            FeedFetchResult.Success(
+                items = channel.items,
+                title = channel.title?.trim()?.takeIf { it.isNotEmpty() },
+            )
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Throwable) {

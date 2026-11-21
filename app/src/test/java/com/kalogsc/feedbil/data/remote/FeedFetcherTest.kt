@@ -20,22 +20,28 @@ class FeedFetcherTest {
     private val url = "https://example.com/rss"
 
     @Test
-    fun `successful fetch returns the parsed items`() = runTest {
-        val fetcher = FeedFetcher {
-            RssChannel(
-                title = "Example Blog",
-                link = null,
-                description = null,
-                image = null,
-                lastBuildDate = null,
-                updatePeriod = null,
-                items = emptyList(),
-                itunesChannelData = null,
-                youtubeChannelData = null,
-            )
-        }
+    fun `successful fetch returns the parsed items and title`() = runTest {
+        val fetcher = FeedFetcher { channel(title = "  Example Blog  ") }
 
-        assertEquals(FeedFetchResult.Success(emptyList()), fetcher.fetch(url))
+        assertEquals(
+            FeedFetchResult.Success(items = emptyList(), title = "Example Blog"),
+            fetcher.fetch(url),
+        )
+    }
+
+    @Test
+    fun `a missing or blank title is not suggested`() = runTest {
+        val missing = FeedFetcher { channel(title = null) }
+        val blank = FeedFetcher { channel(title = "   ") }
+
+        assertEquals(
+            FeedFetchResult.Success(items = emptyList(), title = null),
+            missing.fetch(url),
+        )
+        assertEquals(
+            FeedFetchResult.Success(items = emptyList(), title = null),
+            blank.fetch(url),
+        )
     }
 
     @Test
@@ -126,4 +132,16 @@ class FeedFetcherTest {
             runBlocking { fetcher.fetch(url) }
         }
     }
+
+    private fun channel(title: String?) = RssChannel(
+        title = title,
+        link = null,
+        description = null,
+        image = null,
+        lastBuildDate = null,
+        updatePeriod = null,
+        items = emptyList(),
+        itunesChannelData = null,
+        youtubeChannelData = null,
+    )
 }

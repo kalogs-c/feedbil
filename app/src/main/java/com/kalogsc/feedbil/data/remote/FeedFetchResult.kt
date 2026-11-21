@@ -11,10 +11,12 @@ sealed interface FeedFetchResult {
     /**
      * The URL served a feed the parser understood. Items stay in the parser's
      * shape so the remote layer owns parser types; [FeedArticleMapper] turns
-     * them into stored articles.
+     * them into stored articles. [title] is the channel title offered as a
+     * suggested name when adding a feed; it is null when the feed omits it.
      */
     data class Success(
         val items: List<RssItem>,
+        val title: String? = null,
     ) : FeedFetchResult
 
     /** The URL is syntactically unusable; the form should reject it earlier. */
