@@ -645,9 +645,10 @@ alternatives: `DECISIONS.md`.
 ### Post-MVP — cached AI summaries (2026-11-21)
 
 Generated summaries are now cached on the article row in Room (schema v3).
-Reopening an article restores the cached text without inference; with no cache
+Reopening an article loads the cached text without inference; with no cache
 the screen offers generation when the model is ready or a download action when
-it is not. The regenerate button overwrites the cached value. All 233 JVM tests
+it is not. The later sparkles-icon change removed regeneration and made stored
+text start hidden — see the post-MVP entry below. All 233 JVM tests
 pass and the debug APK assembles. Manual device verification of reopening an
 article after leaving the screen and after an app restart is pending. Decision,
 superseded choice, and alternatives: `DECISIONS.md`; cache limits:
@@ -698,14 +699,30 @@ different from filled buttons, so the container roles now alias the primary
 pair and all accent surfaces share one tone. Manual device verification of the
 final colors is pending. Decision and alternatives: `DECISIONS.md`.
 
+### Post-MVP — sparkles icon is the only summary action (2026-11-21)
+
+The article metadata area is now a row: "Publicado em …" and "Por …" stay
+stacked on the left, with a right-aligned, icon-only sparkles button. A cached
+summary starts hidden and the icon toggles its visibility; the separate
+generate/"Tentar novamente" button is gone, and stored summaries are never
+regenerated because the fixed model would return the same text. With no
+summary, the icon generates when the model is ready, or opens a popup offering
+"Baixar modelo" and "Cancelar" when it is not; during download the popup shows
+progress and a Cancel action that aborts it. The summary card now contains only
+the label, text (including the streaming draft) and inline status/errors, and is
+omitted when empty. All 276 JVM tests pass and both debug and release APKs
+assemble. Manual device verification of the icon alignment, popup layout and
+TalkBack behavior is pending. Decision, superseded choice and alternatives:
+`DECISIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
 implemented**; each needs its own decision and milestone. Several supersede
 existing decisions and must be resolved explicitly before work starts:
-manual refresh and no background work (Milestone 4), the fixed OLED palette
-(Milestone 1), and the regenerate button from the cached-summary decision
-(2026-11-21).
+manual refresh and no background work (Milestone 4) and the fixed OLED palette
+(Milestone 1). The regenerate-button proposal was resolved by removing
+regeneration — see the 2026-11-21 sparkles-icon entry above.
 
 **Reader and article list**
 
@@ -717,9 +734,10 @@ manual refresh and no background work (Milestone 4), the fixed OLED palette
 - ~~Render HTML tables in article content.~~ Implemented — see the
   2026-11-21 post-MVP entry above (tables plus heading/list/quote styling).
 - Add infinite scroll that loads more articles as the user scrolls.
-- Move the summary action into the metadata row next to "Publicado em …" and
+- ~~Move the summary action into the metadata row next to "Publicado em …" and
   "Por …", right-aligned and icon-only (AI sparkles). Remove the separate
-  regenerate button, since the same model produces the same summary.
+  regenerate button, since the same model produces the same summary.~~
+  Implemented — see the 2026-11-21 post-MVP entry above.
 
 **Sharing and appearance**
 
