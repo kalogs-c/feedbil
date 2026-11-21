@@ -29,11 +29,35 @@ internal class DeferredSummarizer(
 ) : ArticleSummarizer {
     val result = CompletableDeferred<SummaryResult>()
     var calls = 0
+    var lastInput: SummaryInput? = null
 
     override fun summarize(input: SummaryInput): Flow<SummaryResult> = flow {
         calls++
+        lastInput = input
         emit(SummaryResult.InProgress(partial))
         emit(result.await())
+    }
+}
+
+/** Distinguishes the reading and sharing prompts by their output cap. */
+internal class PromptAwareSummarizer(
+    private val readingResult: SummaryResult = SummaryResult.Success("Resumo de leitura."),
+    private val shareResult: SummaryResult = SummaryResult.Success("Resumo curto."),
+) : ArticleSummarizer {
+    var readingCalls = 0
+    var shareCalls = 0
+    var lastInput: SummaryInput? = null
+    val callCount: Int get() = readingCalls + shareCalls
+
+    override fun summarize(input: SummaryInput): Flow<SummaryResult> = flow {
+        lastInput = input
+        if (input.maxOutputTokens == SummaryPromptBuilder.SHARING_MAX_OUTPUT_TOKENS) {
+            shareCalls++
+            emit(shareResult)
+        } else {
+            readingCalls++
+            emit(readingResult)
+        }
     }
 }
 

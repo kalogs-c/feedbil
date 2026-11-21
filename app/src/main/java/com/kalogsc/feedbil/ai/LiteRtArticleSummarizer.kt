@@ -48,7 +48,7 @@ class LiteRtArticleSummarizer(
                     ConversationConfig(
                         systemInstruction = Contents.of(input.systemInstruction),
                         samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = 0.2),
-                        maxOutputToken = MAX_OUTPUT_TOKENS,
+                        maxOutputToken = input.maxOutputTokens,
                     ),
                 )
                 val response = StringBuilder()
@@ -132,7 +132,6 @@ class LiteRtArticleSummarizer(
     private enum class Phase { LOADING_MODEL, GENERATING }
 
     private companion object {
-        const val MAX_OUTPUT_TOKENS = 200
         val SUMMARY_PREFIXES = listOf("Resumo:", "Resumo —", "Summary:")
         val MULTIPLE_NEWLINES = Regex("\\n{3,}")
     }

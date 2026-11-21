@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.Flow
 data class SummaryInput(
     val systemInstruction: String,
     val prompt: String,
+    /** Hard bound on model output; shorter for the share summary than for reading. */
+    val maxOutputTokens: Int = 200,
 )
 
 /** Why a summary could not be produced. Each value has a pt-BR UI message. */

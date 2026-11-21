@@ -8,6 +8,7 @@ import com.kalogsc.feedbil.ai.FakeSummarizer
 import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.ai.SummaryError
+import com.kalogsc.feedbil.ai.SummaryPromptBuilder
 import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.domain.model.Article
 import kotlinx.coroutines.CompletableDeferred
@@ -96,6 +97,10 @@ class ArticleSummaryViewModelTest {
         assertNull(state.summaryError)
         assertEquals(1, summarizer.calls)
         assertTrue(summarizer.lastInput!!.prompt.contains("Texto do artigo."))
+        assertEquals(
+            SummaryPromptBuilder.READING_MAX_OUTPUT_TOKENS,
+            summarizer.lastInput!!.maxOutputTokens,
+        )
     }
 
     @Test

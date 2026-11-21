@@ -4,15 +4,18 @@ import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.ai.ArticleSummarizer
 import com.kalogsc.feedbil.ai.DeferredSummarizer
 import com.kalogsc.feedbil.ai.FakeModelManager
-import com.kalogsc.feedbil.ai.FakeSummarizer
 import com.kalogsc.feedbil.ai.ModelState
+import com.kalogsc.feedbil.ai.PromptAwareSummarizer
 import com.kalogsc.feedbil.ai.SummaryError
+import com.kalogsc.feedbil.ai.SummaryInput
+import com.kalogsc.feedbil.ai.SummaryPromptBuilder
 import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.model.Article
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -21,6 +24,7 @@ import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -49,7 +53,7 @@ class ArticleShareViewModelTest {
 
     private fun viewModel(
         article: Article = this.article,
-        summarizer: ArticleSummarizer = FakeSummarizer(),
+        summarizer: ArticleSummarizer = PromptAwareSummarizer(),
         model: FakeModelManager = FakeModelManager(ModelState.Ready),
         cachedSummary: String? = null,
     ) = ArticleDetailViewModel(
@@ -63,7 +67,7 @@ class ArticleShareViewModelTest {
 
     @Test
     fun `normal share sends the title and url and never runs inference`() = runBlocking {
-        val summarizer = FakeSummarizer()
+        val summarizer = PromptAwareSummarizer()
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
@@ -74,7 +78,8 @@ class ArticleShareViewModelTest {
         val content = shares.single() as ShareContent.Normal
         assertEquals("Um título", content.title)
         assertEquals(SOURCE_URL, content.url)
-        assertEquals(0, summarizer.calls)
+        assertEquals(0, summarizer.callCount)
+        assertFalse(viewModel.uiState.value.showSharePreview)
     }
 
     @Test
@@ -87,13 +92,17 @@ class ArticleShareViewModelTest {
         yield()
 
         val content = shares.single() as ShareContent.Normal
-        assertEquals(null, content.title)
+        assertNull(content.title)
         assertEquals(SOURCE_URL, content.url)
     }
 
     @Test
     fun `sharing is skipped when the article url is not safe`() = runBlocking {
-        val viewModel = viewModel(article = article.copy(link = "javascript:alert(1)"))
+        val summarizer = PromptAwareSummarizer()
+        val viewModel = viewModel(
+            article = article.copy(link = "javascript:alert(1)"),
+            summarizer = summarizer,
+        )
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
 
@@ -102,139 +111,240 @@ class ArticleShareViewModelTest {
         yield()
 
         assertTrue(shares.isEmpty())
+        assertFalse(viewModel.uiState.value.showSharePreview)
+        assertEquals(0, summarizer.callCount)
     }
 
     @Test
-    fun `ai share reuses an already generated summary`() = runBlocking {
-        val summarizer = FakeSummarizer(SummaryResult.Success("Resumo local."))
+    fun `ai share uses the short prompt and opens a preview instead of the chooser`() = runBlocking {
+        val summarizer = PromptAwareSummarizer(shareResult = SummaryResult.Success("Resumo curto."))
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
-        viewModel.onSummaryAction()
-        viewModel.awaitState { it.summary != null }
 
         viewModel.shareWithAi()
-        yield()
+        viewModel.awaitState { it.showSharePreview && it.shareSummary != null }
 
-        val content = shares.single() as ShareContent.Ai
-        assertEquals("Resumo local.", content.summary)
-        assertEquals(SOURCE_URL, content.url)
-        assertEquals(1, summarizer.calls)
+        assertTrue(shares.isEmpty())
+        assertEquals(1, summarizer.shareCalls)
+        assertEquals(0, summarizer.readingCalls)
+        assertEquals(
+            SummaryPromptBuilder.SHARING_MAX_OUTPUT_TOKENS,
+            summarizer.lastInput!!.maxOutputTokens,
+        )
+        assertEquals("Resumo curto.", viewModel.uiState.value.shareSummary)
+        assertNull(viewModel.uiState.value.shareDraft)
+        assertFalse(viewModel.uiState.value.shareLoading)
     }
 
     @Test
-    fun `ai share reuses the summary even if the model is no longer ready`() = runBlocking {
-        val summarizer = FakeSummarizer(SummaryResult.Success("Resumo local."))
-        val model = FakeModelManager(ModelState.Ready)
-        val viewModel = viewModel(summarizer = summarizer, model = model)
-        val shares = startShareCollector(viewModel)
-        viewModel.awaitState { !it.isLoading }
-        viewModel.onSummaryAction()
-        viewModel.awaitState { it.summary != null }
-        model.setState(ModelState.NotDownloaded)
-
-        viewModel.shareWithAi()
-        yield()
-
-        val content = shares.single() as ShareContent.Ai
-        assertEquals("Resumo local.", content.summary)
-        assertEquals(1, summarizer.calls)
-        assertFalse(viewModel.uiState.value.showAiShareFallback)
-    }
-
-    @Test
-    fun `ai share reuses a cached summary without the model`() = runBlocking {
-        val summarizer = FakeSummarizer()
+    fun `chooser opens only after the preview is confirmed`() = runBlocking {
         val viewModel = viewModel(
-            summarizer = summarizer,
-            model = FakeModelManager(ModelState.NotDownloaded),
-            cachedSummary = "Resumo do banco",
+            summarizer = PromptAwareSummarizer(shareResult = SummaryResult.Success("Resumo curto.")),
         )
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
 
         viewModel.shareWithAi()
+        viewModel.awaitState { it.showSharePreview && it.shareSummary != null }
+        assertTrue(shares.isEmpty())
+
+        viewModel.confirmShare()
         yield()
 
         val content = shares.single() as ShareContent.Ai
-        assertEquals("Resumo do banco", content.summary)
+        assertEquals("Resumo curto.", content.summary)
         assertEquals(SOURCE_URL, content.url)
-        assertEquals(0, summarizer.calls)
+        assertFalse(viewModel.uiState.value.showSharePreview)
     }
 
     @Test
-    fun `ai share generates a summary when none is cached`() = runBlocking {
-        val summarizer = FakeSummarizer(SummaryResult.Success("Resumo sob demanda."))
+    fun `a second ai share reuses the short summary generated by the first`() = runBlocking {
+        val summarizer = PromptAwareSummarizer(shareResult = SummaryResult.Success("Resumo único."))
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
 
         viewModel.shareWithAi()
-        yield()
-
-        val content = shares.single() as ShareContent.Ai
-        assertEquals("Resumo sob demanda.", content.summary)
-        assertEquals(1, summarizer.calls)
-        val state = viewModel.awaitState { it.summary != null }
-        assertEquals("Resumo sob demanda.", state.summary)
-        assertTrue(state.summaryVisible)
-    }
-
-    @Test
-    fun `a second ai share reuses the summary generated by the first`() = runBlocking {
-        val summarizer = FakeSummarizer(SummaryResult.Success("Resumo único."))
-        val viewModel = viewModel(summarizer = summarizer)
-        val shares = startShareCollector(viewModel)
-        viewModel.awaitState { !it.isLoading }
-
-        viewModel.shareWithAi()
+        viewModel.awaitState { it.showSharePreview }
+        viewModel.confirmShare()
         yield()
         viewModel.shareWithAi()
+        viewModel.awaitState { it.showSharePreview }
+        viewModel.confirmShare()
         yield()
 
         assertEquals(2, shares.size)
         assertTrue(shares.all { (it as ShareContent.Ai).summary == "Resumo único." })
-        assertEquals(1, summarizer.calls)
+        assertEquals(1, summarizer.shareCalls)
     }
 
     @Test
-    fun `ai share during an in-flight generation waits for that summary`() = runBlocking {
-        val summarizer = DeferredSummarizer()
+    fun `a reused share summary works even if the model is no longer ready`() = runBlocking {
+        val model = FakeModelManager(ModelState.Ready)
+        val viewModel = viewModel(
+            summarizer = PromptAwareSummarizer(shareResult = SummaryResult.Success("Resumo curto.")),
+            model = model,
+        )
+        val shares = startShareCollector(viewModel)
+        viewModel.awaitState { !it.isLoading }
+        viewModel.shareWithAi()
+        viewModel.awaitState { it.shareSummary != null }
+        viewModel.confirmShare()
+        yield()
+        model.setState(ModelState.NotDownloaded)
+
+        viewModel.shareWithAi()
+        viewModel.awaitState { it.showSharePreview }
+        viewModel.confirmShare()
+        yield()
+
+        assertEquals("Resumo curto.", (shares.last() as ShareContent.Ai).summary)
+        assertFalse(viewModel.uiState.value.showAiShareFallback)
+    }
+
+    @Test
+    fun `a cached reading summary is never used as share text`() = runBlocking {
+        val summarizer = PromptAwareSummarizer(shareResult = SummaryResult.Success("Resumo curto."))
+        val viewModel = viewModel(
+            summarizer = summarizer,
+            cachedSummary = "Resumo longo do banco",
+        )
+        val shares = startShareCollector(viewModel)
+        viewModel.awaitState { !it.isLoading && it.summary == "Resumo longo do banco" }
+
+        viewModel.shareWithAi()
+        viewModel.awaitState { it.shareSummary != null }
+        viewModel.confirmShare()
+        yield()
+
+        assertEquals("Resumo curto.", (shares.single() as ShareContent.Ai).summary)
+        assertEquals(1, summarizer.shareCalls)
+        assertEquals(0, summarizer.readingCalls)
+        assertFalse(viewModel.uiState.value.summaryVisible)
+    }
+
+    @Test
+    fun `generating the reading summary does not open a share preview`() = runBlocking {
+        val summarizer = PromptAwareSummarizer()
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
+
         viewModel.onSummaryAction()
-        val streaming = viewModel.awaitState { it.summaryDraft != null }
-        assertEquals("Resumo parcial", streaming.summaryDraft)
+        viewModel.awaitState { it.summary != null }
 
-        viewModel.shareWithAi()
-        yield()
+        assertEquals(1, summarizer.readingCalls)
+        assertEquals(0, summarizer.shareCalls)
+        assertFalse(viewModel.uiState.value.showSharePreview)
         assertTrue(shares.isEmpty())
-        assertFalse(viewModel.uiState.value.showAiShareFallback)
-
-        summarizer.result.complete(SummaryResult.Success("Resumo em andamento."))
-        yield()
-
-        val content = shares.single() as ShareContent.Ai
-        assertEquals("Resumo em andamento.", content.summary)
-        assertEquals(1, summarizer.calls)
     }
 
     @Test
-    fun `ai share reuses a hidden cached summary without revealing it`() = runBlocking {
-        val summarizer = FakeSummarizer(SummaryResult.Success("Resumo novo"))
-        val viewModel = viewModel(summarizer = summarizer, cachedSummary = "Resumo antigo")
+    fun `the first token opens the preview and confirm waits for the final text`() = runBlocking {
+        val summarizer = DeferredSummarizer(partial = "Resumo em escrita")
+        val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
-        viewModel.awaitState { !it.isLoading && it.summary == "Resumo antigo" }
-        assertFalse(viewModel.uiState.value.summaryVisible)
+        viewModel.awaitState { !it.isLoading }
 
         viewModel.shareWithAi()
+        val streaming = viewModel.awaitState { it.showSharePreview }
+        assertEquals("Resumo em escrita", streaming.shareDraft)
+        assertNull(streaming.shareSummary)
+        assertTrue(streaming.shareLoading)
+        assertTrue(shares.isEmpty())
+
+        // Confirmation is disabled while loading; even a direct call sends nothing.
+        viewModel.confirmShare()
+        yield()
+        assertTrue(shares.isEmpty())
+
+        summarizer.result.complete(SummaryResult.Success("Resumo final."))
+        val done = viewModel.awaitState { it.shareSummary != null }
+        assertNull(done.shareDraft)
+        assertFalse(done.shareLoading)
+        assertTrue(done.showSharePreview)
+
+        viewModel.confirmShare()
         yield()
 
-        val content = shares.single() as ShareContent.Ai
-        assertEquals("Resumo antigo", content.summary)
-        assertEquals(0, summarizer.calls)
-        assertFalse(viewModel.uiState.value.summaryVisible)
+        assertEquals("Resumo final.", (shares.single() as ShareContent.Ai).summary)
+        assertEquals(
+            SummaryPromptBuilder.SHARING_MAX_OUTPUT_TOKENS,
+            summarizer.lastInput!!.maxOutputTokens,
+        )
+    }
+
+    @Test
+    fun `cancelling the preview aborts generation and sends nothing`() = runBlocking {
+        val summarizer = DeferredSummarizer(partial = "Resumo em escrita")
+        val viewModel = viewModel(summarizer = summarizer)
+        val shares = startShareCollector(viewModel)
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.shareWithAi()
+        viewModel.awaitState { it.showSharePreview }
+        viewModel.cancelSharePreview()
+        summarizer.result.complete(SummaryResult.Success("Resumo tardio."))
+        yield()
+
+        assertFalse(viewModel.uiState.value.showSharePreview)
+        assertFalse(viewModel.uiState.value.shareLoading)
+        assertNull(viewModel.uiState.value.shareSummary)
+        assertTrue(shares.isEmpty())
+    }
+
+    @Test
+    fun `cancelling then sharing again keeps the new generation cancellable`() = runBlocking {
+        val first = DeferredSummarizer(partial = "Primeiro rascunho")
+        val second = DeferredSummarizer(partial = "Segundo rascunho")
+        var useSecond = false
+        val summarizer = object : ArticleSummarizer {
+            override fun summarize(input: SummaryInput): Flow<SummaryResult> =
+                (if (useSecond) second else first).summarize(input)
+        }
+        val viewModel = viewModel(summarizer = summarizer)
+        val shares = startShareCollector(viewModel)
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.shareWithAi()
+        viewModel.awaitState { it.showSharePreview }
+        viewModel.cancelSharePreview()
+
+        useSecond = true
+        viewModel.shareWithAi()
+        viewModel.awaitState { it.shareDraft == "Segundo rascunho" }
+        first.result.complete(SummaryResult.Success("Resumo antigo"))
+        yield()
+        // A late result from the cancelled generation must not publish anything.
+        assertNull(viewModel.uiState.value.shareSummary)
+
+        viewModel.cancelSharePreview()
+        second.result.complete(SummaryResult.Success("Resumo novo"))
+        yield()
+
+        assertFalse(viewModel.uiState.value.showSharePreview)
+        assertNull(viewModel.uiState.value.shareSummary)
+        assertTrue(shares.isEmpty())
+    }
+
+    @Test
+    fun `a failed share generation closes the preview and offers the fallback`() = runBlocking {
+        val summarizer = DeferredSummarizer(partial = "Resumo em escrita")
+        val viewModel = viewModel(summarizer = summarizer)
+        val shares = startShareCollector(viewModel)
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.shareWithAi()
+        viewModel.awaitState { it.showSharePreview }
+        summarizer.result.complete(SummaryResult.Failure(SummaryError.INFERENCE_FAILED))
+        yield()
+
+        val state = viewModel.awaitState { it.showAiShareFallback }
+        assertFalse(state.showSharePreview)
+        assertFalse(state.shareLoading)
+        assertNull(state.shareSummary)
+        assertTrue(shares.isEmpty())
     }
 
     @Test
@@ -243,36 +353,16 @@ class ArticleShareViewModelTest {
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
-        viewModel.onSummaryAction()
-        viewModel.awaitState { it.summaryLoading }
-        viewModel.shareWithAi()
-        yield()
 
+        viewModel.shareWithAi()
+        viewModel.awaitState { it.showSharePreview }
         viewModel.shareNormal()
-        yield()
         summarizer.result.complete(SummaryResult.Success("Resumo tardio."))
         yield()
 
         assertEquals(1, shares.size)
         assertTrue(shares.single() is ShareContent.Normal)
-    }
-
-    @Test
-    fun `a failed in-flight generation offers the fallback to the waiting ai share`() = runBlocking {
-        val summarizer = DeferredSummarizer()
-        val viewModel = viewModel(summarizer = summarizer)
-        val shares = startShareCollector(viewModel)
-        viewModel.awaitState { !it.isLoading }
-        viewModel.onSummaryAction()
-        viewModel.awaitState { it.summaryLoading }
-        viewModel.shareWithAi()
-        yield()
-
-        summarizer.result.complete(SummaryResult.Failure(SummaryError.EMPTY_OUTPUT))
-        yield()
-
-        assertTrue(viewModel.awaitState { it.showAiShareFallback }.showAiShareFallback)
-        assertTrue(shares.isEmpty())
+        assertFalse(viewModel.uiState.value.showSharePreview)
     }
 
     @Test
@@ -290,12 +380,13 @@ class ArticleShareViewModelTest {
         yield()
 
         assertTrue(viewModel.awaitState { it.showAiShareFallback }.showAiShareFallback)
+        assertFalse(viewModel.uiState.value.showSharePreview)
         assertTrue(shares.isEmpty())
     }
 
     @Test
     fun `ai share offers the fallback when the model is unavailable`() = runBlocking {
-        val summarizer = FakeSummarizer()
+        val summarizer = PromptAwareSummarizer()
         val viewModel = viewModel(
             summarizer = summarizer,
             model = FakeModelManager(ModelState.NotDownloaded),
@@ -307,28 +398,13 @@ class ArticleShareViewModelTest {
         yield()
 
         assertTrue(viewModel.awaitState { it.showAiShareFallback }.showAiShareFallback)
-        assertEquals(0, summarizer.calls)
-        assertTrue(shares.isEmpty())
-    }
-
-    @Test
-    fun `ai share offers the fallback when inference fails`() = runBlocking {
-        val summarizer = FakeSummarizer(SummaryResult.Failure(SummaryError.INFERENCE_FAILED))
-        val viewModel = viewModel(summarizer = summarizer)
-        val shares = startShareCollector(viewModel)
-        viewModel.awaitState { !it.isLoading }
-
-        viewModel.shareWithAi()
-        yield()
-
-        assertTrue(viewModel.awaitState { it.showAiShareFallback }.showAiShareFallback)
-        assertEquals(SummaryError.INFERENCE_FAILED, viewModel.uiState.value.summaryError)
+        assertEquals(0, summarizer.shareCalls)
         assertTrue(shares.isEmpty())
     }
 
     @Test
     fun `ai share offers the fallback when the article has no usable text`() = runBlocking {
-        val summarizer = FakeSummarizer()
+        val summarizer = PromptAwareSummarizer()
         val empty = article.copy(description = null, contentHtml = "<p>  </p>")
         val viewModel = viewModel(article = empty, summarizer = summarizer)
         val shares = startShareCollector(viewModel)
@@ -338,8 +414,8 @@ class ArticleShareViewModelTest {
         yield()
 
         assertTrue(viewModel.awaitState { it.showAiShareFallback }.showAiShareFallback)
-        assertEquals(SummaryError.EMPTY_CONTENT, viewModel.uiState.value.summaryError)
-        assertEquals(0, summarizer.calls)
+        assertFalse(viewModel.uiState.value.showSharePreview)
+        assertEquals(0, summarizer.callCount)
         assertTrue(shares.isEmpty())
     }
 

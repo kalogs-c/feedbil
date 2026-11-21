@@ -38,6 +38,13 @@ data class ArticleDetailUiState(
     val summaryVisible: Boolean = false,
     val summaryLoading: Boolean = false,
     val summaryError: SummaryError? = null,
+    /** Short AI-share summary text streamed so far; never shareable until Success. */
+    val shareDraft: String? = null,
+    /** Final short summary for sharing, kept in this screen's memory only. */
+    val shareSummary: String? = null,
+    val shareLoading: Boolean = false,
+    /** Controls the read-only preview shown before the system chooser. */
+    val showSharePreview: Boolean = false,
     val showAiShareFallback: Boolean = false,
     val showModelDownloadDialog: Boolean = false,
 )
@@ -70,12 +77,15 @@ class ArticleDetailViewModel(
     private val _shareContent = MutableSharedFlow<ShareContent>(extraBufferCapacity = 1)
     val shareContent: SharedFlow<ShareContent> = _shareContent.asSharedFlow()
 
+    /** Held so cancelling the preview can abort an in-flight share generation. */
+    private var shareJob: Job? = null
+
     /**
-     * Source URL waiting for the summary currently being generated. This lets
-     * "share with AI" piggyback on a generation started by the summary icon
-     * instead of silently doing nothing.
+     * Incremented whenever a share generation is cancelled or superseded. A
+     * late Success/Failure from an old flow must not reopen the preview after
+     * the user cancelled, shared normally, or left the screen.
      */
-    private var pendingAiShareUrl: String? = null
+    private var shareGeneration = 0
 
     /** Held so the download popup's Cancel action can abort an in-flight download. */
     private var downloadJob: Job? = null
@@ -144,40 +154,59 @@ class ArticleDetailViewModel(
     fun shareNormal() {
         val article = _uiState.value.article ?: return
         val url = HttpUrlValidator.sanitize(article.link) ?: return
-        // Choosing normal share cancels a waiting AI share, so inference
-        // finishing later cannot open a second chooser.
-        pendingAiShareUrl = null
-        _uiState.update { it.copy(showAiShareFallback = false) }
+        // Choosing normal share cancels a pending AI share so inference
+        // finishing later cannot open a second chooser or preview.
+        cancelShareGeneration()
+        _uiState.update {
+            it.copy(
+                showAiShareFallback = false,
+                showSharePreview = false,
+                shareLoading = false,
+                shareDraft = null,
+            )
+        }
         _shareContent.tryEmit(ShareContent.Normal(title = article.title, url = url))
     }
 
     /**
-     * Shares a concise summary and the source URL. An already generated summary
-     * is reused; otherwise one is generated if the model is ready. When that is
-     * impossible, the UI offers the normal share as a fallback instead.
+     * Reuses the short share summary generated earlier in this screen session,
+     * or generates one with the dedicated share prompt. The preview opens on
+     * the first streamed token and the chooser only opens after confirmation.
      */
     fun shareWithAi() {
         val current = _uiState.value
-        val article = current.article ?: return
-        val url = HttpUrlValidator.sanitize(article.link) ?: return
-        if (pendingAiShareUrl != null) return
+        if (current.article == null || HttpUrlValidator.sanitize(current.article.link) == null) return
+        if (shareJob?.isActive == true) return
 
-        // While generating, the screen shows the draft instead of a final
-        // summary, so a share request must wait for the finished text.
-        if (current.summaryDraft == null) {
-            current.summary?.let { summary ->
-                _shareContent.tryEmit(ShareContent.Ai(summary, url))
-                return
-            }
+        if (current.shareSummary != null) {
+            _uiState.update { it.copy(showSharePreview = true) }
+            return
         }
         if (current.modelState !is ModelState.Ready || summarizer == null) {
             _uiState.update { it.copy(showAiShareFallback = true) }
             return
         }
-        pendingAiShareUrl = url
-        // A generation already in flight will flush the pending share when it
-        // finishes; otherwise start one here.
-        if (!current.summaryLoading) generateSummary()
+        generateShareSummary()
+    }
+
+    /** Sends the finished share text. The button is disabled while streaming. */
+    fun confirmShare() {
+        val current = _uiState.value
+        if (current.shareLoading || !current.showSharePreview) return
+        val article = current.article ?: return
+        val url = HttpUrlValidator.sanitize(article.link) ?: return
+        // Only a finished summary is sendable; a draft always has shareLoading = true.
+        val text = current.shareSummary ?: return
+        _uiState.update { it.copy(showSharePreview = false) }
+        _shareContent.tryEmit(ShareContent.Ai(text, url))
+    }
+
+    /** Closes the preview and aborts generation; a finished summary is kept for reuse. */
+    fun cancelSharePreview() {
+        cancelShareGeneration()
+        _uiState.update {
+            it.copy(shareLoading = false, shareDraft = null, showSharePreview = false)
+        }
     }
 
     fun dismissAiShareFallback() {
@@ -185,9 +214,9 @@ class ArticleDetailViewModel(
     }
 
     /**
-     * Runs the shared prepare/prompt/inference path for both the summary icon
-     * and AI sharing, so the two actions always produce the same on-device
-     * summary. Reveals the summary area so streaming text and errors are seen.
+     * Generates the reading summary with the reading prompt. This path is
+     * independent from AI sharing, which uses a shorter prompt and its own
+     * preview. Reveals the summary area so streaming text and errors are seen.
      */
     private fun generateSummary() {
         val current = _uiState.value
@@ -199,7 +228,7 @@ class ArticleDetailViewModel(
             setSummaryFailure(SummaryError.EMPTY_CONTENT)
             return
         }
-        val input = SummaryPromptBuilder.build(prepared)
+        val input = SummaryPromptBuilder.buildForReading(prepared)
         _uiState.update {
             it.copy(
                 summaryLoading = true,
@@ -226,36 +255,95 @@ class ArticleDetailViewModel(
         }
     }
 
+    /**
+     * Generates the short share summary with the sharing prompt. The preview
+     * opens on the first streamed token; only the final text is shareable.
+     */
+    private fun generateShareSummary() {
+        val activeSummarizer = summarizer ?: return
+        val article = _uiState.value.article ?: return
+        val prepared = SummaryInputBuilder.prepare(article)
+        if (prepared == null) {
+            setShareFailure()
+            return
+        }
+        val input = SummaryPromptBuilder.buildForSharing(prepared)
+        val generation = ++shareGeneration
+        _uiState.update {
+            it.copy(shareLoading = true, shareDraft = null, showSharePreview = false)
+        }
+        shareJob = viewModelScope.launch {
+            try {
+                activeSummarizer.summarize(input).collect { result ->
+                    if (generation != shareGeneration) return@collect
+                    when (result) {
+                        is SummaryResult.InProgress -> _uiState.update {
+                            it.copy(shareDraft = result.text, showSharePreview = true)
+                        }
+                        is SummaryResult.Success -> setShareSuccess(result.text)
+                        is SummaryResult.Failure -> setShareFailure()
+                    }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                if (generation == shareGeneration) setShareFailure()
+            }
+        }
+    }
+
+    /** Invalidates a running generation before cancelling it, so late results are ignored. */
+    private fun cancelShareGeneration() {
+        shareGeneration++
+        shareJob?.cancel()
+        shareJob = null
+    }
+
+    private fun setShareSuccess(text: String) {
+        _uiState.update {
+            it.copy(
+                shareSummary = text,
+                shareDraft = null,
+                shareLoading = false,
+                showSharePreview = true,
+            )
+        }
+    }
+
+    private fun setShareFailure() {
+        _uiState.update {
+            it.copy(
+                shareLoading = false,
+                shareDraft = null,
+                showSharePreview = false,
+                showAiShareFallback = true,
+            )
+        }
+    }
+
     private suspend fun setSummarySuccess(text: String) {
         _uiState.update { it.copy(summary = text, summaryDraft = null, summaryLoading = false) }
         // Leaving the screen clears this ViewModel's scope, so the cache write
         // must happen even if cancellation arrives after inference finished.
-        // A storage failure is swallowed: reading and sharing still work.
+        // A storage failure is swallowed: reading still works.
         withContext(NonCancellable) {
             runCatching { saveSummary(articleId, text) }
-        }
-        pendingAiShareUrl?.let { url ->
-            pendingAiShareUrl = null
-            _shareContent.tryEmit(ShareContent.Ai(text, url))
         }
     }
 
     private fun setSummaryFailure(error: SummaryError) {
-        val wasAiSharePending = pendingAiShareUrl != null
-        pendingAiShareUrl = null
         _uiState.update {
             it.copy(
                 summaryError = error,
                 summaryVisible = true,
                 summaryDraft = null,
                 summaryLoading = false,
-                showAiShareFallback = wasAiSharePending,
             )
         }
     }
 
     private fun load() {
-        pendingAiShareUrl = null
+        cancelShareGeneration()
         _uiState.update {
             it.copy(
                 isLoading = true,
@@ -267,6 +355,10 @@ class ArticleDetailViewModel(
                 summaryVisible = false,
                 summaryLoading = false,
                 summaryError = null,
+                shareDraft = null,
+                shareSummary = null,
+                shareLoading = false,
+                showSharePreview = false,
                 showAiShareFallback = false,
                 showModelDownloadDialog = false,
             )
