@@ -110,7 +110,7 @@ class ArticleShareViewModelTest {
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
-        viewModel.summarize()
+        viewModel.onSummaryAction()
         viewModel.awaitState { it.summary != null }
 
         viewModel.shareWithAi()
@@ -129,7 +129,7 @@ class ArticleShareViewModelTest {
         val viewModel = viewModel(summarizer = summarizer, model = model)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
-        viewModel.summarize()
+        viewModel.onSummaryAction()
         viewModel.awaitState { it.summary != null }
         model.setState(ModelState.NotDownloaded)
 
@@ -175,7 +175,9 @@ class ArticleShareViewModelTest {
         val content = shares.single() as ShareContent.Ai
         assertEquals("Resumo sob demanda.", content.summary)
         assertEquals(1, summarizer.calls)
-        assertEquals("Resumo sob demanda.", viewModel.awaitState { it.summary != null }.summary)
+        val state = viewModel.awaitState { it.summary != null }
+        assertEquals("Resumo sob demanda.", state.summary)
+        assertTrue(state.summaryVisible)
     }
 
     @Test
@@ -201,7 +203,7 @@ class ArticleShareViewModelTest {
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
-        viewModel.summarize()
+        viewModel.onSummaryAction()
         val streaming = viewModel.awaitState { it.summaryDraft != null }
         assertEquals("Resumo parcial", streaming.summaryDraft)
 
@@ -219,25 +221,20 @@ class ArticleShareViewModelTest {
     }
 
     @Test
-    fun `ai share during a streaming regeneration waits for the new summary`() = runBlocking {
-        val summarizer = DeferredSummarizer()
+    fun `ai share reuses a hidden cached summary without revealing it`() = runBlocking {
+        val summarizer = FakeSummarizer(SummaryResult.Success("Resumo novo"))
         val viewModel = viewModel(summarizer = summarizer, cachedSummary = "Resumo antigo")
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading && it.summary == "Resumo antigo" }
-
-        viewModel.summarize()
-        viewModel.awaitState { it.summaryDraft != null }
+        assertFalse(viewModel.uiState.value.summaryVisible)
 
         viewModel.shareWithAi()
         yield()
-        assertTrue(shares.isEmpty())
-
-        summarizer.result.complete(SummaryResult.Success("Resumo novo."))
-        yield()
 
         val content = shares.single() as ShareContent.Ai
-        assertEquals("Resumo novo.", content.summary)
-        assertEquals(1, summarizer.calls)
+        assertEquals("Resumo antigo", content.summary)
+        assertEquals(0, summarizer.calls)
+        assertFalse(viewModel.uiState.value.summaryVisible)
     }
 
     @Test
@@ -246,7 +243,7 @@ class ArticleShareViewModelTest {
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
-        viewModel.summarize()
+        viewModel.onSummaryAction()
         viewModel.awaitState { it.summaryLoading }
         viewModel.shareWithAi()
         yield()
@@ -266,7 +263,7 @@ class ArticleShareViewModelTest {
         val viewModel = viewModel(summarizer = summarizer)
         val shares = startShareCollector(viewModel)
         viewModel.awaitState { !it.isLoading }
-        viewModel.summarize()
+        viewModel.onSummaryAction()
         viewModel.awaitState { it.summaryLoading }
         viewModel.shareWithAi()
         yield()
