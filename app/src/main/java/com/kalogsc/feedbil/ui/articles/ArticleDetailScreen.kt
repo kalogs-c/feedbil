@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -65,6 +66,7 @@ import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.ai.SummaryError
 import com.kalogsc.feedbil.domain.HttpUrlValidator
+import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.ShareTextBuilder
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.ui.common.formatDateTime
@@ -108,6 +110,8 @@ fun ArticleDetailRoute(
         onDismissModelDownload = viewModel::dismissModelDownloadDialog,
         onShareNormal = viewModel::shareNormal,
         onShareAi = viewModel::shareWithAi,
+        onConfirmShare = viewModel::confirmShare,
+        onCancelSharePreview = viewModel::cancelSharePreview,
         onDismissAiShareFallback = viewModel::dismissAiShareFallback,
     )
 }
@@ -124,6 +128,8 @@ fun ArticleDetailScreen(
     onDismissModelDownload: () -> Unit,
     onShareNormal: () -> Unit,
     onShareAi: () -> Unit,
+    onConfirmShare: () -> Unit,
+    onCancelSharePreview: () -> Unit,
     onDismissAiShareFallback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -146,7 +152,15 @@ fun ArticleDetailScreen(
                 },
                 actions = {
                     if (sourceUrl != null) {
-                        ShareMenu(onShareNormal = onShareNormal, onShareAi = onShareAi)
+                        ShareMenu(
+                            shareLoading = state.shareLoading,
+                            // Keep the dropdown open while the trailing icon spins;
+                            // the preview or fallback dialog replaces it.
+                            closeMenuWhen = state.showSharePreview ||
+                                state.showAiShareFallback,
+                            onShareNormal = onShareNormal,
+                            onShareAi = onShareAi,
+                        )
                     }
                 },
             )
@@ -223,18 +237,42 @@ fun ArticleDetailScreen(
                 onDismiss = onDismissModelDownload,
             )
         }
+
+        if (state.showSharePreview) {
+            val previewText = state.shareSummary ?: state.shareDraft
+            if (previewText != null && sourceUrl != null) {
+                // The same builder supplies the preview and the text actually sent.
+                SharePreviewDialog(
+                    text = ShareTextBuilder.build(
+                        ShareContent.Ai(previewText, sourceUrl),
+                        stringResource(R.string.article_untitled),
+                    ),
+                    shareLoading = state.shareLoading,
+                    onConfirm = onConfirmShare,
+                    onDismiss = onCancelSharePreview,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun ShareMenu(
+    shareLoading: Boolean,
+    closeMenuWhen: Boolean,
     onShareNormal: () -> Unit,
     onShareAi: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    // The menu stays open while inference starts so the loading icon is seen;
+    // it closes as soon as the preview (or fallback) takes over.
+    LaunchedEffect(closeMenuWhen) {
+        if (closeMenuWhen) expanded = false
+    }
     val menuStateLabel = stringResource(
         if (expanded) R.string.share_menu_expanded else R.string.share_menu_collapsed,
     )
+    val loadingLabel = stringResource(R.string.ai_summary_loading)
     IconButton(
         onClick = { expanded = true },
         modifier = Modifier.semantics { stateDescription = menuStateLabel },
@@ -254,10 +292,24 @@ private fun ShareMenu(
         )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.share_ai_action)) },
-            onClick = {
-                expanded = false
-                onShareAi()
+            trailingIcon = {
+                if (shareLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp).semantics {
+                            contentDescription = loadingLabel
+                        },
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_summary_sparkles),
+                        contentDescription = null,
+                    )
+                }
             },
+            // Deliberately keep the menu open: the icon is the progress signal
+            // until the first streamed token opens the preview.
+            onClick = onShareAi,
         )
     }
 }
@@ -297,6 +349,46 @@ private fun AiShareFallbackDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_close))
+            }
+        },
+    )
+}
+
+/**
+ * Read-only preview of the exact text that will be sent. The share button stays
+ * disabled until generation finishes so a partial stream can never be shared.
+ */
+@Composable
+private fun SharePreviewDialog(
+    text: String,
+    shareLoading: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_preview_title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.share_preview_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                SelectionContainer {
+                    Text(text = text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !shareLoading) {
+                Text(stringResource(R.string.action_share))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )
@@ -539,6 +631,8 @@ private fun ArticleDetailScreenPreview() {
             onDismissModelDownload = {},
             onShareNormal = {},
             onShareAi = {},
+            onConfirmShare = {},
+            onCancelSharePreview = {},
             onDismissAiShareFallback = {},
         )
     }

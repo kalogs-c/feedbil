@@ -127,4 +127,6 @@
     <string name="share_without_summary">Compartilhar sem resumo</string>
     <string name="ai_share_fallback_title">Resumo de IA indisponível</string>
     <string name="ai_share_fallback_message">Não foi possível gerar o resumo deste artigo. Você ainda pode compartilhar o título e o endereço original.</string>
+    <string name="share_preview_title">Compartilhar texto</string>
+    <string name="share_preview_hint">Confira o texto antes de compartilhar.</string>
 </resources>
