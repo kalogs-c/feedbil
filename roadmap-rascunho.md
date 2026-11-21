@@ -8,7 +8,7 @@ Mudar a Primary Color e manter em todos os elementos da UI que são coloridos (a
 
 Ser possivel renderizar tabelas que vem do html
 Mudar a UI para separar os artigos por data (igual a parte de cartão do nubank)
-Mover o botão de gerar resumo para alinhar com o "Publicado em ..." e "Por ..." deixando bem alinhado na direita e apenas o icone de IA (aquelas estrelinhas)
+Mover o botão de gerar resumo para alinhar com o "Publicado em ..." e "Por ..." deixando bem alinhado na direita e apenas o icone de IA (aquelas estrelinhas) - Isso remove o botão de tentar novamente pra gerar de novo o resumo, já que usando o mesmo modelo o resumo vai ser o mesmo
 
 --------
 

@@ -662,3 +662,52 @@ completes. Only the final text is cached or shared. All 244 JVM tests pass and
 both debug and release APKs assemble. Manual device verification of the reading
 cadence and TalkBack behavior is pending. Decision and alternatives:
 `DECISIONS.md`.
+
+## 9. Post-MVP proposals
+
+Ideas collected in `roadmap-rascunho.md`. They are **not approved or
+implemented**; each needs its own decision and milestone. Several supersede
+existing decisions and must be resolved explicitly before work starts:
+manual refresh and no background work (Milestone 4), the fixed OLED palette
+(Milestone 1), and the regenerate button from the cached-summary decision
+(2026-11-21).
+
+**Reader and article list**
+
+- Show the feed name instead of "Artigo" in the article detail top bar.
+- Show "Feedbil" instead of "Artigos" in the article list top bar.
+- Show an end-of-news indicator when the reader reaches the last article.
+- Replace the refresh button with pull-to-refresh.
+- Group articles by date in the list, in the style of a Nubank card section.
+- Render HTML tables in article content.
+- Add infinite scroll that loads more articles as the user scrolls.
+- Move the summary action into the metadata row next to "Publicado em …" and
+  "Por …", right-aligned and icon-only (AI sparkles). Remove the separate
+  regenerate button, since the same model produces the same summary.
+
+**Sharing and appearance**
+
+- Add an action to share a feed.
+- Change the primary color (currently green) and apply it consistently to every
+  colored UI element.
+
+**Tags, filtering, and search**
+
+- Create tags and assign them to feeds. Tags are name-only.
+- Show a tag picker below the feed form when adding a feed; selecting a name
+  creates the tag if it does not exist yet.
+- Replace the refresh button with a filter control that opens an accordion to
+  filter by one or more tags.
+- Filter articles by a specific feed.
+- Search posts.
+
+**Background work, audio, and on-device discovery**
+
+- Sync feeds in the background at a configurable interval (minutes, hours, or
+  days).
+- Add a simple podcast player.
+- Explore Gemma 2 embeddings for a daily scheduled recommendation of one
+  relevant unread article.
+- Explore Gemma 2 embeddings for related unread articles shown at the end of an
+  article.
+- Use a small on-device model to translate posts.
