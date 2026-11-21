@@ -4,20 +4,48 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
-private val OledDarkColorScheme = darkColorScheme(
+/**
+ * The single source of truth for app colors. Every role used by the app's
+ * components is set explicitly, so none falls back to Material 3's defaults.
+ * The unused `*Fixed` roles still use library values.
+ */
+val FeedbilColorScheme = darkColorScheme(
     primary = OledPrimary,
     onPrimary = OledOnPrimary,
+    primaryContainer = OledPrimaryContainer,
+    onPrimaryContainer = OledOnPrimaryContainer,
     secondary = OledSecondary,
     onSecondary = OledOnSecondary,
+    secondaryContainer = OledSecondaryContainer,
+    onSecondaryContainer = OledOnSecondaryContainer,
     tertiary = OledTertiary,
     onTertiary = OledOnTertiary,
+    tertiaryContainer = OledTertiaryContainer,
+    onTertiaryContainer = OledOnTertiaryContainer,
+    error = OledError,
+    onError = OledOnError,
+    errorContainer = OledErrorContainer,
+    onErrorContainer = OledOnErrorContainer,
     background = OledBackground,
     onBackground = OledOnBackground,
     surface = OledSurface,
     onSurface = OledOnSurface,
     surfaceVariant = OledSurfaceVariant,
     onSurfaceVariant = OledOnSurfaceVariant,
-    outline = OledOutline
+    surfaceDim = OledSurfaceDim,
+    surfaceBright = OledSurfaceBright,
+    surfaceContainerLowest = OledSurfaceContainerLowest,
+    surfaceContainerLow = OledSurfaceContainerLow,
+    surfaceContainer = OledSurfaceContainer,
+    surfaceContainerHigh = OledSurfaceContainerHigh,
+    surfaceContainerHighest = OledSurfaceContainerHighest,
+    surfaceTint = OledSurfaceTint,
+    inversePrimary = OledInversePrimary,
+    inverseSurface = OledInverseSurface,
+    inverseOnSurface = OledInverseOnSurface,
+    outline = OledOutline,
+    outlineVariant = OledOutlineVariant,
+    scrim = OledScrim,
 )
 
 @Composable
@@ -25,7 +53,7 @@ fun FeedbilTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = OledDarkColorScheme,
+        colorScheme = FeedbilColorScheme,
         typography = Typography,
         content = content
     )
