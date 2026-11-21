@@ -1,5 +1,7 @@
 package com.kalogsc.feedbil.ui.articles
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -21,6 +23,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+
+private val progressBar = SemanticsMatcher("is a progress bar") { node ->
+    node.config.contains(SemanticsProperties.ProgressBarRangeInfo)
+}
 
 /** SDK 28 is required by Compose's Espresso idle strategy under Robolectric. */
 @RunWith(RobolectricTestRunner::class)
@@ -98,7 +104,22 @@ class ArticleDetailScreenA11yTest {
     }
 
     @Test
-    fun generatingIconIsDisabledAndLabelled() {
+    fun generatingIconIsDisabledAndShowsLoadingLabel() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                summaryLoading = true,
+                modelState = ModelState.Ready,
+            ),
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.ai_summary_loading))
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun loadingWithoutDraftDoesNotRenderAnEmptySummaryCard() {
         render(
             ArticleDetailUiState(
                 isLoading = false,
@@ -109,8 +130,11 @@ class ArticleDetailScreenA11yTest {
             ),
         )
 
-        composeTestRule.onNodeWithContentDescription(appString(R.string.ai_summary_generating))
-            .assertIsNotEnabled()
+        assertAbsentText(appString(R.string.ai_summary_label))
+        composeTestRule.onAllNodes(progressBar).assertCountEquals(0)
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.ai_summary_loading),
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -220,7 +244,9 @@ class ArticleDetailScreenA11yTest {
 
         composeTestRule.onNodeWithText(appString(R.string.ai_summary_label)).assertIsDisplayed()
         composeTestRule.onNodeWithText("Resumo em escrita").assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.ai_summary_generating)).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.ai_summary_loading),
+        ).assertIsDisplayed()
         assertAbsentText(appString(R.string.ai_summary_download_button))
     }
 

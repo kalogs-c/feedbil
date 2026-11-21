@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -401,14 +402,26 @@ private fun ArticleContent(
                     }
                 }
                 Spacer(Modifier.width(8.dp))
+                val summaryActionDescription = stringResource(summaryActionLabel(state))
                 IconButton(
                     onClick = onSummaryAction,
                     enabled = !state.summaryLoading,
+                    modifier = Modifier.semantics {
+                        contentDescription = summaryActionDescription
+                    },
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_summary_sparkles),
-                        contentDescription = stringResource(summaryActionLabel(state)),
-                    )
+                    if (state.summaryLoading) {
+                        CircularProgressIndicator(
+                            // The button label describes loading; the spinner itself is decorative.
+                            modifier = Modifier.size(24.dp).clearAndSetSemantics {},
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_summary_sparkles),
+                            contentDescription = null,
+                        )
+                    }
                 }
             }
             SummarySection(state = state)
@@ -440,20 +453,20 @@ private fun ArticleContent(
     }
 }
 
-/** The accessible name of the icon reflects what a tap will do next. */
+/** The accessible name of the icon reflects the current summary state or action. */
 private fun summaryActionLabel(state: ArticleDetailUiState): Int = when {
-    state.summaryLoading -> R.string.ai_summary_generating
+    state.summaryLoading -> R.string.ai_summary_loading
     state.summary == null -> R.string.ai_summary_action_generate
     state.summaryVisible -> R.string.ai_summary_action_hide
     else -> R.string.ai_summary_action_show
 }
 
-/** Text and inline status only: every summary action now starts from the icon. */
+/** The summary text and error only; every action lives in the icon button. */
 @Composable
 private fun SummarySection(state: ArticleDetailUiState) {
     val visibleText = (state.summaryDraft ?: state.summary)
         .takeIf { state.summaryVisible }
-    if (visibleText != null || state.summaryLoading || state.summaryError != null) {
+    if (visibleText != null || state.summaryError != null) {
         Column(modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)) {
             Column(
                 modifier = Modifier
@@ -468,19 +481,6 @@ private fun SummarySection(state: ArticleDetailUiState) {
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(text = visibleText, style = MaterialTheme.typography.bodyMedium)
-                }
-                if (state.summaryLoading) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.ai_summary_generating),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
                 }
                 state.summaryError?.let { error ->
                     Text(

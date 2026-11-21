@@ -715,6 +715,17 @@ assemble. Manual device verification of the icon alignment, popup layout and
 TalkBack behavior is pending. Decision, superseded choice and alternatives:
 `DECISIONS.md`.
 
+### Post-MVP — loading icon replaces summary status text (2026-11-21)
+
+During generation the summary icon now becomes a small loading indicator and
+the button stays disabled. The "Gerando resumo…" text and spinner were removed
+from the summary card, which is omitted until draft text or an error exists.
+`ai_summary_generating` was replaced by `ai_summary_loading`, used only as the
+icon's accessible name so the loading state stays exposed to TalkBack. No
+generation, cache or sharing behavior changed. Decision and alternatives:
+`DECISIONS.md`. Manual device verification of the spinner and TalkBack is
+pending.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
