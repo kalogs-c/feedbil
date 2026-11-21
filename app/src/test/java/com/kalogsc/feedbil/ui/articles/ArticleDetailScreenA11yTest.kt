@@ -1,5 +1,8 @@
 package com.kalogsc.feedbil.ui.articles
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -268,6 +271,115 @@ class ArticleDetailScreenA11yTest {
         composeTestRule.onNodeWithText("Resumo antigo").assertIsNotDisplayed()
     }
 
+    @Test
+    fun aiShareMenuKeepsItsLoadingIconWhileGenerating() {
+        var shareLoading by mutableStateOf(false)
+        composeTestRule.setContent {
+            FeedbilTheme {
+                ArticleDetailScreen(
+                    state = ArticleDetailUiState(
+                        isLoading = false,
+                        article = article(),
+                        shareLoading = shareLoading,
+                        modelState = ModelState.Ready,
+                    ),
+                    onBack = {},
+                    onRetry = {},
+                    onSummaryAction = {},
+                    onDownloadModel = {},
+                    onCancelModelDownload = {},
+                    onDismissModelDownload = {},
+                    onShareNormal = {},
+                    onShareAi = {},
+                    onConfirmShare = {},
+                    onCancelSharePreview = {},
+                    onDismissAiShareFallback = {},
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_share)).performClick()
+        composeTestRule.onNodeWithText(appString(R.string.share_ai_action)).assertIsDisplayed()
+
+        // The ViewModel publishes shareLoading on tap; the menu must stay open
+        // so its trailing spinner is actually visible before the preview opens.
+        shareLoading = true
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(appString(R.string.share_ai_action)).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(appString(R.string.ai_summary_loading))
+            .assertIsDisplayed()
+        composeTestRule.onNode(
+            hasStateDescription(appString(R.string.share_menu_expanded)),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun streamedSharePreviewShowsTheFullTextWithConfirmDisabled() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                shareDraft = "Resumo em escrita",
+                shareLoading = true,
+                showSharePreview = true,
+                modelState = ModelState.Ready,
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.share_preview_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Resumo em escrita\n\nhttps://example.com/article")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.action_share)).assertIsNotEnabled()
+        composeTestRule.onNodeWithText(appString(R.string.action_cancel)).assertIsDisplayed()
+    }
+
+    @Test
+    fun finishedSharePreviewEnablesConfirm() {
+        var confirms = 0
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                shareSummary = "Resumo curto.",
+                showSharePreview = true,
+                modelState = ModelState.Ready,
+            ),
+            onConfirmShare = { confirms++ },
+        )
+
+        composeTestRule.onNodeWithText("Resumo curto.\n\nhttps://example.com/article")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.action_share)).performClick()
+
+        assertEquals(1, confirms)
+    }
+
+    @Test
+    fun cancellingTheSharePreviewInvokesCancel() {
+        var cancels = 0
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                shareSummary = "Resumo curto.",
+                showSharePreview = true,
+                modelState = ModelState.Ready,
+            ),
+            onCancelSharePreview = { cancels++ },
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.action_cancel)).performClick()
+
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun noPreviewIsShownWithoutAnExplicitShareRequest() {
+        render(ArticleDetailUiState(isLoading = false, article = article()))
+
+        assertAbsentText(appString(R.string.share_preview_title))
+    }
+
     private fun assertAbsentText(text: String) {
         composeTestRule.onAllNodesWithText(text).assertCountEquals(0)
     }
@@ -282,6 +394,8 @@ class ArticleDetailScreenA11yTest {
     private fun render(
         state: ArticleDetailUiState,
         onSummaryAction: () -> Unit = {},
+        onConfirmShare: () -> Unit = {},
+        onCancelSharePreview: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
@@ -295,6 +409,8 @@ class ArticleDetailScreenA11yTest {
                     onDismissModelDownload = {},
                     onShareNormal = {},
                     onShareAi = {},
+                    onConfirmShare = onConfirmShare,
+                    onCancelSharePreview = onCancelSharePreview,
                     onDismissAiShareFallback = {},
                 )
             }
