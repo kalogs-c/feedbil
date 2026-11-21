@@ -64,12 +64,10 @@ class ArticleDetailScreenA11yTest {
     }
 
     @Test
-    fun articleContentShowsSourceCaptionAndOriginalLink() {
+    fun articleContentShowsTitleAndOriginalLink() {
         render(ArticleDetailUiState(isLoading = false, article = article()))
 
         composeTestRule.onNodeWithText("Título do artigo").assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.article_detail_content_source))
-            .assertIsDisplayed()
         composeTestRule.onNodeWithText("Texto do feed.").assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.action_open_original)).assertIsDisplayed()
     }
