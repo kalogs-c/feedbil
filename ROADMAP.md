@@ -641,3 +641,14 @@ is made. `FeedFetchResult.Success` now carries the optional channel title.
 All 218 JVM tests pass; the debug APK assembles. Manual device verification of
 the new layout and keyboard/back behavior is pending. Decision and
 alternatives: `DECISIONS.md`.
+
+### Post-MVP — cached AI summaries (2026-11-21)
+
+Generated summaries are now cached on the article row in Room (schema v3).
+Reopening an article restores the cached text without inference; with no cache
+the screen offers generation when the model is ready or a download action when
+it is not. The regenerate button overwrites the cached value. All 233 JVM tests
+pass and the debug APK assembles. Manual device verification of reopening an
+article after leaving the screen and after an app restart is pending. Decision,
+superseded choice, and alternatives: `DECISIONS.md`; cache limits:
+`LIMITATIONS.md`.
