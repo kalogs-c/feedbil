@@ -83,7 +83,11 @@ class FeedRefreshService(
                 is FeedFetchResult.Success -> {
                     val observedAt = clock()
                     val articles = FeedArticleMapper.map(feed.id, result.items, observedAt)
-                    val newArticles = articleRepository.store(feed.id, articles)
+                    val newArticles = articleRepository.store(
+                        feedId = feed.id,
+                        articles = articles,
+                        chaptersByLink = result.chaptersByLink,
+                    )
                     markFetched(feed.id, observedAt)
                     FeedRefreshOutcome(newArticleCount = newArticles, failure = null)
                 }

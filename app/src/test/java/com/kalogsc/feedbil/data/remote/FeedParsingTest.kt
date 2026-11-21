@@ -47,7 +47,7 @@ class FeedParsingTest {
 
     @Test
     fun `a website page is mapped to NotAFeed by the fetcher`() = runBlocking {
-        val fetcher = FeedFetcher { parser.parse(fixture("feeds/website_page.html")) }
+        val fetcher = FeedFetcher.forChannelFetch { parser.parse(fixture("feeds/website_page.html")) }
 
         assertEquals(FeedFetchResult.NotAFeed, fetcher.fetch("https://example.com/"))
     }

@@ -158,3 +158,20 @@ issues only; it is not a roadmap. Update it as milestones complete.
   at once. Header text, card content and heading semantics are checked in
   Robolectric Compose tests, but pinning and appearance need a visual device
   check.
+- Chapter extraction recognises `<psc:chapters>` only in RSS `<item>` elements
+  and only for the exact Podlove Simple Chapters namespace
+  (`http://podlove.org/simple-chapters`). Atom `<entry>` chapters and other
+  chapter namespaces are ignored.
+- Description-derived chapters are a heuristic: a `HH:MM:SS - Title` or
+  `MM:SS - Title` line in the feed's description/content is treated as a
+  chapter. Prose that happens to match that shape can appear as a chapter.
+  Lists are capped at 50 entries and deduplicated by start time.
+- A failed Podcast Index chapters request is silent: the article keeps any
+  chapters from psc or its description, or shows none, and no error is surfaced
+  to the user. Chapter JSON is fetched only when the first two sources are
+  empty. A feed whose episodes provide neither psc nor timestamped descriptions
+  can trigger one sequential JSON request per retained article on every refresh
+  (up to the 100-article cap); these requests use the shared client's timeouts
+  but are not parallelised or cached.
+- Chapter titles are stripped of markup and decoded for common entities, but
+  unusual or unrecognised entities remain as literal text.

@@ -291,7 +291,7 @@ class FeedFormViewModel(
         try {
             val observedAt = clock()
             val articles = FeedArticleMapper.map(feedId, fetched.items, observedAt)
-            articleRepository.store(feedId, articles)
+            articleRepository.store(feedId, articles, fetched.chaptersByLink)
             feedRepository.markFetched(feedId, observedAt)
         } catch (cancellation: CancellationException) {
             throw cancellation

@@ -41,7 +41,7 @@ class FeedFormViewModelTest {
 
     private val fetchedUrls = mutableListOf<String>()
     private var fetchOutcome: () -> RssChannel = { channel() }
-    private val fetcher = FeedFetcher { url ->
+    private val fetcher = FeedFetcher.forChannelFetch { url ->
         fetchedUrls += url
         fetchOutcome()
     }

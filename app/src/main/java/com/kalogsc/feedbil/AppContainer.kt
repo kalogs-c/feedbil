@@ -11,8 +11,10 @@ import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.MIGRATION_1_2
 import com.kalogsc.feedbil.data.local.MIGRATION_2_3
 import com.kalogsc.feedbil.data.local.MIGRATION_3_4
+import com.kalogsc.feedbil.data.remote.FeedDownloader
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp
+import com.kalogsc.feedbil.data.remote.FeedXmlSource
 import com.prof18.rssparser.RssParserBuilder
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -36,7 +38,16 @@ class AppContainer(
 
     private val httpClient = FeedHttp.newClient()
 
-    val feedFetcher = FeedFetcher(RssParserBuilder(callFactory = httpClient).build())
+    private val downloadFeedText: suspend (String) -> String = { url ->
+        FeedDownloader.get(httpClient, url)
+    }
+    private val feedXmlSource = FeedXmlSource(
+        download = downloadFeedText,
+        parser = RssParserBuilder(callFactory = httpClient).build(),
+        downloadJson = downloadFeedText,
+    )
+
+    val feedFetcher = FeedFetcher(feedXmlSource::fetch)
 
     /**
      * Trigger-agnostic refresh unit. The article list calls it today; a future

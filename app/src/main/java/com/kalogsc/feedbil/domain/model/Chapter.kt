@@ -26,3 +26,13 @@ data class Chapter(
         const val UNSAVED_ID = 0L
     }
 }
+
+/**
+ * A chapter before it has an article id. Feeds supply chapters while the
+ * article rows are still being inserted, so the local id is attached later.
+ */
+data class ChapterDraft(
+    val startMs: Long,
+    val title: String,
+    val source: ChapterSource,
+)

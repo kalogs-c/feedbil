@@ -8,7 +8,9 @@ import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.entity.ChapterEntity
 import com.kalogsc.feedbil.data.local.feedEntity
 import com.kalogsc.feedbil.data.local.testContext
+import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.ChapterSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asExecutor
@@ -113,6 +115,57 @@ class PodcastStorageTest {
     }
 
     @Test
+    fun `store refreshes chapters for existing articles and clears them when absent`() = runBlocking {
+        val feedId = database.feedDao().insert(feedEntity())
+        val article = Article(
+            feedId = feedId,
+            guid = null,
+            link = "https://example.com/ep",
+            title = "Ep",
+            description = null,
+            contentHtml = null,
+            author = null,
+            publishedAt = currentTime,
+        )
+        val first = ChapterDraft(0L, "Intro", ChapterSource.PODLOVE)
+        val second = ChapterDraft(5_000L, "Added later", ChapterSource.PODCAST_INDEX)
+
+        repository.store(feedId, listOf(article), mapOf(article.link to listOf(first)))
+        val articleId = database.articleDao().findIdLinkAndGuidByFeed(feedId).single().id
+        assertEquals(listOf(first), repository.getChapters(articleId).map { it.toDraft() })
+
+        repository.store(feedId, listOf(article), mapOf(article.link to listOf(second)))
+        assertEquals(listOf(second), repository.getChapters(articleId).map { it.toDraft() })
+
+        repository.store(feedId, listOf(article), emptyMap())
+        assertEquals(emptyList<Chapter>(), repository.getChapters(articleId))
+    }
+
+    @Test
+    fun `store resolves chapters by guid when the existing article link changed`() = runBlocking {
+        val feedId = database.feedDao().insert(feedEntity())
+        val original = Article(
+            feedId = feedId,
+            guid = "guid-1",
+            link = "https://example.com/old",
+            title = "Ep",
+            description = null,
+            contentHtml = null,
+            author = null,
+            publishedAt = currentTime,
+        )
+        repository.store(feedId, listOf(original))
+        val articleId = database.articleDao().findIdLinkAndGuidByFeed(feedId).single().id
+
+        val changedLink = original.copy(link = "https://example.com/new")
+        val draft = ChapterDraft(5_000L, "Added later", ChapterSource.PODCAST_INDEX)
+        repository.store(feedId, listOf(changedLink), mapOf(changedLink.link to listOf(draft)))
+
+        assertEquals(1, database.articleDao().findIdLinkAndGuidByFeed(feedId).size)
+        assertEquals(listOf(draft), repository.getChapters(articleId).map { it.toDraft() })
+    }
+
+    @Test
     fun `playback position is upserted, timestamped and never negative`() = runBlocking {
         val articleId = storeArticle()
 
@@ -190,4 +243,6 @@ class PodcastStorageTest {
         assertEquals(emptyList<Chapter>(), repository.getChapters(articleId))
         assertNull(repository.getPlaybackPosition(articleId))
     }
+
+    private fun Chapter.toDraft(): ChapterDraft = ChapterDraft(startMs, title, source)
 }

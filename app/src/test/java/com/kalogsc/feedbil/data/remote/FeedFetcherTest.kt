@@ -21,7 +21,7 @@ class FeedFetcherTest {
 
     @Test
     fun `successful fetch returns the parsed items and title`() = runTest {
-        val fetcher = FeedFetcher { channel(title = "  Example Blog  ") }
+        val fetcher = FeedFetcher.forChannelFetch { channel(title = "  Example Blog  ") }
 
         assertEquals(
             FeedFetchResult.Success(items = emptyList(), title = "Example Blog"),
@@ -31,8 +31,8 @@ class FeedFetcherTest {
 
     @Test
     fun `a missing or blank title is not suggested`() = runTest {
-        val missing = FeedFetcher { channel(title = null) }
-        val blank = FeedFetcher { channel(title = "   ") }
+        val missing = FeedFetcher.forChannelFetch { channel(title = null) }
+        val blank = FeedFetcher.forChannelFetch { channel(title = "   ") }
 
         assertEquals(
             FeedFetchResult.Success(items = emptyList(), title = null),
@@ -46,14 +46,21 @@ class FeedFetcherTest {
 
     @Test
     fun `http errors keep their status code`() = runTest {
-        val fetcher = FeedFetcher { throw HttpException(code = 404, message = "Not Found") }
+        val fetcher = FeedFetcher.forChannelFetch { throw HttpException(code = 404, message = "Not Found") }
 
         assertEquals(FeedFetchResult.HttpError(404), fetcher.fetch(url))
     }
 
     @Test
+    fun `our own http status exception keeps its code`() = runTest {
+        val fetcher = FeedFetcher.forChannelFetch { throw FeedHttpException(503) }
+
+        assertEquals(FeedFetchResult.HttpError(503), fetcher.fetch(url))
+    }
+
+    @Test
     fun `unparseable content is not a feed`() = runTest {
-        val fetcher = FeedFetcher {
+        val fetcher = FeedFetcher.forChannelFetch {
             throw RssParsingException(message = "invalid xml", cause = null)
         }
 
@@ -90,7 +97,7 @@ class FeedFetcherTest {
 
     @Test
     fun `an unusable url is rejected before fetching`() = runTest {
-        val fetcher = FeedFetcher { throw AssertionError("fetch must not be called") }
+        val fetcher = FeedFetcher.forChannelFetch { throw AssertionError("fetch must not be called") }
 
         assertEquals(FeedFetchResult.InvalidUrl, fetcher.fetch("not a url"))
     }
@@ -109,7 +116,7 @@ class FeedFetcherTest {
 
     @Test
     fun `a rejected response body is not a feed`() = runTest {
-        val fetcher = FeedFetcher {
+        val fetcher = FeedFetcher.forChannelFetch {
             throw IllegalArgumentException("The provided XML is not supported")
         }
 
@@ -126,7 +133,7 @@ class FeedFetcherTest {
 
     @Test
     fun `cancellation is not converted into a result`() {
-        val fetcher = FeedFetcher { throw CancellationException("cancelled") }
+        val fetcher = FeedFetcher.forChannelFetch { throw CancellationException("cancelled") }
 
         assertThrows(CancellationException::class.java) {
             runBlocking { fetcher.fetch(url) }

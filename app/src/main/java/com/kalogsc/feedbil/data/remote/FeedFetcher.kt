@@ -1,6 +1,5 @@
 package com.kalogsc.feedbil.data.remote
 
-import com.prof18.rssparser.RssParser
 import com.prof18.rssparser.exception.HttpException
 import com.prof18.rssparser.exception.RssParsingException
 import com.prof18.rssparser.model.RssChannel
@@ -16,14 +15,13 @@ import java.io.InterruptedIOException
  * failures come back as [FeedFetchResult] values instead of exceptions, so the
  * UI decides how to present them.
  *
- * The channel source is a constructor parameter so tests can substitute it;
- * production code uses the [RssParser] constructor.
+ * The source is a constructor parameter so tests can substitute it; production
+ * code uses [FeedXmlSource], which fetches the XML once for both rssparser and
+ * chapter extraction.
  */
 class FeedFetcher(
-    private val fetchChannel: suspend (url: String) -> RssChannel,
+    private val fetchFeed: suspend (url: String) -> FetchedFeed,
 ) {
-
-    constructor(parser: RssParser) : this(parser::getRssChannel)
 
     suspend fun fetch(url: String): FeedFetchResult = withContext(Dispatchers.IO) {
         // Use the same URL parser as the HTTP client. Without this, rssparser's
@@ -32,12 +30,13 @@ class FeedFetcher(
             return@withContext FeedFetchResult.InvalidUrl
         }
         try {
-            // rssparser dispatches its own parsing to Dispatchers.Default; this
-            // IO context keeps the surrounding fetch and error mapping off the main thread.
-            val channel = fetchChannel(url)
+            // This IO context keeps the download, parse and error mapping off
+            // the main thread regardless of which dispatcher the parser uses.
+            val fetched = fetchFeed(url)
             FeedFetchResult.Success(
-                items = channel.items,
-                title = channel.title?.trim()?.takeIf { it.isNotEmpty() },
+                items = fetched.channel.items,
+                title = fetched.channel.title?.trim()?.takeIf { it.isNotEmpty() },
+                chaptersByLink = fetched.chaptersByLink,
             )
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -47,12 +46,19 @@ class FeedFetcher(
     }
 
     companion object {
+
+        /** Test seam that skips raw XML and chapter extraction. */
+        fun forChannelFetch(fetchChannel: suspend (String) -> RssChannel): FeedFetcher = FeedFetcher { url ->
+            FetchedFeed(fetchChannel(url))
+        }
+
         /**
          * Maps a failed fetch to a user-facing category. DNS, TLS, and
          * connection failures are all [IOException]s and share one message.
          */
         fun failureResult(error: Throwable): FeedFetchResult = when (error) {
             is HttpException -> FeedFetchResult.HttpError(error.code)
+            is FeedHttpException -> FeedFetchResult.HttpError(error.code)
             is RssParsingException -> FeedFetchResult.NotAFeed
             is InterruptedIOException -> FeedFetchResult.Timeout
             // fetch() already validated the URL, so an IllegalArgumentException

@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.data.local.entity
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.ChapterSource
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
@@ -64,6 +65,13 @@ fun ChapterEntity.toDomain(): Chapter = Chapter(
 
 fun Chapter.toEntity(): ChapterEntity = ChapterEntity(
     id = id,
+    articleId = articleId,
+    startMs = startMs,
+    title = title,
+    source = source.name,
+)
+
+fun ChapterDraft.toEntity(articleId: Long): ChapterEntity = ChapterEntity(
     articleId = articleId,
     startMs = startMs,
     title = title,

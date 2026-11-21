@@ -8,6 +8,7 @@ import com.kalogsc.feedbil.domain.RetentionPolicy
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -32,8 +33,14 @@ class ArticleRepository(
      *
      * Retention runs even when [articles] is empty: a successful refresh that
      * yields no storable entries must still expire old articles for that feed.
+     * [chaptersByLink] is keyed by article link and replaces each article's
+     * chapter list, even when the article itself already existed.
      */
-    suspend fun store(feedId: Long, articles: List<Article>): Int {
+    suspend fun store(
+        feedId: Long,
+        articles: List<Article>,
+        chaptersByLink: Map<String, List<ChapterDraft>> = emptyMap(),
+    ): Int {
         require(articles.all { it.feedId == feedId }) {
             "Every article must belong to feed $feedId"
         }
@@ -45,7 +52,36 @@ class ArticleRepository(
                 articleDao.insertAll(articles.map { it.toEntity() })
             }
             pruneFeed(feedId)
+            refreshChapters(feedId, articles, chaptersByLink)
             rowIds.count { it != ROW_ID_REJECTED }
+        }
+    }
+
+    /**
+     * Chapters are feed-provided navigation metadata, so they are re-read on
+     * every refresh — including for articles already stored — and an empty
+     * list clears a chapter set the publisher removed.
+     */
+    private suspend fun refreshChapters(
+        feedId: Long,
+        articles: List<Article>,
+        chaptersByLink: Map<String, List<ChapterDraft>>,
+    ) {
+        if (articles.isEmpty()) return
+        val rows = articleDao.findIdLinkAndGuidByFeed(feedId)
+        val idsByLink = rows.associate { it.link to it.id }
+        val idsByGuid = rows.mapNotNull { row -> row.guid?.let { it to row.id } }.toMap()
+        articles.forEach { article ->
+            // A row deduped by guid keeps its old link, so a changed link must
+            // still resolve to the existing article through the guid.
+            val articleId = idsByLink[article.link]
+                ?: article.guid?.let { idsByGuid[it] }
+                ?: return@forEach
+            chapterDao.deleteForArticle(articleId)
+            val drafts = chaptersByLink[article.link].orEmpty()
+            if (drafts.isNotEmpty()) {
+                chapterDao.insertAll(drafts.map { it.toEntity(articleId) })
+            }
         }
     }
 
