@@ -9,6 +9,7 @@ import com.kalogsc.feedbil.data.local.testContext
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.rssItem
 import com.kalogsc.feedbil.domain.FeedInputError
+import com.kalogsc.feedbil.domain.FeedInputValidator
 import com.kalogsc.feedbil.domain.model.Feed
 import com.prof18.rssparser.exception.HttpException
 import com.prof18.rssparser.exception.RssParsingException
@@ -20,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -59,44 +61,57 @@ class FeedFormViewModelTest {
     }
 
     @Test
-    fun `blank fields are reported without fetching`() = runBlocking {
+    fun `a blank url is reported on the url step without fetching`() = runBlocking {
         val viewModel = viewModel()
 
-        viewModel.save()
+        viewModel.onNext()
 
         val state = viewModel.uiState.value
-        assertEquals(FeedInputError.BLANK_NAME, state.nameError)
         assertEquals(FeedInputError.BLANK_URL, state.urlError)
+        assertEquals(FeedFormStep.URL, state.step)
         assertTrue(fetchedUrls.isEmpty())
         assertEquals(0, repository.count())
     }
 
     @Test
-    fun `a url used by another feed is rejected before fetching`() = runBlocking {
+    fun `an invalid url stays on the url step without fetching`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.onUrlChange("not a url")
+
+        viewModel.onNext()
+
+        val state = viewModel.uiState.value
+        assertEquals(FeedInputError.INVALID_URL, state.urlError)
+        assertEquals(FeedFormStep.URL, state.step)
+        assertTrue(fetchedUrls.isEmpty())
+    }
+
+    @Test
+    fun `a url used by another feed is rejected on the url step before fetching`() = runBlocking {
         repository.add("Existing", EXISTING_URL)
         val viewModel = viewModel()
-        viewModel.onNameChange("New")
         viewModel.onUrlChange(EXISTING_URL)
 
-        viewModel.save()
+        viewModel.onNext()
 
         val state = viewModel.awaitState { it.submitError != null }
         assertEquals(FeedSubmitError.DuplicateUrl, state.submitError)
+        assertEquals(FeedFormStep.URL, state.step)
         assertTrue(fetchedUrls.isEmpty())
         assertEquals(1, repository.count())
     }
 
     @Test
-    fun `an unreachable feed is not stored`() = runBlocking {
+    fun `an unreachable feed keeps the user on the url step`() = runBlocking {
         fetchOutcome = { throw UnknownHostException("offline") }
         val viewModel = viewModel()
-        viewModel.onNameChange("Example")
-        viewModel.onUrlChange("https://example.com/rss")
+        viewModel.onUrlChange(VALID_URL)
 
-        viewModel.save()
+        viewModel.onNext()
 
         val state = viewModel.awaitState { it.submitError != null }
         assertEquals(FeedSubmitError.Network, state.submitError)
+        assertEquals(FeedFormStep.URL, state.step)
         assertEquals(0, repository.count())
     }
 
@@ -104,13 +119,13 @@ class FeedFormViewModelTest {
     fun `an http status is surfaced with its code`() = runBlocking {
         fetchOutcome = { throw HttpException(code = 404, message = "Not Found") }
         val viewModel = viewModel()
-        viewModel.onNameChange("Example")
-        viewModel.onUrlChange("https://example.com/rss")
+        viewModel.onUrlChange(VALID_URL)
 
-        viewModel.save()
+        viewModel.onNext()
 
         val state = viewModel.awaitState { it.submitError != null }
         assertEquals(FeedSubmitError.HttpError(404), state.submitError)
+        assertEquals(FeedFormStep.URL, state.step)
         assertEquals(0, repository.count())
     }
 
@@ -122,36 +137,57 @@ class FeedFormViewModelTest {
             )
         }
         val viewModel = viewModel()
-        viewModel.onNameChange("Example")
-        viewModel.onUrlChange("https://example.com/rss")
+        viewModel.onUrlChange(VALID_URL)
 
-        viewModel.save()
+        viewModel.onNext()
 
         val state = viewModel.awaitState { it.submitError != null }
         assertEquals(FeedSubmitError.NotAFeed, state.submitError)
+        assertEquals(FeedFormStep.URL, state.step)
         assertEquals(0, repository.count())
     }
 
     @Test
-    fun `a valid feed is trimmed, verified, and stored`() = runBlocking {
+    fun `a valid feed advances to the name step with the suggested name`() = runBlocking {
+        fetchOutcome = { channel(title = "  Example Blog  ") }
         val viewModel = viewModel()
-        viewModel.onNameChange("  Example Blog  ")
-        viewModel.onUrlChange("  https://example.com/rss  ")
+        val state = viewModel.advanceToNameStep()
 
+        assertEquals("Example Blog", state.name)
+        assertFalse(state.isVerifying)
+        assertEquals(listOf(VALID_URL), fetchedUrls)
+        assertEquals(0, repository.count())
+    }
+
+    @Test
+    fun `a feed without a title leaves the name empty`() = runBlocking {
+        fetchOutcome = { channel(title = null) }
+        val viewModel = viewModel()
+        val state = viewModel.advanceToNameStep()
+
+        assertEquals("", state.name)
+    }
+
+    @Test
+    fun `saving from the name step trims the fields without a second fetch`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep("  $VALID_URL  ")
+
+        viewModel.onNameChange("  Example Blog  ")
         viewModel.save()
 
         val state = viewModel.awaitState { it.saved }
         assertTrue(state.saved)
         assertFalse(state.isSaving)
-        assertEquals(listOf("https://example.com/rss"), fetchedUrls)
+        assertEquals(listOf(VALID_URL), fetchedUrls)
         assertEquals(
-            listOf("Example Blog" to "https://example.com/rss"),
+            listOf("Example Blog" to VALID_URL),
             repository.getAll().map { it.name to it.url },
         )
     }
 
     @Test
-    fun `adding a feed stores the articles from the validation fetch`() = runBlocking {
+    fun `adding a feed stores the articles from the verification fetch`() = runBlocking {
         fetchOutcome = {
             channel(
                 items = listOf(
@@ -160,8 +196,7 @@ class FeedFormViewModelTest {
             )
         }
         val viewModel = viewModel()
-        viewModel.onNameChange("Example")
-        viewModel.onUrlChange("https://example.com/rss")
+        viewModel.advanceToNameStep()
 
         viewModel.save()
 
@@ -169,6 +204,130 @@ class FeedFormViewModelTest {
         val feed = repository.getAll().single()
         assertEquals(1, articleRepository.countByFeed(feed.id))
         assertEquals(ADDED_AT, feed.lastFetchedAt)
+        assertEquals(listOf(VALID_URL), fetchedUrls)
+    }
+
+    @Test
+    fun `a blank suggested name must be filled before saving`() = runBlocking {
+        fetchOutcome = { channel(title = null) }
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+
+        viewModel.save()
+
+        val state = viewModel.uiState.value
+        assertEquals(FeedInputError.BLANK_NAME, state.nameError)
+        assertEquals(FeedFormStep.NAME, state.step)
+        assertEquals(0, repository.count())
+    }
+
+    @Test
+    fun `back from the name step returns to the url step and keeps the draft`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+
+        assertTrue(viewModel.onBack())
+
+        val state = viewModel.uiState.value
+        assertEquals(FeedFormStep.URL, state.step)
+        assertEquals(VALID_URL, state.url)
+        assertFalse(viewModel.onBack())
+    }
+
+    @Test
+    fun `an edited name survives revisiting an unchanged url`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+        viewModel.onNameChange("My name")
+        viewModel.onBack()
+
+        viewModel.onNext()
+
+        val state = viewModel.awaitState { it.step == FeedFormStep.NAME }
+        assertEquals("My name", state.name)
+        assertEquals(listOf(VALID_URL), fetchedUrls)
+    }
+
+    @Test
+    fun `changing the url invalidates the cached verification and suggestion`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+        viewModel.onBack()
+        fetchOutcome = { channel(title = "Second Blog") }
+        viewModel.onUrlChange("https://other.example.com/rss")
+
+        viewModel.onNext()
+
+        val state = viewModel.awaitState { it.step == FeedFormStep.NAME }
+        assertEquals("Second Blog", state.name)
+        assertEquals(
+            listOf(VALID_URL, "https://other.example.com/rss"),
+            fetchedUrls,
+        )
+    }
+
+    @Test
+    fun `a long suggested title is capped to the name limit`() = runBlocking {
+        val title = "X".repeat(FeedInputValidator.MAX_NAME_LENGTH + 10)
+        fetchOutcome = { channel(title = title) }
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+
+        viewModel.save()
+
+        assertEquals("X".repeat(FeedInputValidator.MAX_NAME_LENGTH), repository.getAll().single().name)
+    }
+
+    @Test
+    fun `next after reaching the name step does not fetch again`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+
+        viewModel.onNext()
+
+        assertEquals(listOf(VALID_URL), fetchedUrls)
+        assertEquals(FeedFormStep.NAME, viewModel.uiState.value.step)
+    }
+
+    @Test
+    fun `a stale verification sends the user back to the url step with an error`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+        viewModel.onUrlChange(VALID_URL)
+
+        viewModel.save()
+
+        val state = viewModel.uiState.value
+        assertEquals(FeedFormStep.URL, state.step)
+        assertEquals(FeedSubmitError.Unknown, state.submitError)
+        assertEquals(0, repository.count())
+    }
+
+    @Test
+    fun `a duplicate discovered at save stays on the name step`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+        repository.add("Other", VALID_URL)
+
+        viewModel.save()
+
+        val state = viewModel.awaitState { it.submitError != null }
+        assertEquals(FeedSubmitError.DuplicateUrl, state.submitError)
+        assertEquals(FeedFormStep.NAME, state.step)
+        assertEquals(1, repository.count())
+    }
+
+    @Test
+    fun `changing the url clears a previous verification error`() = runBlocking {
+        fetchOutcome = { throw UnknownHostException("offline") }
+        val viewModel = viewModel()
+        viewModel.onUrlChange(VALID_URL)
+        viewModel.onNext()
+        viewModel.awaitState { it.submitError != null }
+
+        viewModel.onUrlChange(VALID_URL)
+
+        assertNull(viewModel.uiState.value.submitError)
     }
 
     @Test
@@ -231,25 +390,45 @@ class FeedFormViewModelTest {
         assertFalse(state.isLoadingFeed)
     }
 
+    @Test
+    fun `onNext does nothing while editing`() = runBlocking {
+        val feed = repository.add("Name", EXISTING_URL)
+        val viewModel = viewModel(feed.id)
+        viewModel.awaitState { !it.isLoadingFeed }
+
+        viewModel.onNext()
+
+        assertTrue(fetchedUrls.isEmpty())
+        assertFalse(viewModel.onBack())
+    }
+
+    private suspend fun FeedFormViewModel.advanceToNameStep(url: String = VALID_URL): FeedFormUiState {
+        onUrlChange(url)
+        onNext()
+        return awaitState { it.step == FeedFormStep.NAME }
+    }
+
     private suspend fun FeedFormViewModel.awaitState(
         predicate: (FeedFormUiState) -> Boolean,
     ): FeedFormUiState = withTimeout(AWAIT_TIMEOUT_MS) { uiState.first(predicate) }
 
-    private fun channel(items: List<RssItem> = emptyList()) = RssChannel(
-        title = "Example Blog",
-        link = null,
-        description = null,
-        image = null,
-        lastBuildDate = null,
-        updatePeriod = null,
-        items = items,
-        itunesChannelData = null,
-        youtubeChannelData = null,
-    )
+    private fun channel(items: List<RssItem> = emptyList(), title: String? = "Example Blog") =
+        RssChannel(
+            title = title,
+            link = null,
+            description = null,
+            image = null,
+            lastBuildDate = null,
+            updatePeriod = null,
+            items = items,
+            itunesChannelData = null,
+            youtubeChannelData = null,
+        )
 
     private companion object {
         const val ADDED_AT = 1_000L
         const val AWAIT_TIMEOUT_MS = 5_000L
         const val EXISTING_URL = "https://existing.example.com/rss"
+        const val VALID_URL = "https://example.com/rss"
     }
 }

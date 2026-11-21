@@ -31,11 +31,19 @@ sealed interface FeedSubmitError {
     data object Storage : FeedSubmitError
 }
 
+/** The two pages of the add-feed flow. Editing uses a single screen. */
+enum class FeedFormStep {
+    URL,
+    NAME,
+}
+
 data class FeedFormUiState(
     val name: String = "",
     val url: String = "",
+    val step: FeedFormStep = FeedFormStep.URL,
     val isEditing: Boolean = false,
     val isLoadingFeed: Boolean = false,
+    val isVerifying: Boolean = false,
     val isSaving: Boolean = false,
     val nameError: FeedInputError? = null,
     val urlError: FeedInputError? = null,
@@ -44,10 +52,11 @@ data class FeedFormUiState(
 )
 
 /**
- * Add/edit form state. Saving validates the fields, rejects a URL already used
- * by another feed, and - when the URL is new or changed - fetches it once to
- * confirm it is a reachable feed before storing anything. The same fetch is
- * reused to store the feed's initial articles.
+ * Add/edit form state. Adding is a two-step flow: [onNext] validates and
+ * verifies the URL, then the user can edit the name suggested by the feed and
+ * [save] persists it. Editing keeps the original single screen; renaming works
+ * offline and a changed URL is re-fetched. The verification result is cached so
+ * saving never needs a second request.
  */
 class FeedFormViewModel(
     private val feedRepository: FeedRepository,
@@ -67,6 +76,10 @@ class FeedFormViewModel(
     /** URL as stored, so renaming a feed never requires network access. */
     private var storedUrl: String? = null
 
+    /** Successfully verified feed, kept until the final save. */
+    private var verified: FeedFetchResult.Success? = null
+    private var verifiedUrl: String? = null
+
     init {
         if (!isNew) {
             viewModelScope.launch { loadFeed() }
@@ -78,25 +91,34 @@ class FeedFormViewModel(
     }
 
     fun onUrlChange(value: String) {
+        verified = null
+        verifiedUrl = null
         _uiState.update { it.copy(url = value, urlError = null, submitError = null) }
     }
 
-    fun save() {
+    /**
+     * Verifies the URL and advances an added feed to the name step. Every
+     * failure keeps the user on the URL step with a reason under the input.
+     * Editing does not use this flow.
+     */
+    fun onNext() {
         val state = _uiState.value
-        if (state.isSaving || state.isLoadingFeed || state.saved) return
+        if (!isNew || state.isVerifying || state.isSaving || state.saved) return
 
-        val nameError = FeedInputValidator.nameError(state.name)
         val urlError = FeedInputValidator.urlError(state.url)
-        if (nameError != null || urlError != null) {
-            _uiState.update { it.copy(nameError = nameError, urlError = urlError) }
+        if (urlError != null) {
+            _uiState.update { it.copy(urlError = urlError, submitError = null) }
             return
         }
 
-        val name = state.name.trim()
         val url = state.url.trim()
+        if (verified != null && verifiedUrl == url) {
+            _uiState.update { it.copy(step = FeedFormStep.NAME, submitError = null) }
+            return
+        }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, submitError = null) }
+            _uiState.update { it.copy(isVerifying = true, submitError = null) }
 
             val urlTaken = try {
                 feedRepository.isUrlTaken(url, exceptFeedId = feedId)
@@ -111,16 +133,88 @@ class FeedFormViewModel(
                 return@launch
             }
 
-            val urlNeedsCheck = isNew || url != storedUrl
+            val result = feedFetcher.fetch(url)
+            val fetchError = fetchError(result)
+            if (fetchError != null) {
+                failWith(fetchError)
+                return@launch
+            }
+            val success = result as FeedFetchResult.Success
+            verified = success
+            verifiedUrl = url
+            val suggestion = success.title?.take(FeedInputValidator.MAX_NAME_LENGTH).orEmpty()
+            _uiState.update {
+                it.copy(
+                    isVerifying = false,
+                    step = FeedFormStep.NAME,
+                    name = suggestion,
+                    submitError = null,
+                )
+            }
+        }
+    }
+
+    /**
+     * Saves the feed. On the name step the URL is already verified and the
+     * fetched items are reused; editing follows the original validation path.
+     */
+    fun save() {
+        val state = _uiState.value
+        if (state.isSaving || state.isVerifying || state.isLoadingFeed || state.saved) return
+
+        if (isNew) {
+            if (state.step != FeedFormStep.NAME) return
+            val nameError = FeedInputValidator.nameError(state.name)
+            if (nameError != null) {
+                _uiState.update { it.copy(nameError = nameError) }
+                return
+            }
+            // Unreachable through the UI; fall back to the URL step rather than saving unverified.
+            if (verified == null || verifiedUrl != state.url.trim()) {
+                _uiState.update {
+                    it.copy(step = FeedFormStep.URL, submitError = FeedSubmitError.Unknown)
+                }
+                return
+            }
+        } else {
+            val nameError = FeedInputValidator.nameError(state.name)
+            val urlError = FeedInputValidator.urlError(state.url)
+            if (nameError != null || urlError != null) {
+                _uiState.update { it.copy(nameError = nameError, urlError = urlError) }
+                return
+            }
+        }
+
+        val name = state.name.trim()
+        val url = state.url.trim()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, submitError = null) }
+
             var fetched: FeedFetchResult.Success? = null
-            if (urlNeedsCheck) {
-                val result = feedFetcher.fetch(url)
-                val fetchError = fetchError(result)
-                if (fetchError != null) {
-                    failWith(fetchError)
+            if (!isNew) {
+                val urlTaken = try {
+                    feedRepository.isUrlTaken(url, exceptFeedId = feedId)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    failWith(FeedSubmitError.Storage)
                     return@launch
                 }
-                fetched = result as? FeedFetchResult.Success
+                if (urlTaken) {
+                    failWith(FeedSubmitError.DuplicateUrl)
+                    return@launch
+                }
+                if (url != storedUrl) {
+                    val result = feedFetcher.fetch(url)
+                    val fetchError = fetchError(result)
+                    if (fetchError != null) {
+                        failWith(fetchError)
+                        return@launch
+                    }
+                    fetched = result as? FeedFetchResult.Success
+                }
+            } else {
+                fetched = verified
             }
 
             try {
@@ -143,6 +237,18 @@ class FeedFormViewModel(
                 failWith(FeedSubmitError.Storage)
             }
         }
+    }
+
+    /**
+     * Handles back navigation inside the add flow: the name step returns to
+     * the URL step and keeps the draft. Returns false when the caller should
+     * navigate away (URL step or edit mode).
+     */
+    fun onBack(): Boolean {
+        val state = _uiState.value
+        if (!isNew || state.step != FeedFormStep.NAME) return false
+        _uiState.update { it.copy(step = FeedFormStep.URL, nameError = null, submitError = null) }
+        return true
     }
 
     private suspend fun loadFeed() {
@@ -197,7 +303,12 @@ class FeedFormViewModel(
     /** Clears every busy flag so a failure never strands the form on a spinner. */
     private fun failWith(error: FeedSubmitError) {
         _uiState.update {
-            it.copy(isLoadingFeed = false, isSaving = false, submitError = error)
+            it.copy(
+                isLoadingFeed = false,
+                isVerifying = false,
+                isSaving = false,
+                submitError = error,
+            )
         }
     }
 }
