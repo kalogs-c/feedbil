@@ -13,7 +13,15 @@ import com.kalogsc.feedbil.data.local.articleEntity
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.feedEntity
 import com.kalogsc.feedbil.data.local.testContext
+import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.ChapterSource
+import com.kalogsc.feedbil.playback.PlaybackSnapshot
+import com.kalogsc.feedbil.playback.PodcastPlayer
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -56,6 +64,10 @@ class ArticleDetailViewModelTest {
         summarizer: ArticleSummarizer? = null,
         modelManager: ModelManager? = null,
         saveSummary: suspend (Long, String) -> Unit = repository::saveSummary,
+        player: PodcastPlayer? = null,
+        loadChapters: suspend (Long) -> List<Chapter> = { emptyList() },
+        loadPlaybackPosition: suspend (Long) -> Long? = { null },
+        savePlaybackPosition: suspend (Long, Long) -> Unit = { _, _ -> },
     ) = ArticleDetailViewModel(
         loadArticle = repository::getById,
         markRead = repository::markRead,
@@ -64,6 +76,10 @@ class ArticleDetailViewModelTest {
         modelManager = modelManager,
         loadSummary = repository::getSummary,
         saveSummary = saveSummary,
+        playbackController = player,
+        loadChapters = loadChapters,
+        loadPlaybackPosition = loadPlaybackPosition,
+        savePlaybackPosition = savePlaybackPosition,
     )
 
     private fun storeArticle(lastReadAt: Long? = null): Long = runBlocking {
@@ -236,6 +252,257 @@ class ArticleDetailViewModelTest {
     private suspend fun ArticleDetailViewModel.awaitState(
         predicate: (ArticleDetailUiState) -> Boolean,
     ): ArticleDetailUiState = withTimeout(AWAIT_TIMEOUT_MS) { uiState.first(predicate) }
+
+    private suspend fun waitUntil(condition: () -> Boolean) = withTimeout(AWAIT_TIMEOUT_MS) {
+        while (!condition()) delay(10L)
+    }
+
+    private class FakePlayer : PodcastPlayer {
+        private val _state = MutableStateFlow(PlaybackSnapshot())
+        override val state: StateFlow<PlaybackSnapshot> = _state.asStateFlow()
+
+        var loadCall: Triple<String, String, Long>? = null
+        var resumeCount = 0
+        var pauseCount = 0
+        var seekMs: Long? = null
+
+        override suspend fun load(
+            audioUrl: String,
+            mediaId: String,
+            title: String,
+            startPositionMs: Long,
+        ) {
+            loadCall = Triple(audioUrl, mediaId, startPositionMs)
+            _state.value = PlaybackSnapshot(
+                mediaId = mediaId,
+                positionMs = startPositionMs,
+                isLoading = true,
+            )
+        }
+
+        override suspend fun resume() {
+            resumeCount += 1
+            _state.value = _state.value.copy(isLoading = false, isPlaying = true)
+        }
+
+        override suspend fun pause() {
+            pauseCount += 1
+        }
+
+        override suspend fun seekTo(positionMs: Long) {
+            seekMs = positionMs
+            _state.value = _state.value.copy(positionMs = positionMs)
+        }
+
+        fun emit(snapshot: PlaybackSnapshot) {
+            _state.value = snapshot
+        }
+    }
+
+    private fun storePodcastArticle(): Long = runBlocking {
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(
+                    feedId = feedId,
+                    link = "https://example.com/podcast",
+                    publishedAt = NOW,
+                ).copy(audioUrl = "https://media.example.com/ep.mp3"),
+            ),
+        ).single()
+    }
+
+    @Test
+    fun `opening a podcast prepares it at the saved offset`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        val vm = viewModel(articleId, player = player, loadPlaybackPosition = { 65_000L })
+
+        vm.awaitState { !it.isLoading }
+        waitUntil { player.loadCall != null }
+
+        assertEquals(
+            Triple("https://media.example.com/ep.mp3", articleId.toString(), 65_000L),
+            player.loadCall,
+        )
+        assertEquals(65_000L, vm.uiState.value.savedPositionMs)
+    }
+
+    @Test
+    fun `play resumes the prepared item and clears the saved offset`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        val vm = viewModel(articleId, player = player, loadPlaybackPosition = { 65_000L })
+        vm.awaitState { !it.isLoading }
+
+        vm.onPlayPause()
+
+        assertEquals(1, player.resumeCount)
+        assertNull(vm.uiState.value.savedPositionMs)
+    }
+
+    @Test
+    fun `ending an episode clears its saved position`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        var saved: Long? = null
+        val vm = viewModel(
+            articleId,
+            player = player,
+            loadPlaybackPosition = { 65_000L },
+            savePlaybackPosition = { _, position -> saved = position },
+        )
+        vm.awaitState { !it.isLoading }
+
+        player.emit(
+            PlaybackSnapshot(mediaId = articleId.toString(), positionMs = 999_000L, isEnded = true),
+        )
+
+        waitUntil { saved != null }
+        assertEquals(0L, saved)
+        assertNull(vm.uiState.value.savedPositionMs)
+    }
+
+    @Test
+    fun `chapter click seeks and stores the new position`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        val chapter = Chapter(articleId = articleId, startMs = 215_000L, title = "Introdução", source = ChapterSource.PODLOVE)
+        var saved: Long? = null
+        val vm = viewModel(
+            articleId,
+            player = player,
+            loadChapters = { listOf(chapter) },
+            savePlaybackPosition = { _, position -> saved = position },
+        )
+        vm.awaitState { !it.isLoading }
+        player.emit(PlaybackSnapshot(mediaId = articleId.toString()))
+
+        vm.onChapterClick(chapter)
+
+        assertEquals(215_000L, player.seekMs)
+        waitUntil { saved != null }
+        assertEquals(215_000L, saved)
+    }
+
+    @Test
+    fun `current chapter follows the playback position`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        val first = Chapter(articleId = articleId, startMs = 0L, title = "Introdução", source = ChapterSource.PODLOVE)
+        val second = Chapter(articleId = articleId, startMs = 215_000L, title = "Barbenheimer", source = ChapterSource.PODLOVE)
+        val vm = viewModel(articleId, player = player, loadChapters = { listOf(first, second) })
+        vm.awaitState { !it.isLoading }
+
+        player.emit(PlaybackSnapshot(mediaId = articleId.toString(), positionMs = 10_000L))
+        assertEquals(first.title, vm.awaitState { it.currentChapter?.startMs == 0L }.currentChapter?.title)
+
+        player.emit(PlaybackSnapshot(mediaId = articleId.toString(), positionMs = 300_000L))
+        assertEquals(second.title, vm.awaitState { it.currentChapter?.startMs == 215_000L }.currentChapter?.title)
+    }
+
+    @Test
+    fun `a text article never starts playback`() = runBlocking {
+        val articleId = storeArticle()
+        val player = FakePlayer()
+        val vm = viewModel(articleId, player = player)
+        vm.awaitState { !it.isLoading }
+
+        vm.onPlayPause()
+        vm.onTimestampClick(215_000L)
+
+        assertNull(player.loadCall)
+        assertEquals(0, player.resumeCount)
+        assertNull(player.seekMs)
+    }
+
+    @Test
+    fun `exit ignores a position belonging to another episode`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        var saved: Long? = null
+        val vm = viewModel(
+            articleId,
+            player = player,
+            savePlaybackPosition = { _, position -> saved = position },
+        )
+        vm.awaitState { !it.isLoading }
+        player.emit(PlaybackSnapshot(mediaId = "another-episode", positionMs = 42_000L))
+
+        vm.savePositionOnExit()
+
+        assertNull(saved)
+    }
+
+    @Test
+    fun `play starts this article even when another episode is playing`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        val vm = viewModel(articleId, player = player)
+        vm.awaitState { !it.isLoading }
+        player.emit(PlaybackSnapshot(mediaId = "another-episode", isPlaying = true, positionMs = 42_000L))
+
+        vm.onPlayPause()
+
+        assertEquals(articleId.toString(), player.loadCall?.second)
+        assertEquals(1, player.resumeCount)
+    }
+
+    @Test
+    fun `leaving a finished episode keeps its saved position at zero`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        val saved = mutableListOf<Long>()
+        val vm = viewModel(
+            articleId,
+            player = player,
+            loadPlaybackPosition = { 65_000L },
+            savePlaybackPosition = { _, position -> saved.add(position) },
+        )
+        vm.awaitState { !it.isLoading }
+        waitUntil { player.loadCall != null }
+        player.emit(
+            PlaybackSnapshot(mediaId = articleId.toString(), positionMs = 900_000L, isEnded = true),
+        )
+        waitUntil { saved.isNotEmpty() }
+
+        vm.savePositionOnExit()
+        waitUntil { saved.size >= 2 }
+
+        assertEquals(listOf(0L, 0L), saved)
+    }
+
+    @Test
+    fun `pausing another episode does not save its position here`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        var saved: Long? = null
+        val vm = viewModel(
+            articleId,
+            player = player,
+            savePlaybackPosition = { _, position -> saved = position },
+        )
+        vm.awaitState { !it.isLoading }
+        player.emit(PlaybackSnapshot(mediaId = "another-episode", isPlaying = true, positionMs = 10_000L))
+        player.emit(PlaybackSnapshot(mediaId = "another-episode", isPlaying = false, positionMs = 42_000L))
+
+        waitUntil { !vm.uiState.value.player.isPlaying }
+        assertNull(saved)
+    }
+
+    @Test
+    fun `seeking a chapter of a different episode starts this one at that offset`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        val vm = viewModel(articleId, player = player)
+        vm.awaitState { !it.isLoading }
+        player.emit(PlaybackSnapshot(mediaId = "another-episode", isPlaying = true, positionMs = 10_000L))
+
+        vm.onSeekTo(215_000L)
+
+        assertEquals(articleId.toString(), player.loadCall?.second)
+        assertEquals(215_000L, player.loadCall?.third)
+        assertEquals(1, player.resumeCount)
+    }
 
     private companion object {
         const val NOW = 1_800_000_000_000L

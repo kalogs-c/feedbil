@@ -1723,3 +1723,102 @@ this milestone. Notification controls, audio focus, and lock-screen behavior
 must be checked manually then; JVM tests cover storage, mapping, and the
 migration only. `POST_NOTIFICATIONS` is not requested — media foreground-service
 notifications are expected to be exempt, which still needs device confirmation.
+
+## 2026-11-21 — Podcast step 4: player UI choices
+
+Approved by the user before implementing the article-screen player:
+
+1. **Bottom mini-player bar** on the article detail screen: the current chapter
+   title above a progress bar, play/pause on the right, and a "Capítulos" action
+   opening a sheet of clickable chapter rows. No full-screen player or global
+   mini-player yet.
+2. **Inline timestamps are clickable** in the rendered feed content, but only
+   for articles with `audioUrl != null`. The pure `ArticleContentFormatter`
+   takes a `timestampsClickable` flag supplied by the screen; it never decides
+   what a podcast is. Text articles keep their timestamps as plain text.
+3. **Resume affordance:** a "Continuar de onde parou" button appears when a
+   saved offset exists; tapping it (or the main play button) starts from that
+   offset. Playback never starts automatically on open.
+4. **Shared player state:** `PlaybackController` publishes one
+   `StateFlow<PlaybackSnapshot>` from a single `Player.Listener` plus a 1-second
+   in-memory ticker. The ViewModel depends on a small `PodcastPlayer` interface
+   so it can be tested with a fake. Position is written on pause, seek, end,
+   `ON_STOP`, and a 30-second throttle — never every second.
+
+**Alternatives considered:** a card above the article content and a full-screen
+player (both heavier than the requested bar); chapter rows only without inline
+timestamp clicks (the user explicitly asked for both); auto-resume on open
+(rejected as surprising); a listener attached per screen (duplicated state and
+tickers).
+
+**Rationale:** The bar keeps controls reachable without covering the article;
+gating timestamp links on the audio URL prevents non-podcast text from showing
+false chapter affordances; the shared state and interface keep future screens
+and tests simple.
+
+**Consequences:** The player UI adds no new permissions or dependencies.
+Notification controls, streaming, audio focus, resume, and TalkBack still need
+a device check by the user; JVM tests cover state mapping, actions, and
+accessible names only.
+
+## 2026-11-21 — Player enhancements after device testing
+
+Approved after the user tested step 4 on a device:
+
+1. **No "Continuar de onde parou" chip.** A saved offset is applied silently by
+   `load()` when the article opens; the play button resumes it. When an episode
+   reaches `STATE_ENDED`, its stored position is written as `0` so the next open
+   starts from the beginning.
+2. **Prepare on open.** As soon as a podcast article loads, the ViewModel calls
+   `PodcastPlayer.load(...)` — `setMediaItem(item, savedOffset)` + `prepare()`
+   without `play()`. `PlaybackSnapshot.isLoading` covers the interval until
+   `STATE_READY`, during which the mini-player shows a labelled spinner instead
+   of the play button; duration and position then come from the real player.
+   The user accepted that this replaces the shared player's item and therefore
+   stops a different episode that was playing. A separate probe player was
+   considered and rejected for now as unnecessary complexity. The idle
+   notification is hidden via `SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER` so
+   preparing alone produces no notification.
+3. **Scrubbable progress.** A Material3 `Slider` replaces the read-only bar.
+   The dragged value is local preview state; a single `seekTo` is issued in
+   `onValueChangeFinished`, avoiding a seek storm and fighting the 1-second
+   ticker. It is disabled until the real duration is known.
+
+**Alternatives considered:** a second short-lived probe player to read metadata
+without interrupting playback (more complex); `MediaMetadataRetriever` on the
+URL (less reliable for remote MP3 duration); seeking continuously during the
+drag (many range requests); keeping the resume chip (rejected by the user).
+
+**Rationale:** These are small, user-requested refinements to an already working
+player; the simple single-player preparation keeps the design honest about
+there being one audio output.
+
+**Consequences:** Opening a podcast article now performs a partial network read
+even if playback never starts (still stream-only, no cache). Switching articles
+stops the previous episode. Both need confirmation on a device; the JVM tests
+cover load/resume/end/scrub state mapping and Compose semantics only.
+
+## 2026-11-21 — Player affordances after the second device review
+
+Two visual refinements approved after the user tested the enhancements:
+
+1. **Inline timestamps look tappable.** `ArticleText` applies the theme primary
+   colour **and an underline** to ranges carrying the timestamp annotation.
+   Colour alone was rejected because it would be the only signal that the text
+   is interactive. The pure formatter still only adds the annotation; the
+   styling is applied at render time where the theme is available.
+2. **Progress bar that grows on press.** The existing Material3 Slider stays
+   mounted (so gestures and semantics are never interrupted) but uses custom
+   track and thumb slots. At rest the track slot renders the original
+   `LinearProgressIndicator` — a primary played portion over a surfaceVariant
+   remainder, 4.dp, no thumb. While scrubbing it switches to a 10.dp rounded bar
+   and a primary-coloured thumb, reverting immediately on release. The custom
+   fill is mirrored in RTL. No animation dependency was added.
+
+**Alternatives considered:** a colour-only timestamp style; a background chip
+inside sentences; swapping to a separate thin bar and slider composable (would
+break an in-progress drag when the composable is replaced); a fully custom
+canvas scrubber (more code and custom semantics).
+
+**Rationale:** Both changes are purely presentational refinements to a player
+the user already approved; they keep behaviour and accessibility intact.

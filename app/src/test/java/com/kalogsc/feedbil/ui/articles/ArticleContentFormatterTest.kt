@@ -353,6 +353,42 @@ class ArticleContentFormatterTest {
         assertEquals(20, table.rows.first().cells.size)
     }
 
+    @Test
+    fun `timestamps are annotated only when the caller enables podcast links`() {
+        val html = "<p>Aos 00:03:35 - Barbenheimer e 1:12:33 - Silo.</p>"
+
+        val plain = ArticleContentFormatter.parse(html).single() as ArticleBlock.Paragraph
+        assertTrue(
+            plain.text.getStringAnnotations(TIMESTAMP_ANNOTATION_TAG, 0, plain.text.length).isEmpty(),
+        )
+
+        val linked = ArticleContentFormatter.parse(html, timestampsClickable = true)
+            .single() as ArticleBlock.Paragraph
+        val annotations = linked.text.getStringAnnotations(
+            TIMESTAMP_ANNOTATION_TAG,
+            0,
+            linked.text.length,
+        )
+        assertEquals(listOf("215000", "4353000"), annotations.map { it.item })
+        assertEquals("00:03:35", linked.text.substring(annotations.first().start, annotations.first().end))
+    }
+
+    @Test
+    fun `format passes the timestamps flag through to blocks`() {
+        val html = "<p>Veja 00:03:35.</p>"
+        val source = article(description = html)
+
+        val plain = ArticleContentFormatter.format(source).single() as ArticleBlock.Paragraph
+        val linked = ArticleContentFormatter.format(source, timestampsClickable = true)
+            .single() as ArticleBlock.Paragraph
+
+        assertTrue(plain.text.getStringAnnotations(TIMESTAMP_ANNOTATION_TAG, 0, plain.text.length).isEmpty())
+        assertEquals(
+            1,
+            linked.text.getStringAnnotations(TIMESTAMP_ANNOTATION_TAG, 0, linked.text.length).size,
+        )
+    }
+
     private fun AnnotatedString.assertStyled(expected: String, matches: (SpanStyle) -> Boolean) {
         assertTrue(spanStyles.any { matches(it.item) && substring(it.start, it.end) == expected })
     }

@@ -1,5 +1,6 @@
 package com.kalogsc.feedbil.data.remote
 
+import com.kalogsc.feedbil.domain.ChapterTimeParser
 import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.ChapterSource
 import org.json.JSONObject

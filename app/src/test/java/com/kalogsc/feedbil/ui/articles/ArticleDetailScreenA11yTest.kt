@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.ui.articles
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -12,15 +13,21 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.style.TextDecoration
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.domain.model.Article
+import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.ChapterSource
+import com.kalogsc.feedbil.playback.PlaybackSnapshot
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasStateDescription
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -294,6 +301,9 @@ class ArticleDetailScreenA11yTest {
                     onConfirmShare = {},
                     onCancelSharePreview = {},
                     onDismissAiShareFallback = {},
+                    onPlayPause = {},
+                    onChapterClick = {},
+                    onTimestampClick = {},
                 )
             }
         }
@@ -396,6 +406,9 @@ class ArticleDetailScreenA11yTest {
         onSummaryAction: () -> Unit = {},
         onConfirmShare: () -> Unit = {},
         onCancelSharePreview: () -> Unit = {},
+        onPlayPause: () -> Unit = {},
+        onChapterClick: (Chapter) -> Unit = {},
+        onTimestampClick: (Long) -> Unit = {},
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
@@ -412,10 +425,133 @@ class ArticleDetailScreenA11yTest {
                     onConfirmShare = onConfirmShare,
                     onCancelSharePreview = onCancelSharePreview,
                     onDismissAiShareFallback = {},
+                    onPlayPause = onPlayPause,
+                    onChapterClick = onChapterClick,
+                    onTimestampClick = onTimestampClick,
                 )
             }
         }
     }
+
+    @Test
+    fun textArticleHasNoPlayerBar() {
+        render(ArticleDetailUiState(isLoading = false, article = article()))
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.player_play))
+            .assertIsNotDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.player_chapters)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun podcastBarShowsPlayButtonAndCurrentChapter() {
+        val podcast = podcastArticle()
+        val chapter = barbenheimerChapter(podcast.id)
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcast,
+                chapters = listOf(chapter),
+                player = PlaybackSnapshot(mediaId = podcast.id.toString(), positionMs = 300_000L),
+            ),
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.player_play))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Barbenheimer").assertIsDisplayed()
+        composeTestRule.onNodeWithTag(PODCAST_SCRUBBER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun chapterSheetRowsSeekToTheirOffset() {
+        val podcast = podcastArticle()
+        val chapter = barbenheimerChapter(podcast.id)
+        var clicked: Long? = null
+        render(
+            ArticleDetailUiState(isLoading = false, article = podcast, chapters = listOf(chapter)),
+            onChapterClick = { clicked = it.startMs },
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.player_chapters)).performClick()
+        composeTestRule.onNodeWithContentDescription(appString(R.string.player_chapter_row, "3:35", "Barbenheimer"))
+            .performClick()
+
+        assertEquals(215_000L, clicked)
+    }
+
+    @Test
+    fun loadingEpisodeShowsSpinnerAndHidesPlay() {
+        val podcast = podcastArticle()
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcast,
+                player = PlaybackSnapshot(mediaId = podcast.id.toString(), isLoading = true),
+            ),
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.player_loading))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(appString(R.string.player_play))
+            .assertIsNotDisplayed()
+    }
+
+    @Test
+    fun inlineTimestampClickSeeksInPodcastArticles() {
+        val podcast = podcastArticle().copy(description = "<p>00:03:35</p>")
+        var clicked: Long? = null
+        render(
+            ArticleDetailUiState(isLoading = false, article = podcast),
+            onTimestampClick = { clicked = it },
+        )
+
+        composeTestRule.onNodeWithText("00:03:35").performClick()
+
+        assertEquals(215_000L, clicked)
+    }
+
+    @Test
+    fun inlineTimestampIsStyledAsALink() {
+        val podcast = podcastArticle().copy(description = "<p>00:03:35</p>")
+        render(ArticleDetailUiState(isLoading = false, article = podcast))
+
+        val node = composeTestRule.onNodeWithText("00:03:35").fetchSemanticsNode()
+        val styled = node.config[SemanticsProperties.Text].firstOrNull()
+        val span = styled?.spanStyles?.firstOrNull { it.start == 0 && it.end == styled.length }
+
+        assertEquals(TextDecoration.Underline, span?.item?.textDecoration)
+        assertTrue(span?.item?.color != Color.Unspecified)
+    }
+
+    @Test
+    fun restingPlayerExposesOnlyOneProgressNode() {
+        val podcast = podcastArticle()
+        render(ArticleDetailUiState(isLoading = false, article = podcast))
+
+        composeTestRule.onAllNodes(progressBar).assertCountEquals(1)
+    }
+
+    @Test
+    fun scrubberWaitsForTheRealDuration() {
+        val podcast = podcastArticle()
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcast,
+                player = PlaybackSnapshot(mediaId = podcast.id.toString(), positionMs = 10_000L),
+            ),
+        )
+
+        composeTestRule.onNodeWithTag(PODCAST_SCRUBBER_TAG).assertIsNotEnabled()
+    }
+
+    private fun podcastArticle() = article().copy(audioUrl = "https://media.example.com/ep.mp3")
+
+    private fun barbenheimerChapter(articleId: Long) = Chapter(
+        articleId = articleId,
+        startMs = 215_000L,
+        title = "Barbenheimer",
+        source = ChapterSource.PODLOVE,
+    )
 
     private fun article() = Article(
         id = 1,

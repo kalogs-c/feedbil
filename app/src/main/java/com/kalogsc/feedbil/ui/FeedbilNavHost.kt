@@ -88,6 +88,12 @@ fun FeedbilNavHost(
                     modelManager = container.modelManager,
                     loadSummary = container.articleRepository::getSummary,
                     saveSummary = container.articleRepository::saveSummary,
+                    playbackController = container.playbackController,
+                    loadChapters = container.articleRepository::getChapters,
+                    loadPlaybackPosition = { id ->
+                        container.articleRepository.getPlaybackPosition(id)?.positionMs
+                    },
+                    savePlaybackPosition = container.articleRepository::savePlaybackPosition,
                 )
             }
             ArticleDetailRoute(

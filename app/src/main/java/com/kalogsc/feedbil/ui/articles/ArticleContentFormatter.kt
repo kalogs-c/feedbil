@@ -6,8 +6,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import com.kalogsc.feedbil.domain.ChapterTimeParser
 import com.kalogsc.feedbil.domain.HttpUrlValidator
 import com.kalogsc.feedbil.domain.model.Article
+
+/** Annotation tag used for clickable chapter timestamps inside article text. */
+const val TIMESTAMP_ANNOTATION_TAG = "timestamp"
 
 /** A readable piece of feed content. Images are blocks so they can size naturally. */
 sealed interface ArticleBlock {
@@ -66,6 +70,7 @@ object ArticleContentFormatter {
 
     private val tagName = Regex("</?([A-Za-z][A-Za-z0-9:-]*)")
     private val whitespace = Regex("\\s+")
+    private val timestampLink = Regex("""(?<!\d)(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?!\d)""")
 
     private val skippedTags = setOf(
         "script", "style", "iframe", "noscript", "svg", "object", "embed", "form",
@@ -84,11 +89,15 @@ object ArticleContentFormatter {
     private val hrefAttribute = attributeRegex("href")
     private val altAttribute = attributeRegex("alt")
 
-    /** Prefer the full `content:encoded` field; fall back to the description. */
-    fun format(article: Article): List<ArticleBlock> =
-        parse(article.contentHtml ?: article.description)
+    /**
+     * Prefer the full `content:encoded` field; fall back to the description.
+     * Timestamps become clickable annotations only for podcast articles, when
+     * the caller passes `timestampsClickable = true`.
+     */
+    fun format(article: Article, timestampsClickable: Boolean = false): List<ArticleBlock> =
+        parse(article.contentHtml ?: article.description, timestampsClickable)
 
-    fun parse(html: String?): List<ArticleBlock> {
+    fun parse(html: String?, timestampsClickable: Boolean = false): List<ArticleBlock> {
         if (html.isNullOrBlank()) return emptyList()
 
         val source = html.take(MAX_HTML_CHARS)
@@ -289,7 +298,42 @@ object ArticleContentFormatter {
 
         finishTable()
         finishParagraph()
-        return blocks
+        return if (timestampsClickable) blocks.withTimestampLinks() else blocks
+    }
+
+    /** Adds non-destructive string annotations so the UI can seek on tap. */
+    private fun List<ArticleBlock>.withTimestampLinks(): List<ArticleBlock> = map { block ->
+        when (block) {
+            is ArticleBlock.Paragraph -> block.copy(text = block.text.withTimestampLinks())
+            is ArticleBlock.Heading -> block.copy(text = block.text.withTimestampLinks())
+            is ArticleBlock.ListItem -> block.copy(text = block.text.withTimestampLinks())
+            is ArticleBlock.Quote -> block.copy(text = block.text.withTimestampLinks())
+            is ArticleBlock.Table -> block.copy(
+                caption = block.caption?.withTimestampLinks(),
+                rows = block.rows.map { row ->
+                    row.copy(cells = row.cells.map { it.copy(text = it.text.withTimestampLinks()) })
+                },
+            )
+            is ArticleBlock.Image -> block
+        }
+    }
+
+    private fun AnnotatedString.withTimestampLinks(): AnnotatedString {
+        val builder = AnnotatedString.Builder(this)
+        val links = getLinkAnnotations(0, text.length)
+        timestampLink.findAll(text).forEach { match ->
+            if (links.any { match.range.first < it.end && it.start < match.range.last + 1 }) {
+                return@forEach
+            }
+            val startMs = ChapterTimeParser.parse(match.value) ?: return@forEach
+            builder.addStringAnnotation(
+                TIMESTAMP_ANNOTATION_TAG,
+                startMs.toString(),
+                match.range.first,
+                match.range.last + 1,
+            )
+        }
+        return builder.toAnnotatedString()
     }
 
     /**

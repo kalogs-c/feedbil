@@ -175,10 +175,30 @@ issues only; it is not a roadmap. Update it as milestones complete.
   but are not parallelised or cached.
 - Chapter titles are stripped of markup and decoded for common entities, but
   unusual or unrecognised entities remain as literal text.
-- The Media3 playback service, notification controls, audio focus, and
-  lock-screen behavior have no automated tests and have not been verified on a
-  device yet; step 4 adds the player UI and is when those checks become
-  possible.
+- The Media3 playback service, notification controls, audio focus, lock-screen
+  behavior, streaming, resume and TalkBack have no automated device tests and
+  have not been verified on a physical device yet. The JVM tests cover ViewModel
+  actions, formatter annotations and Compose semantics only.
+- Inline timestamp links use a gesture detector over the rendered text rather
+  than native link annotations, so they respond to taps but are not exposed as
+  separate TalkBack links; the chapter sheet rows are the accessible way to
+  jump to a section.
+- A saved position is written on pause, seek, playback end, screen stop and a
+  30-second throttle. If the process is killed abruptly, up to ~30 seconds of
+  listening position can be lost.
+- Opening a podcast article prepares its audio in the single shared player,
+  which performs a small network read and stops any episode that was playing.
+  There is no separate metadata-only player, so switching articles interrupts
+  listening by design. The idle media notification stays hidden until play.
+- A player error (for example a dead enclosure URL) only stops the loading
+  indicator; the mini-player offers no retry or error message. Tapping play
+  attempts to resume anyway, so reading is never blocked.
+- The progress control's resting appearance (the original
+  LinearProgressIndicator split, with no visible thumb), its growth when
+  pressed, and the custom RTL fill direction are visual only and cannot be
+  asserted by JVM Compose tests; they need a device check. The slider's enabled
+  state, accessible description and the ViewModel's seek mapping are covered by
+  tests, but drag/tap gestures are not.
 - `POST_NOTIFICATIONS` is not requested. Media foreground-service notifications
   are expected to be exempt from that runtime permission, but this assumption
   still needs a device check.

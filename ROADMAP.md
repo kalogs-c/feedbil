@@ -784,15 +784,32 @@ milestones so the app stays buildable after each step:
    device verification of streaming, notification controls, and position
    restore by the user.
 
-**Status:** Steps 1–3 completed 2026-11-21. Step 1 added schema v4
+**Post-MVP — player refinements from device testing (2026-11-21):** Removed the
+"Continuar de onde parou" chip in favour of silent resume on play; the player now
+prepares the episode when the article opens, showing a labelled loading spinner
+until the real duration/position arrive; the progress bar is a scrubbable slider
+that seeks once on release; finishing an episode clears its saved position. The
+idle media notification stays hidden until playback starts. Verified by JVM
+tests; awaiting the user's second device review.
+
+**Post-MVP — player affordances (2026-11-21):** Inline chapter timestamps are
+now styled with the primary colour and an underline so they read as tappable;
+the progress slider uses custom track/thumb slots: the original
+`LinearProgressIndicator` split at rest, growing into a thicker bar with a
+visible thumb while scrubbing and reverting on release. Behaviour and
+accessibility are unchanged. Awaiting the user's device review; no commit yet.
+
+**Status:** Steps 1–4 completed 2026-11-21. Step 1 added schema v4
 (`chapters` and `playback_positions`); step 2 added one-fetch parsing and
-psc/description/Podcast Index chapter extraction with the approved precedence;
-step 3 added the audio enclosure URL (schema v5, `MIGRATION_4_5`, exported
-`5.json`, backfilled on refresh), Media3 1.11.1 with a foreground
-`PodcastPlaybackService`, manifest permissions and notification channel, and a
-lazily connected process-level `PlaybackController`. Storage, mapping, and the
-migration are covered by JVM tests; Media3 itself has no automated playback
-test. Steps 4–5 remain. No device check for this feature has been run yet.
+psc/description/Podcast Index chapter extraction; step 3 added the audio URL
+(schema v5), Media3 1.11.1 with a foreground service, permissions, notification
+channel and a lazy `PlaybackController`; step 4 added the bottom mini-player,
+clickable chapter rows, inline timestamp seeks gated on `audioUrl != null`,
+silent resume on play (no chip), and position persistence on pause/seek/end/
+`ON_STOP`/30-second throttle. Storage, mapping, ViewModel actions, formatter
+annotations, and Compose semantics are covered by JVM tests; real streaming,
+notification controls and TalkBack still need a device check. Step 5
+(hardening and documentation) remains.
 
 ## 9. Post-MVP proposals
 

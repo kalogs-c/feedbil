@@ -12,7 +12,11 @@ import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.domain.HttpUrlValidator
 import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.model.Article
+import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.playback.PodcastPlayer
+import com.kalogsc.feedbil.playback.PlaybackSnapshot
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,6 +27,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class ArticleDetailUiState(
@@ -47,7 +53,16 @@ data class ArticleDetailUiState(
     val showSharePreview: Boolean = false,
     val showAiShareFallback: Boolean = false,
     val showModelDownloadDialog: Boolean = false,
-)
+    /** Feed-supplied chapters for a podcast article; empty for text articles. */
+    val chapters: List<Chapter> = emptyList(),
+    /** Offset restored from an earlier session; used to prepare playback on open. */
+    val savedPositionMs: Long? = null,
+    val player: PlaybackSnapshot = PlaybackSnapshot(),
+) {
+    /** The chapter currently being heard, by playback order. */
+    val currentChapter: Chapter?
+        get() = chapters.lastOrNull { it.startMs <= player.positionMs }
+}
 
 /**
  * Loads one stored article and records the time the user opened it. Summary,
@@ -63,6 +78,11 @@ class ArticleDetailViewModel(
     private val modelManager: ModelManager? = null,
     private val loadSummary: suspend (Long) -> String? = { null },
     private val saveSummary: suspend (Long, String) -> Unit = { _, _ -> },
+    private val playbackController: PodcastPlayer? = null,
+    private val loadChapters: suspend (Long) -> List<Chapter> = { emptyList() },
+    private val loadPlaybackPosition: suspend (Long) -> Long? = { null },
+    private val savePlaybackPosition: suspend (Long, Long) -> Unit = { _, _ -> },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -90,6 +110,12 @@ class ArticleDetailViewModel(
     /** Held so the download popup's Cancel action can abort an in-flight download. */
     private var downloadJob: Job? = null
 
+    /** Last time this episode's offset was written; a wall-clock throttle. */
+    private var lastPositionSaveAtMs = 0L
+
+    /** Keeps pause, throttle, end and exit writes in the order they were issued. */
+    private val positionWriteMutex = Mutex()
+
     init {
         load()
         modelManager?.let { manager ->
@@ -99,10 +125,134 @@ class ArticleDetailViewModel(
                 }
             }
         }
+        playbackController?.let { player ->
+            val articleMediaId = articleId.toString()
+            viewModelScope.launch {
+                var endHandled = false
+                player.state.collect { snapshot ->
+                    // Read the previous state before publishing the snapshot:
+                    // the pause detection below depends on that comparison.
+                    val wasPlayingThis = _uiState.value.player.let {
+                        it.isPlaying && it.mediaId == articleMediaId
+                    }
+                    _uiState.update { it.copy(player = snapshot) }
+                    val belongsHere = snapshot.mediaId == articleMediaId
+                    if (snapshot.isLoading) endHandled = false
+                    when {
+                        snapshot.isEnded && belongsHere -> {
+                            if (!endHandled) {
+                                endHandled = true
+                                _uiState.update { it.copy(savedPositionMs = null) }
+                                persistPosition(0L)
+                            }
+                            lastPositionSaveAtMs = 0L
+                        }
+                        snapshot.isPlaying && belongsHere -> {
+                            // Time-based throttle: listener callbacks and buffering
+                            // cycles emit far more often than the 1-second ticker.
+                            val now = clock()
+                            if (now - lastPositionSaveAtMs >= POSITION_SAVE_INTERVAL_MS) {
+                                lastPositionSaveAtMs = now
+                                persistPosition(snapshot.positionMs)
+                            }
+                        }
+                        wasPlayingThis && !snapshot.isPlaying && belongsHere && !snapshot.isEnded -> {
+                            persistPosition(snapshot.positionMs)
+                            lastPositionSaveAtMs = 0L
+                        }
+                        !snapshot.isPlaying -> lastPositionSaveAtMs = 0L
+                    }
+                }
+            }
+        }
     }
 
     fun retry() {
         load()
+    }
+
+    /** Toggles play/pause for this article's audio, restoring the saved offset. */
+    fun onPlayPause() {
+        val current = _uiState.value
+        val article = current.article ?: return
+        val url = article.audioUrl ?: return
+        val player = playbackController ?: return
+        val loadedThisArticle = current.player.mediaId == article.id.toString()
+        val playingThisArticle = current.player.isPlaying && loadedThisArticle
+        viewModelScope.launch {
+            runCatching {
+                if (playingThisArticle) {
+                    player.pause()
+                    persistPosition(current.player.positionMs)
+                } else {
+                    if (!loadedThisArticle) {
+                        player.load(
+                            audioUrl = url,
+                            mediaId = article.id.toString(),
+                            title = article.title ?: "",
+                            startPositionMs = current.savedPositionMs ?: 0L,
+                        )
+                    }
+                    player.resume()
+                    _uiState.update { it.copy(savedPositionMs = null) }
+                    lastPositionSaveAtMs = clock()
+                }
+            }
+        }
+    }
+
+    /** Seeks for a chapter row or an inline timestamp. */
+    fun onSeekTo(positionMs: Long) {
+        val player = playbackController ?: return
+        val current = _uiState.value
+        val article = current.article ?: return
+        val url = article.audioUrl ?: return
+        viewModelScope.launch {
+            runCatching {
+                if (current.player.mediaId == article.id.toString()) {
+                    player.seekTo(positionMs)
+                } else {
+                    // A chapter/timestamp tap on a different episode starts this
+                    // one at that offset instead of seeking the wrong audio.
+                    player.load(
+                        audioUrl = url,
+                        mediaId = article.id.toString(),
+                        title = article.title ?: "",
+                        startPositionMs = positionMs,
+                    )
+                    player.resume()
+                    _uiState.update { it.copy(savedPositionMs = null) }
+                    lastPositionSaveAtMs = clock()
+                }
+            }
+            persistPosition(positionMs)
+        }
+    }
+
+    fun onChapterClick(chapter: Chapter) = onSeekTo(chapter.startMs)
+
+    fun onTimestampClick(startMs: Long) = onSeekTo(startMs)
+
+    /** Called when the screen stops, so leaving the article keeps the offset. */
+    fun savePositionOnExit() {
+        val current = _uiState.value
+        if (current.article?.audioUrl == null) return
+        if (current.player.mediaId != current.article?.id?.toString()) return
+        // A finished episode resets its offset to 0; never overwrite that with
+        // the final position when the user navigates away afterwards.
+        if (current.player.isEnded) {
+            persistPosition(0L)
+            return
+        }
+        persistPosition(current.player.positionMs)
+    }
+
+    private fun persistPosition(positionMs: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            positionWriteMutex.withLock {
+                runCatching { savePlaybackPosition(articleId, positionMs.coerceAtLeast(0L)) }
+            }
+        }
     }
 
     /**
@@ -361,6 +511,8 @@ class ArticleDetailViewModel(
                 showSharePreview = false,
                 showAiShareFallback = false,
                 showModelDownloadDialog = false,
+                chapters = emptyList(),
+                savedPositionMs = null,
             )
         }
         viewModelScope.launch {
@@ -376,13 +528,34 @@ class ArticleDetailViewModel(
                 // Visibility is controlled separately by summaryVisible. A failed
                 // cache read must not hide the article.
                 val cachedSummary = runCatching { loadSummary(articleId) }.getOrNull()
-                _uiState.update {
-                    it.copy(isLoading = false, article = article, summary = cachedSummary)
-                }
+                val chapters = runCatching { loadChapters(articleId) }.getOrDefault(emptyList())
+                val savedPosition = runCatching { loadPlaybackPosition(articleId) }.getOrNull()
                 // Finishing this write matters for retention and read state, even if the
                 // user taps back immediately and clears this ViewModel's scope.
                 runCatching {
                     withContext(NonCancellable) { markRead(articleId) }
+                }
+                // Prepare audio before publishing the article so the player's
+                // loading state and the saved offset arrive together. A media
+                // failure must not hide the article we just loaded.
+                article.audioUrl?.let { url ->
+                    runCatching {
+                        playbackController?.load(
+                            audioUrl = url,
+                            mediaId = article.id.toString(),
+                            title = article.title ?: "",
+                            startPositionMs = savedPosition ?: 0L,
+                        )
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        article = article,
+                        summary = cachedSummary,
+                        chapters = chapters,
+                        savedPositionMs = savedPosition?.takeIf { position -> position > 0L },
+                    )
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -392,5 +565,10 @@ class ArticleDetailViewModel(
                 }
             }
         }
+    }
+
+    private companion object {
+        /** A coarse throttle avoids per-second DB writes during playback. */
+        const val POSITION_SAVE_INTERVAL_MS = 30_000L
     }
 }

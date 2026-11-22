@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +59,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -69,6 +72,7 @@ import com.kalogsc.feedbil.domain.HttpUrlValidator
 import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.ShareTextBuilder
 import com.kalogsc.feedbil.domain.model.Article
+import com.kalogsc.feedbil.domain.model.Chapter
 import com.kalogsc.feedbil.ui.common.formatDateTime
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import kotlinx.coroutines.flow.collect
@@ -100,9 +104,23 @@ fun ArticleDetailRoute(
         }
     }
 
+    // Persist the offset when the screen stops, including on system back.
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                viewModel.savePositionOnExit()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     ArticleDetailScreen(
         state = state,
         onBack = onBack,
+        onPlayPause = viewModel::onPlayPause,
+        onChapterClick = viewModel::onChapterClick,
+        onTimestampClick = viewModel::onTimestampClick,
         onRetry = viewModel::retry,
         onSummaryAction = viewModel::onSummaryAction,
         onDownloadModel = viewModel::downloadModel,
@@ -131,6 +149,9 @@ fun ArticleDetailScreen(
     onConfirmShare: () -> Unit,
     onCancelSharePreview: () -> Unit,
     onDismissAiShareFallback: () -> Unit,
+    onPlayPause: () -> Unit,
+    onChapterClick: (Chapter) -> Unit,
+    onTimestampClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sourceUrl = remember(state.article) {
@@ -139,6 +160,16 @@ fun ArticleDetailScreen(
     val loadingLabel = stringResource(R.string.article_detail_loading)
     Scaffold(
         modifier = modifier,
+        bottomBar = {
+            if (state.article?.audioUrl != null) {
+                PodcastMiniPlayer(
+                    state = state,
+                    onPlayPause = onPlayPause,
+                    onChapterClick = onChapterClick,
+                    onSeek = onTimestampClick,
+                )
+            }
+        },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.article_detail_title)) },
@@ -215,6 +246,7 @@ fun ArticleDetailScreen(
                         sourceUrl = sourceUrl,
                         state = state,
                         onSummaryAction = onSummaryAction,
+                        onTimestampClick = onTimestampClick,
                     )
                 }
             }
@@ -455,90 +487,97 @@ private fun ArticleContent(
     sourceUrl: String?,
     state: ArticleDetailUiState,
     onSummaryAction: () -> Unit,
+    onTimestampClick: (Long) -> Unit,
 ) {
-    val blocks = remember(article) { ArticleContentFormatter.format(article) }
+    val blocks = remember(article) {
+        ArticleContentFormatter.format(article, timestampsClickable = article.audioUrl != null)
+    }
     val uriHandler = LocalUriHandler.current
     val imageDescription = stringResource(R.string.article_detail_image)
+    val timestampClick: ((Long) -> Unit)? =
+        if (article.audioUrl != null) onTimestampClick else null
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .widthIn(max = 600.dp),
-        ) {
-            Text(
-                text = article.title ?: stringResource(R.string.article_untitled),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+    CompositionLocalProvider(LocalTimestampClick provides timestampClick) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .widthIn(max = 600.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(
-                            R.string.article_detail_date,
-                            formatDateTime(article.publishedAt),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    article.author?.let { author ->
+                Text(
+                    text = article.title ?: stringResource(R.string.article_untitled),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.article_detail_author, author),
+                            text = stringResource(
+                                R.string.article_detail_date,
+                                formatDateTime(article.publishedAt),
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        article.author?.let { author ->
+                            Text(
+                                text = stringResource(R.string.article_detail_author, author),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    val summaryActionDescription = stringResource(summaryActionLabel(state))
+                    IconButton(
+                        onClick = onSummaryAction,
+                        enabled = !state.summaryLoading,
+                        modifier = Modifier.semantics {
+                            contentDescription = summaryActionDescription
+                        },
+                    ) {
+                        if (state.summaryLoading) {
+                            CircularProgressIndicator(
+                                // The button label describes loading; the spinner itself is decorative.
+                                modifier = Modifier.size(24.dp).clearAndSetSemantics {},
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_summary_sparkles),
+                                contentDescription = null,
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                val summaryActionDescription = stringResource(summaryActionLabel(state))
-                IconButton(
-                    onClick = onSummaryAction,
-                    enabled = !state.summaryLoading,
-                    modifier = Modifier.semantics {
-                        contentDescription = summaryActionDescription
-                    },
-                ) {
-                    if (state.summaryLoading) {
-                        CircularProgressIndicator(
-                            // The button label describes loading; the spinner itself is decorative.
-                            modifier = Modifier.size(24.dp).clearAndSetSemantics {},
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_summary_sparkles),
-                            contentDescription = null,
-                        )
-                    }
+                SummarySection(state = state)
+                HorizontalDivider()
+                Spacer(Modifier.height(6.dp))
+
+                if (blocks.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.article_detail_no_content),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-            }
-            SummarySection(state = state)
-            HorizontalDivider()
-            Spacer(Modifier.height(6.dp))
 
-            if (blocks.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.article_detail_no_content),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+                blocks.forEach { block ->
+                    ArticleBlockView(block = block, imageDescription = imageDescription)
+                    Spacer(Modifier.height(16.dp))
+                }
 
-            blocks.forEach { block ->
-                ArticleBlockView(block = block, imageDescription = imageDescription)
-                Spacer(Modifier.height(16.dp))
-            }
-
-            if (sourceUrl != null) {
-                Button(
-                    onClick = { uriHandler.openUri(sourceUrl) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.action_open_original))
+                if (sourceUrl != null) {
+                    Button(
+                        onClick = { uriHandler.openUri(sourceUrl) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.action_open_original))
+                    }
                 }
             }
         }
@@ -634,6 +673,9 @@ private fun ArticleDetailScreenPreview() {
             onConfirmShare = {},
             onCancelSharePreview = {},
             onDismissAiShareFallback = {},
+            onPlayPause = {},
+            onChapterClick = {},
+            onTimestampClick = {},
         )
     }
 }

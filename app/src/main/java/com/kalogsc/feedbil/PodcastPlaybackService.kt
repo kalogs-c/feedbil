@@ -52,6 +52,8 @@ class PodcastPlaybackService : MediaSessionService() {
             .build()
             .apply { setSmallIcon(R.drawable.ic_play_notification) }
         setMediaNotificationProvider(notificationProvider)
+        // Preparing an episode must not show a notification; only playback does.
+        setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
