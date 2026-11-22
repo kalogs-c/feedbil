@@ -905,7 +905,7 @@ combines them with AND; the first tag press cancels a feed filter, and selecting
 a feed in the drawer clears the tag selection. The tag filter, its selection,
 and the accordion state are session-only, like the feed filter. A banner shows
 the active tag count and a tag-specific empty state is shown when nothing
-matches. All 422 JVM tests pass and both debug and release APKs assemble;
+matches. All 426 JVM tests pass and both debug and release APKs assemble;
 manual device verification of the picker, accordion, chip layout and TalkBack
 is pending. Decisions, alternatives, and limitations: `DECISIONS.md`,
 `LIMITATIONS.md`.
