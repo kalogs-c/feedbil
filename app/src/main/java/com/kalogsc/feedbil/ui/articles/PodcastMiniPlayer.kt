@@ -1,10 +1,7 @@
 package com.kalogsc.feedbil.ui.articles
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -38,19 +34,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Chapter
@@ -76,7 +65,6 @@ internal fun PodcastMiniPlayer(
     var draggingPosition by remember { mutableStateOf<Long?>(null) }
     val player = state.player
     val duration = player.durationMs.coerceAtLeast(0L)
-    val isScrubbing = draggingPosition != null
     // A drag belonging to a previous episode must not seek the current one.
     // Duration is deliberately not a key: a late correction must not cancel a
     // live drag; the value is clamped to the new duration on release instead.
@@ -123,14 +111,13 @@ internal fun PodcastMiniPlayer(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val shownPosition = draggingPosition ?: player.positionMs
                 val sliderRange = 0f..duration.toFloat().coerceAtLeast(1f)
-                val trackHeight = if (isScrubbing) 10.dp else 4.dp
                 val seekEnabled = duration > 0L
                 Text(
                     text = PlaybackTimeFormatter.format(shownPosition),
                     style = MaterialTheme.typography.labelSmall,
                 )
-                // One stable Slider keeps gestures and semantics intact; the
-                // custom slots make it a thin line at rest that grows on press.
+                // One stable Slider keeps gestures and semantics intact; its
+                // track is always the thin two-part progress bar.
                 Slider(
                     value = shownPosition.toFloat().coerceIn(sliderRange),
                     onValueChange = { draggingPosition = it.toLong() },
@@ -142,13 +129,10 @@ internal fun PodcastMiniPlayer(
                     enabled = seekEnabled,
                     track = { sliderState ->
                         ScrubTrack(
-                            fraction = sliderState.coercedValueAsFraction,
-                            height = trackHeight,
-                            enabled = seekEnabled,
-                            scrubbing = isScrubbing,
+                            fraction = if (seekEnabled) sliderState.coercedValueAsFraction else 0f,
                         )
                     },
-                    thumb = { ScrubThumb(isScrubbing) },
+                    thumb = { Spacer(Modifier.size(1.dp)) },
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 8.dp)
@@ -203,70 +187,19 @@ internal fun PodcastMiniPlayer(
 }
 
 /**
- * At rest this is the original progress bar: a primary indicator for the
- * played part over a surfaceVariant track. While scrubbing it becomes a thicker
- * rounded bar so the thumb has a visible handle.
+ * Thin two-part progress bar: primary played portion over a surfaceVariant
+ * remainder (empty while disabled). Decorative semantics because the host
+ * Slider exposes the accessible progress node.
  */
 @Composable
-private fun ScrubTrack(fraction: Float, height: Dp, enabled: Boolean, scrubbing: Boolean) {
-    val drawnFraction = if (enabled) fraction else 0f
-    if (!scrubbing && enabled) {
-        // The inner bar is decorative: without a real duration the host Slider
-        // is disabled and already exposes the accessible progress semantics.
-        LinearProgressIndicator(
-            progress = { drawnFraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(height)
-                .clearAndSetSemantics {},
-        )
-        return
-    }
-    val layoutDirection = LocalLayoutDirection.current
-    val inactive = if (enabled) {
-        MaterialTheme.colorScheme.surfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    }
-    val active = if (enabled) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    Canvas(Modifier.fillMaxWidth().height(height)) {
-        val corner = CornerRadius(size.height / 2f)
-        drawRoundRect(color = inactive, cornerRadius = corner, size = Size(size.width, size.height))
-        if (drawnFraction > 0f) {
-            val activeWidth = size.width * drawnFraction
-            // Material3 mirrors the slider in RTL; the fill must follow the thumb.
-            val topLeft = if (layoutDirection == LayoutDirection.Rtl) {
-                Offset(size.width - activeWidth, 0f)
-            } else {
-                Offset.Zero
-            }
-            drawRoundRect(
-                color = active,
-                topLeft = topLeft,
-                cornerRadius = corner,
-                size = Size(activeWidth, size.height),
-            )
-        }
-    }
-}
-
-/** Hidden until a drag starts, then a normal primary-coloured slider thumb. */
-@Composable
-private fun ScrubThumb(visible: Boolean) {
-    if (visible) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-        )
-    } else {
-        Spacer(Modifier.size(1.dp))
-    }
+private fun ScrubTrack(fraction: Float) {
+    LinearProgressIndicator(
+        progress = { fraction },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .clearAndSetSemantics {},
+    )
 }
 
 @Composable

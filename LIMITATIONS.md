@@ -193,12 +193,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - A player error (for example a dead enclosure URL) only stops the loading
   indicator; the mini-player offers no retry or error message. Tapping play
   attempts to resume anyway, so reading is never blocked.
-- The progress control's resting appearance (the original
-  LinearProgressIndicator split, with no visible thumb), its growth when
-  pressed, and the custom RTL fill direction are visual only and cannot be
-  asserted by JVM Compose tests; they need a device check. The slider's enabled
-  state, accessible description and the ViewModel's seek mapping are covered by
-  tests, but drag/tap gestures are not.
+- The progress control's appearance (the thin LinearProgressIndicator split,
+  with no visible thumb) is visual only and cannot be asserted by JVM Compose
+  tests; it needs a device check. The slider's enabled state, accessible
+  description and the ViewModel's seek mapping are covered by tests, but
+  drag/tap gestures are not.
 - `POST_NOTIFICATIONS` is not requested. Media foreground-service notifications
   are expected to be exempt from that runtime permission, but this assumption
   still needs a device check.

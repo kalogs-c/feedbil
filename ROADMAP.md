@@ -794,10 +794,10 @@ tests; awaiting the user's second device review.
 
 **Post-MVP — player affordances (2026-11-21):** Inline chapter timestamps are
 now styled with the primary colour and an underline so they read as tappable;
-the progress slider uses custom track/thumb slots: the original
-`LinearProgressIndicator` split at rest, growing into a thicker bar with a
-visible thumb while scrubbing and reverting on release. Behaviour and
-accessibility are unchanged. Awaiting the user's device review; no commit yet.
+the progress slider now always shows the original thin
+`LinearProgressIndicator` split with no visible thumb; a temporary grow-on-press
+variant was tried and removed after device testing as unnecessary. Dragging to
+seek is unchanged. Awaiting the user's device review; no commit yet.
 
 **Status:** Steps 1–4 completed 2026-11-21. Step 1 added schema v4
 (`chapters` and `playback_positions`); step 2 added one-fetch parsing and
