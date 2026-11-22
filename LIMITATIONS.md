@@ -186,10 +186,14 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - A saved position is written on pause, seek, playback end, screen stop and a
   30-second throttle. If the process is killed abruptly, up to ~30 seconds of
   listening position can be lost.
-- Opening a podcast article prepares its audio in the single shared player,
-  which performs a small network read and stops any episode that was playing.
-  There is no separate metadata-only player, so switching articles interrupts
-  listening by design. The idle media notification stays hidden until play.
+- Opening a podcast article whose episode is not already loaded prepares its
+  audio in the single shared player, which performs a small network read and
+  stops any episode that was playing. There is no separate metadata-only
+  player, so switching to a different podcast interrupts listening by design;
+  reopening the same episode adopts the player's live position. The idle media
+  notification stays hidden until play. The guard trusts the in-memory player
+  snapshot: if the playback service dies while the app is running, a reopened
+  article may not re-prepare its audio.
 - A player error (for example a dead enclosure URL) only stops the loading
   indicator; the mini-player offers no retry or error message. Tapping play
   attempts to resume anyway, so reading is never blocked.

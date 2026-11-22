@@ -799,6 +799,11 @@ the progress slider now always shows the original thin
 variant was tried and removed after device testing as unnecessary. Dragging to
 seek is unchanged. Awaiting the user's device review; no commit yet.
 
+**Post-MVP — reopening a loaded episode (2026-11-22):** Opening a podcast
+article whose episode is already loaded in the shared player now adopts its
+live state instead of preparing it again. Covered by JVM ViewModel tests;
+awaiting the user's device check.
+
 **Status:** Steps 1–4 completed 2026-11-21. Step 1 added schema v4
 (`chapters` and `playback_positions`); step 2 added one-fetch parsing and
 psc/description/Podcast Index chapter extraction; step 3 added the audio URL

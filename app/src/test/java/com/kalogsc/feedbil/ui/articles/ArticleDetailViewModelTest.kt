@@ -328,6 +328,80 @@ class ArticleDetailViewModelTest {
     }
 
     @Test
+    fun `reopening a playing episode adopts its live state without reloading`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        player.emit(
+            PlaybackSnapshot(
+                mediaId = articleId.toString(),
+                isPlaying = true,
+                positionMs = 123_000L,
+                durationMs = 600_000L,
+            ),
+        )
+        val vm = viewModel(articleId, player = player, loadPlaybackPosition = { 65_000L })
+
+        vm.awaitState { !it.isLoading }
+
+        assertNull(player.loadCall)
+        assertEquals(0, player.pauseCount)
+        assertEquals(0, player.resumeCount)
+        val state = vm.uiState.value
+        assertTrue(state.player.isPlaying)
+        assertEquals(123_000L, state.player.positionMs)
+        assertEquals(600_000L, state.player.durationMs)
+
+        // The play button must pause the episode that is already playing.
+        vm.onPlayPause()
+
+        assertEquals(1, player.pauseCount)
+        assertEquals(0, player.resumeCount)
+        assertNull(player.loadCall)
+    }
+
+    @Test
+    fun `reopening a paused episode keeps its live position without reloading`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        player.emit(PlaybackSnapshot(mediaId = articleId.toString(), positionMs = 100_000L))
+        val vm = viewModel(articleId, player = player)
+
+        vm.awaitState { !it.isLoading }
+
+        assertNull(player.loadCall)
+        assertEquals(100_000L, vm.uiState.value.player.positionMs)
+        assertFalse(vm.uiState.value.player.isPlaying)
+    }
+
+    @Test
+    fun `reopening a finished episode keeps its ended state without reloading`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        player.emit(PlaybackSnapshot(mediaId = articleId.toString(), positionMs = 999_000L, isEnded = true))
+        val vm = viewModel(articleId, player = player)
+
+        vm.awaitState { !it.isLoading }
+
+        assertNull(player.loadCall)
+        assertTrue(vm.uiState.value.player.isEnded)
+    }
+
+    @Test
+    fun `opening a podcast still prepares it while another episode plays`() = runBlocking {
+        val articleId = storePodcastArticle()
+        val player = FakePlayer()
+        player.emit(PlaybackSnapshot(mediaId = "another-episode", isPlaying = true, positionMs = 42_000L))
+        val vm = viewModel(articleId, player = player, loadPlaybackPosition = { 65_000L })
+
+        vm.awaitState { !it.isLoading }
+
+        assertEquals(
+            Triple("https://media.example.com/ep.mp3", articleId.toString(), 65_000L),
+            player.loadCall,
+        )
+    }
+
+    @Test
     fun `play resumes the prepared item and clears the saved offset`() = runBlocking {
         val articleId = storePodcastArticle()
         val player = FakePlayer()

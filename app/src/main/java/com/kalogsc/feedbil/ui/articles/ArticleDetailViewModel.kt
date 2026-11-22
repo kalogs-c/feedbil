@@ -55,7 +55,7 @@ data class ArticleDetailUiState(
     val showModelDownloadDialog: Boolean = false,
     /** Feed-supplied chapters for a podcast article; empty for text articles. */
     val chapters: List<Chapter> = emptyList(),
-    /** Offset restored from an earlier session; used to prepare playback on open. */
+    /** Last stored offset; used when this episode must be prepared from scratch. */
     val savedPositionMs: Long? = null,
     val player: PlaybackSnapshot = PlaybackSnapshot(),
 ) {
@@ -535,17 +535,21 @@ class ArticleDetailViewModel(
                 runCatching {
                     withContext(NonCancellable) { markRead(articleId) }
                 }
-                // Prepare audio before publishing the article so the player's
-                // loading state and the saved offset arrive together. A media
-                // failure must not hide the article we just loaded.
-                article.audioUrl?.let { url ->
-                    runCatching {
-                        playbackController?.load(
-                            audioUrl = url,
-                            mediaId = article.id.toString(),
-                            title = article.title ?: "",
-                            startPositionMs = savedPosition ?: 0L,
-                        )
+                // Re-preparing the episode already in the shared player would
+                // interrupt playback on reopen; adopt its live state instead.
+                val player = playbackController
+                val mediaId = article.id.toString()
+                val liveSnapshot = player?.state?.value?.takeIf { it.mediaId == mediaId }
+                if (liveSnapshot == null) {
+                    article.audioUrl?.let { url ->
+                        runCatching {
+                            player?.load(
+                                audioUrl = url,
+                                mediaId = mediaId,
+                                title = article.title ?: "",
+                                startPositionMs = savedPosition ?: 0L,
+                            )
+                        }
                     }
                 }
                 _uiState.update {
@@ -555,6 +559,7 @@ class ArticleDetailViewModel(
                         summary = cachedSummary,
                         chapters = chapters,
                         savedPositionMs = savedPosition?.takeIf { position -> position > 0L },
+                        player = liveSnapshot ?: it.player,
                     )
                 }
             } catch (cancellation: CancellationException) {
