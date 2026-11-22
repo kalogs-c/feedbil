@@ -3,8 +3,8 @@ package com.kalogsc.feedbil.domain.model
 /**
  * A criterion for narrowing the combined article list.
  *
- * Each variant owns its matching rule, so adding a new criterion (for example,
- * tags) means adding one variant here and its picker in the UI. The repository,
+ * Each variant owns its matching rule, so adding or extending a criterion (for
+ * example, tags or unread-only) also needs its picker in the UI. The repository,
  * storage, and the ViewModel's filtering pipeline stay unchanged.
  */
 sealed interface ArticleFilter {
@@ -21,12 +21,18 @@ sealed interface ArticleFilter {
     }
 
     /**
-     * Only articles from feeds carrying every selected tag (AND). An empty
-     * selection matches everything, which lets the UI reuse this variant while
-     * the user toggles the last tag off.
+     * Articles from feeds carrying every selected tag (AND), optionally
+     * narrowed to articles the user has never opened. The name is historical:
+     * this variant also carries the unread criterion. Both criteria are unset
+     * by default, so the UI reuses it while toggling the last tag or unread
+     * chip off.
      */
-    data class ByTags(val tagIds: Set<Long>) : ArticleFilter {
+    data class ByTags(
+        val tagIds: Set<Long>,
+        val unreadOnly: Boolean = false,
+    ) : ArticleFilter {
         override fun matches(item: ArticleListItem): Boolean =
-            tagIds.all { id -> item.tags.any { it.id == id } }
+            tagIds.all { id -> item.tags.any { it.id == id } } &&
+                (!unreadOnly || !item.article.isRead)
     }
 }

@@ -35,6 +35,8 @@ data class ArticleListUiState(
     val tags: List<Tag> = emptyList(),
     val tagsExpanded: Boolean = false,
     val selectedTagIds: Set<Long> = emptySet(),
+    /** Whether the "Não vistos" chip is active; combines with [selectedTagIds]. */
+    val unreadOnly: Boolean = false,
     val activeFilter: ArticleFilter = ArticleFilter.All,
     val hasFeeds: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -101,10 +103,11 @@ class ArticleListViewModel(
         _uiState.update { it.copy(failures = emptyList(), refreshFailed = false) }
     }
 
-    /** Narrows the list to one feed and drops any tag selection. */
+    /** Narrows the list to one feed and drops any tag or unread selection. */
     fun selectFeed(feedId: Long) {
         _uiState.update { state ->
-            state.copy(selectedTagIds = emptySet()).withFilter(ArticleFilter.ByFeed(feedId))
+            state.copy(selectedTagIds = emptySet(), unreadOnly = false)
+                .withFilter(ArticleFilter.ByFeed(feedId))
         }
     }
 
@@ -115,7 +118,8 @@ class ArticleListViewModel(
 
     /**
      * Toggles one tag. The first selection cancels a feed filter; removing the
-     * last tag returns to the unfiltered list. Several tags combine as AND.
+     * last tag returns to the unfiltered list unless "Não vistos" is active.
+     * Several tags combine as AND.
      */
     fun toggleTag(tagId: Long) {
         _uiState.update { state ->
@@ -124,21 +128,39 @@ class ArticleListViewModel(
             } else {
                 state.selectedTagIds + tagId
             }
-            val filter = if (selected.isEmpty()) {
-                ArticleFilter.All
-            } else {
-                ArticleFilter.ByTags(selected)
-            }
-            state.copy(selectedTagIds = selected).withFilter(filter)
+            state.copy(selectedTagIds = selected)
+                .withFilter(filterFor(selected, state.unreadOnly))
+        }
+    }
+
+    /**
+     * Toggles the unread-only criterion while keeping any selected tags, so
+     * "Não vistos" combines with them as AND. The first press also cancels a
+     * feed filter, like the first tag press does.
+     */
+    fun toggleUnread() {
+        _uiState.update { state ->
+            val unreadOnly = !state.unreadOnly
+            state.copy(unreadOnly = unreadOnly)
+                .withFilter(filterFor(state.selectedTagIds, unreadOnly))
         }
     }
 
     /** Returns to the unfiltered combined list. */
     fun clearFilter() {
         _uiState.update { state ->
-            state.copy(selectedTagIds = emptySet()).withFilter(ArticleFilter.All)
+            state.copy(selectedTagIds = emptySet(), unreadOnly = false)
+                .withFilter(ArticleFilter.All)
         }
     }
+
+    /** No criteria means no filter; tags and unread otherwise combine as AND. */
+    private fun filterFor(tagIds: Set<Long>, unreadOnly: Boolean): ArticleFilter =
+        if (tagIds.isEmpty() && !unreadOnly) {
+            ArticleFilter.All
+        } else {
+            ArticleFilter.ByTags(tagIds, unreadOnly)
+        }
 
     /** Single place where a filter choice turns into the list shown by the UI. */
     private fun ArticleListUiState.withFilter(filter: ArticleFilter): ArticleListUiState = copy(

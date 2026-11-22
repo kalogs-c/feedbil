@@ -464,12 +464,14 @@ class ArticleListScreenA11yTest {
         tags: List<Tag> = emptyList(),
         tagsExpanded: Boolean = false,
         selectedTagIds: Set<Long> = emptySet(),
+        unreadOnly: Boolean = false,
         activeFilter: ArticleFilter = ArticleFilter.All,
         onOpenFeeds: () -> Unit = {},
         onSelectFeed: (Long) -> Unit = {},
         onClearFilter: () -> Unit = {},
         onToggleTagsExpanded: () -> Unit = {},
         onToggleTag: (Long) -> Unit = {},
+        onToggleUnread: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
@@ -479,6 +481,7 @@ class ArticleListScreenA11yTest {
                         tags = tags,
                         tagsExpanded = tagsExpanded,
                         selectedTagIds = selectedTagIds,
+                        unreadOnly = unreadOnly,
                         activeFilter = activeFilter,
                     ),
                     onRefresh = {},
@@ -491,6 +494,7 @@ class ArticleListScreenA11yTest {
                     onClearFilter = onClearFilter,
                     onToggleTagsExpanded = onToggleTagsExpanded,
                     onToggleTag = onToggleTag,
+                    onToggleUnread = onToggleUnread,
                     now = now,
                     zoneId = zoneId,
                 )
@@ -572,6 +576,83 @@ class ArticleListScreenA11yTest {
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.filter_tag_empty_title))
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun unreadChipIsFirstInThePanelAndReportsClicks() {
+        var clicks = 0
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            tags = listOf(tag()),
+            tagsExpanded = true,
+            onToggleUnread = { clicks++ },
+        )
+
+        val unread = composeTestRule.onNodeWithText(appString(R.string.unread_filter_chip_label))
+        unread.assertIsDisplayed()
+        val tech = composeTestRule.onNodeWithText("Tech")
+        assertTrue(unread.getBoundsInRoot().left < tech.getBoundsInRoot().left)
+        composeTestRule.onNode(
+            hasText(appString(R.string.unread_filter_chip_label)) and
+                hasStateDescription(appString(R.string.tag_not_selected)),
+        ).assertIsDisplayed()
+
+        unread.performClick()
+
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun unreadChipIsShownEvenWhenThereAreNoTags() {
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            tagsExpanded = true,
+            unreadOnly = true,
+        )
+
+        composeTestRule.onNode(
+            hasText(appString(R.string.unread_filter_chip_label)) and
+                hasStateDescription(appString(R.string.tag_selected)),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun unreadFilterBannerAndEmptyStateAreShown() {
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            activeFilter = ArticleFilter.ByTags(emptySet(), unreadOnly = true),
+            unreadOnly = true,
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.filter_active_unread)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.filter_unread_empty_title))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun unreadAndTagsHaveTheirOwnEmptyState() {
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            activeFilter = ArticleFilter.ByTags(setOf(1L), unreadOnly = true),
+            unreadOnly = true,
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.filter_unread_tags_empty_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unread_tags_filter_empty_show_all").assertIsDisplayed()
+    }
+
+    @Test
+    fun unreadAndTagsShareOneBannerLabel() {
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            activeFilter = ArticleFilter.ByTags(setOf(1L), unreadOnly = true),
+            unreadOnly = true,
+        )
+
+        composeTestRule.onNodeWithText(
+            appPluralString(R.plurals.filter_active_unread_tags, 1, 1),
+        ).assertIsDisplayed()
     }
 
     private fun feed(id: Long = 1, name: String = "Feed One") = Feed(

@@ -244,3 +244,8 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - Tag picker chips and the article-list accordion are covered by Robolectric
   Compose semantics tests, but chip sizing, wrapping, the filter icon and
   TalkBack behaviour still need a manual device check.
+- "Não vistos" means the article has never been opened (`lastReadAt == null`),
+  not that its reading was completed. Opening an article while the unread
+  filter is active removes it from the visible list immediately.
+- The unread chip is session-only, like the feed and tag filters; it is not
+  remembered across app restarts.

@@ -520,6 +520,125 @@ class ArticleListViewModelTest {
         assertTrue(state.tagsExpanded)
     }
 
+    @Test
+    fun `toggling unread filters to never-opened articles and off restores all`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/unread", publishedAt = NOW),
+                articleEntity(
+                    feedId = feed.id,
+                    link = "https://example.com/read",
+                    publishedAt = NOW,
+                    lastReadAt = NOW,
+                ),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+
+        viewModel.toggleUnread()
+
+        val filtered = viewModel.awaitState { it.unreadOnly && it.articles.size == 1 }
+        assertEquals("https://example.com/unread", filtered.articles.single().article.link)
+        assertEquals(ArticleFilter.ByTags(emptySet(), unreadOnly = true), filtered.activeFilter)
+
+        viewModel.toggleUnread()
+
+        val cleared = viewModel.awaitState { !it.unreadOnly && it.activeFilter == ArticleFilter.All }
+        assertEquals(2, cleared.articles.size)
+    }
+
+    @Test
+    fun `unread combines with tags as AND`() = runBlocking {
+        val tagged = feedRepository.add("Tagged", "https://tagged.example.com/rss")
+        val plain = feedRepository.add("Plain", "https://plain.example.com/rss")
+        val tech = tagRepository.create("Tech")
+        tagRepository.setFeedTags(tagged.id, setOf(tech.id))
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(
+                    feedId = tagged.id,
+                    link = "https://tagged.example.com/tagged-unread",
+                    publishedAt = NOW,
+                ),
+                articleEntity(
+                    feedId = tagged.id,
+                    link = "https://tagged.example.com/tagged-read",
+                    publishedAt = NOW,
+                    lastReadAt = NOW,
+                ),
+                articleEntity(feedId = plain.id, link = "https://plain.example.com/unread", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 3 }
+
+        viewModel.toggleTag(tech.id)
+        viewModel.awaitState { it.articles.size == 2 }
+        viewModel.toggleUnread()
+
+        val narrowed = viewModel.awaitState { it.unreadOnly && it.articles.size == 1 }
+        assertEquals("https://tagged.example.com/tagged-unread", narrowed.articles.single().article.link)
+        assertEquals(setOf(tech.id), (narrowed.activeFilter as ArticleFilter.ByTags).tagIds)
+    }
+
+    @Test
+    fun `the first unread press cancels a feed filter and feed selection clears unread`() = runBlocking {
+        val first = feedRepository.add("First", "https://first.example.com/rss")
+        val second = feedRepository.add("Second", "https://second.example.com/rss")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = first.id, link = "https://first.example.com/one", publishedAt = NOW),
+                articleEntity(
+                    feedId = second.id,
+                    link = "https://second.example.com/one",
+                    publishedAt = NOW,
+                    lastReadAt = NOW,
+                ),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+
+        viewModel.selectFeed(first.id)
+        viewModel.awaitState { it.activeFilter is ArticleFilter.ByFeed }
+        viewModel.toggleUnread()
+
+        val unread = viewModel.awaitState { it.activeFilter is ArticleFilter.ByTags && it.unreadOnly }
+        assertTrue(unread.selectedTagIds.isEmpty())
+
+        viewModel.selectFeed(second.id)
+        assertFalse(viewModel.awaitState { it.activeFilter is ArticleFilter.ByFeed }.unreadOnly)
+
+        viewModel.toggleUnread()
+        viewModel.awaitState { it.unreadOnly }
+        viewModel.clearFilter()
+
+        val cleared = viewModel.awaitState { it.activeFilter == ArticleFilter.All }
+        assertFalse(cleared.unreadOnly)
+    }
+
+    @Test
+    fun `marking an article read removes it from the unread-filtered list`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/one", publishedAt = NOW),
+                articleEntity(feedId = feed.id, link = "https://example.com/two", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+        viewModel.toggleUnread()
+        viewModel.awaitState { it.unreadOnly && it.articles.size == 2 }
+
+        articleRepository.markRead(viewModel.uiState.value.articles.first().article.id)
+
+        val remaining = viewModel.awaitState { it.unreadOnly && it.articles.size == 1 }
+        assertEquals(2, remaining.allArticles.size)
+    }
+
     private fun articleItem(id: Long, feedId: Long) = ArticleListItem(
         article = Article(
             id = id,

@@ -1967,3 +1967,42 @@ accordion and selection reset when the article-list ViewModel is recreated.
 The Room `@Relation` query is annotated `@Transaction` so rows and their tags
 come from one snapshot. Manual device verification of the picker, accordion,
 and TalkBack is pending.
+
+## 2026-11-22 — Unread chip in the tag filter
+
+**Decision:** The tag accordion always starts with a fixed "Não vistos" chip.
+Toggling it adds an unread-only criterion to `ArticleFilter.ByTags`, so it
+combines with the selected tags using AND: "Não vistos + Tech" means unread
+articles from feeds tagged Tech. "Unread" means the user has never opened the
+article (`lastReadAt == null`), not that reading was completed. The chip's dot
+is plain white while inactive and switches to `onPrimary` on the primary fill
+so it stays visible when selected. The first press cancels a feed filter;
+selecting a feed or clearing the filter drops the unread criterion. The chip is
+always present, even when no tags exist, so the accordion is never empty.
+
+**Alternatives considered (combination):**
+
+1. A boolean flag on `ByTags` (chosen) — small change, all existing predicates
+   keep compiling, and tags + unread naturally share one AND predicate.
+2. A composite filter data class holding feed, tags and unread — cleaner model,
+   but a much larger change across the ViewModel, banners, empty states and
+   tests than this feature warrants.
+3. A separate mutually exclusive `Unread` variant — smallest change, but the
+   user could not ask for unread articles with a specific tag.
+
+**Alternatives considered (appearance):**
+
+1. White dot, primary fill when active (chosen, per the user) — consistent with
+   selected tag chips; the dot darkens on the mint fill for contrast.
+2. Always primary-filled — less consistent with the tag chips and ambiguous
+   between active and inactive states.
+
+**Rationale:** The user asked for the chip at the start of the tag filter, so it
+should follow the same selection and AND rules as the other chips. The observed
+list already contains `lastReadAt`, so marking an article read re-emits the list
+and removes it from the filtered result without a new query.
+
+**Consequences:** The "Nenhuma tag ainda" placeholder and its string were
+removed because the chip is always shown. Unread-only and unread+tags get their
+own banner labels and empty state. The unread selection is session-only, like
+the feed and tag filters.

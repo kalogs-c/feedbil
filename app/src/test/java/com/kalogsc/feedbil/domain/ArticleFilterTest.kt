@@ -71,7 +71,40 @@ class ArticleFilterTest {
         assertTrue(all.all(ArticleFilter.ByTags(emptySet())::matches))
     }
 
-    private fun item(id: Long, feedId: Long, tags: List<Tag> = emptyList()) = ArticleListItem(
+    @Test
+    fun `ByTags without unreadOnly includes articles already opened`() {
+        assertTrue(ArticleFilter.ByTags(emptySet()).matches(item(1, 10, read = true)))
+    }
+
+    @Test
+    fun `ByTags with unreadOnly keeps only articles never opened`() {
+        val unread = item(id = 1, feedId = 10)
+        val read = item(id = 2, feedId = 20, read = true)
+        val filter = ArticleFilter.ByTags(emptySet(), unreadOnly = true)
+
+        assertEquals(listOf(unread), listOf(unread, read).filter(filter::matches))
+    }
+
+    @Test
+    fun `ByTags combines unreadOnly with tags as AND`() {
+        val tech = Tag(id = 1, name = "Tech", colorHex = "#EF767A")
+        val unreadTagged = item(id = 1, feedId = 10, tags = listOf(tech))
+        val readTagged = item(id = 2, feedId = 20, tags = listOf(tech), read = true)
+        val unreadUntagged = item(id = 3, feedId = 30)
+        val articles = listOf(unreadTagged, readTagged, unreadUntagged)
+
+        assertEquals(
+            listOf(unreadTagged),
+            articles.filter(ArticleFilter.ByTags(setOf(1), unreadOnly = true)::matches),
+        )
+    }
+
+    private fun item(
+        id: Long,
+        feedId: Long,
+        tags: List<Tag> = emptyList(),
+        read: Boolean = false,
+    ) = ArticleListItem(
         article = Article(
             id = id,
             feedId = feedId,
@@ -82,6 +115,7 @@ class ArticleFilterTest {
             contentHtml = null,
             author = null,
             publishedAt = id,
+            lastReadAt = if (read) id else null,
         ),
         feedName = "Feed $feedId",
         tags = tags,

@@ -90,6 +90,7 @@ import com.kalogsc.feedbil.ui.common.countUnreadArticles
 import com.kalogsc.feedbil.ui.common.groupArticlesByDate
 import com.kalogsc.feedbil.ui.common.formatDateTime
 import com.kalogsc.feedbil.ui.common.TagChipGrid
+import com.kalogsc.feedbil.ui.common.UnreadChip
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -122,6 +123,7 @@ fun ArticleListRoute(
         onClearFilter = viewModel::clearFilter,
         onToggleTagsExpanded = viewModel::toggleTagsExpanded,
         onToggleTag = viewModel::toggleTag,
+        onToggleUnread = viewModel::toggleUnread,
     )
 }
 
@@ -139,6 +141,7 @@ fun ArticleListScreen(
     onClearFilter: () -> Unit,
     onToggleTagsExpanded: () -> Unit = {},
     onToggleTag: (Long) -> Unit = {},
+    onToggleUnread: () -> Unit = {},
     modifier: Modifier = Modifier,
     now: Instant = Instant.now(),
     zoneId: ZoneId = ZoneId.systemDefault(),
@@ -153,12 +156,22 @@ fun ArticleListScreen(
             feedName?.let { stringResource(R.string.filter_active_label, it) }
                 ?: stringResource(R.string.filter_active_generic)
         }
-        activeTagFilter != null && activeTagFilter.tagIds.isNotEmpty() ->
-            pluralStringResource(
-                R.plurals.filter_active_tags,
-                activeTagFilter.tagIds.size,
-                activeTagFilter.tagIds.size,
-            )
+        activeTagFilter != null -> when {
+            activeTagFilter.unreadOnly && activeTagFilter.tagIds.isNotEmpty() ->
+                pluralStringResource(
+                    R.plurals.filter_active_unread_tags,
+                    activeTagFilter.tagIds.size,
+                    activeTagFilter.tagIds.size,
+                )
+            activeTagFilter.unreadOnly -> stringResource(R.string.filter_active_unread)
+            activeTagFilter.tagIds.isNotEmpty() ->
+                pluralStringResource(
+                    R.plurals.filter_active_tags,
+                    activeTagFilter.tagIds.size,
+                    activeTagFilter.tagIds.size,
+                )
+            else -> null
+        }
         else -> null
     }
     val failureMessage = when {
@@ -278,7 +291,9 @@ fun ArticleListScreen(
                     TagFilterPanel(
                         tags = state.tags,
                         selectedTagIds = state.selectedTagIds,
+                        unreadOnly = state.unreadOnly,
                         onToggleTag = onToggleTag,
+                        onToggleUnread = onToggleUnread,
                     )
                 }
                 activeFilterLabel?.let { label ->
@@ -309,21 +324,36 @@ fun ArticleListScreen(
                     state.articles.isEmpty() && failureMessage != null -> ErrorState(onRetry = onRefresh)
 
                     state.articles.isEmpty() && state.activeFilter is ArticleFilter.ByFeed ->
-                        EmptyState(
+                        FilterEmptyState(
                             title = stringResource(R.string.filter_empty_title),
                             description = stringResource(R.string.filter_empty_description),
-                            actionLabel = stringResource(R.string.action_show_all),
-                            onAction = onClearFilter,
                             actionTag = "filter_empty_show_all",
+                            onShowAll = onClearFilter,
                         )
 
-                    state.articles.isEmpty() && state.activeFilter is ArticleFilter.ByTags ->
-                        EmptyState(
+                    state.articles.isEmpty() && activeTagFilter != null &&
+                        activeTagFilter.unreadOnly && activeTagFilter.tagIds.isNotEmpty() ->
+                        FilterEmptyState(
+                            title = stringResource(R.string.filter_unread_tags_empty_title),
+                            description = stringResource(R.string.filter_unread_tags_empty_description),
+                            actionTag = "unread_tags_filter_empty_show_all",
+                            onShowAll = onClearFilter,
+                        )
+
+                    state.articles.isEmpty() && activeTagFilter != null && activeTagFilter.unreadOnly ->
+                        FilterEmptyState(
+                            title = stringResource(R.string.filter_unread_empty_title),
+                            description = stringResource(R.string.filter_unread_empty_description),
+                            actionTag = "unread_filter_empty_show_all",
+                            onShowAll = onClearFilter,
+                        )
+
+                    state.articles.isEmpty() && activeTagFilter != null ->
+                        FilterEmptyState(
                             title = stringResource(R.string.filter_tag_empty_title),
                             description = stringResource(R.string.filter_tag_empty_description),
-                            actionLabel = stringResource(R.string.action_show_all),
-                            onAction = onClearFilter,
                             actionTag = "tag_filter_empty_show_all",
+                            onShowAll = onClearFilter,
                         )
 
                     state.articles.isEmpty() -> EmptyState(
@@ -426,35 +456,44 @@ private fun unreadBadge(count: Int, tag: String): (@Composable () -> Unit)? {
     }
 }
 
-/** Accordion panel below the top bar with all tags as toggleable chips. */
+/** Accordion panel below the top bar with the unread chip and all tag chips. */
 @Composable
 private fun TagFilterPanel(
     tags: List<Tag>,
     selectedTagIds: Set<Long>,
+    unreadOnly: Boolean,
     onToggleTag: (Long) -> Unit,
+    onToggleUnread: () -> Unit,
 ) {
-    Column(
+    TagChipGrid(
+        tags = tags,
+        selectedIds = selectedTagIds,
+        onToggle = onToggleTag,
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("tag_filter_panel"),
-    ) {
-        if (tags.isEmpty()) {
-            Text(
-                text = stringResource(R.string.tag_filter_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            TagChipGrid(
-                tags = tags,
-                selectedIds = selectedTagIds,
-                onToggle = onToggleTag,
-            )
-        }
-    }
+        leadingContent = { enabled ->
+            UnreadChip(selected = unreadOnly, onClick = onToggleUnread, enabled = enabled)
+        },
+    )
 }
+
+/** Empty state for a narrowing filter, with a "show all" escape action. */
+@Composable
+private fun FilterEmptyState(
+    title: String,
+    description: String,
+    actionTag: String,
+    onShowAll: () -> Unit,
+) = EmptyState(
+    title = title,
+    description = description,
+    actionLabel = stringResource(R.string.action_show_all),
+    onAction = onShowAll,
+    actionTag = actionTag,
+)
 
 /** Banner shown while a filter is active, styled like the failure banner. */
 @Composable
