@@ -188,7 +188,7 @@ fun ArticleDetailScreen(
                             // Keep the dropdown open while the trailing icon spins;
                             // the preview or fallback dialog replaces it.
                             closeMenuWhen = state.showSharePreview ||
-                                state.showAiShareFallback,
+                                    state.showAiShareFallback,
                             onShareNormal = onShareNormal,
                             onShareAi = onShareAi,
                         )
@@ -499,84 +499,90 @@ private fun ArticleContent(
 
     CompositionLocalProvider(LocalTimestampClick provides timestampClick) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .widthIn(max = 600.dp),
-            ) {
-                Text(
-                    text = article.title ?: stringResource(R.string.article_untitled),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+            // One selection scope for title, summary and feed text: "Select all"
+            // copies the whole article. Foundation does not auto-scroll a
+            // selection, so a single drag stays within the visible viewport.
+            SelectionContainer {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .widthIn(max = 600.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(
-                                R.string.article_detail_date,
-                                formatDateTime(article.publishedAt),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        article.author?.let { author ->
+                    Text(
+                        text = article.title ?: stringResource(R.string.article_untitled),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.article_detail_author, author),
+                                text = stringResource(
+                                    R.string.article_detail_date,
+                                    formatDateTime(article.publishedAt),
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            article.author?.let { author ->
+                                Text(
+                                    text = stringResource(R.string.article_detail_author, author),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        val summaryActionDescription = stringResource(summaryActionLabel(state))
+                        IconButton(
+                            onClick = onSummaryAction,
+                            enabled = !state.summaryLoading,
+                            modifier = Modifier.semantics {
+                                contentDescription = summaryActionDescription
+                            },
+                        ) {
+                            if (state.summaryLoading) {
+                                CircularProgressIndicator(
+                                    // The button label describes loading; the spinner itself is decorative.
+                                    modifier = Modifier.size(24.dp).clearAndSetSemantics {},
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_summary_sparkles),
+                                    contentDescription = null,
+                                )
+                            }
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    val summaryActionDescription = stringResource(summaryActionLabel(state))
-                    IconButton(
-                        onClick = onSummaryAction,
-                        enabled = !state.summaryLoading,
-                        modifier = Modifier.semantics {
-                            contentDescription = summaryActionDescription
-                        },
-                    ) {
-                        if (state.summaryLoading) {
-                            CircularProgressIndicator(
-                                // The button label describes loading; the spinner itself is decorative.
-                                modifier = Modifier.size(24.dp).clearAndSetSemantics {},
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_summary_sparkles),
-                                contentDescription = null,
-                            )
-                        }
+                    SummarySection(state = state)
+                    HorizontalDivider()
+                    Spacer(Modifier.height(6.dp))
+
+                    if (blocks.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.article_detail_no_content),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(16.dp))
                     }
-                }
-                SummarySection(state = state)
-                HorizontalDivider()
-                Spacer(Modifier.height(6.dp))
 
-                if (blocks.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.article_detail_no_content),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                    blocks.forEach { block ->
+                        ArticleBlockView(block = block, imageDescription = imageDescription)
+                        Spacer(Modifier.height(16.dp))
+                    }
 
-                blocks.forEach { block ->
-                    ArticleBlockView(block = block, imageDescription = imageDescription)
-                    Spacer(Modifier.height(16.dp))
-                }
-
-                if (sourceUrl != null) {
-                    Button(
-                        onClick = { uriHandler.openUri(sourceUrl) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.action_open_original))
+                    if (sourceUrl != null) {
+                        Button(
+                            onClick = { uriHandler.openUri(sourceUrl) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.action_open_original))
+                        }
                     }
                 }
             }

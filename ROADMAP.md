@@ -816,6 +816,20 @@ annotations, and Compose semantics are covered by JVM tests; real streaming,
 notification controls and TalkBack still need a device check. Step 5
 (hardening and documentation) remains.
 
+### Post-MVP — selectable article text (2026-11-22)
+
+The article screen's content column is now wrapped in a single
+`SelectionContainer`, so the title, the AI summary (including the streaming
+draft) and every feed text block share one selection scope. Long-press starts a
+selection and the platform toolbar provides copy/share actions; "Select all"
+copies the whole article. Compose Foundation does not auto-scroll a static-text
+selection, so a single drag is limited to the visible viewport. No new
+dependency, string resource, data model or schema change was needed; no
+`DECISIONS.md` entry is required because this follows the already-approved
+Compose text renderer. All 344 JVM tests pass and the debug APK assembles.
+Manual verification of long-press/copy, link and podcast-timestamp taps,
+scrolling, and TalkBack is pending on a device. No commit yet.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
