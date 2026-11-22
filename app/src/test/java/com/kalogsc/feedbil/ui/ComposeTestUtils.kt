@@ -10,6 +10,11 @@ import androidx.test.core.app.ApplicationProvider
 internal fun appString(id: Int, vararg formatArgs: Any): String =
     ApplicationProvider.getApplicationContext<Context>().getString(id, *formatArgs)
 
+/** Reads the shipped pt-BR plural so assertions do not duplicate its text. */
+internal fun appPluralString(id: Int, quantity: Int, vararg formatArgs: Any): String =
+    ApplicationProvider.getApplicationContext<Context>().resources
+        .getQuantityString(id, quantity, *formatArgs)
+
 internal fun hasRole(role: Role): SemanticsMatcher =
     SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
 

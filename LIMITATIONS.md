@@ -215,7 +215,13 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - The article-list feed filter is session-only: it is not saved, so it resets
   when the article-list ViewModel is recreated. Only one criterion can be
   active at a time; tags and combined filters are not implemented yet. The
-  menu lists every saved feed, including feeds with no retained articles.
+  drawer lists every saved feed, including feeds with no retained articles.
+  Its unread badges count only retained articles and hide zero counts.
+  The 80% width overrides Material 3's default 360 dp sheet cap, so on very
+  wide screens the drawer grows with the screen; tablets are out of MVP
+  scope. Edge-swipe opening and closing use Material 3's default gesture
+  handling;
+  their feel and TalkBack behavior still need a device check.
 - When a filter matches no articles, both the banner and the empty-state
   button show "Mostrar todos" and do the same thing. The duplicate is
   intentional for now (the banner stays visible in every filtered state);

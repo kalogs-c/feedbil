@@ -53,9 +53,11 @@
     <string name="navigation_menu_collapsed">Menu de navegação recolhido</string>
     <string name="action_open_feeds">Feeds</string>
     <string name="action_filter_by_feed">Filtrar por feed</string>
-    <string name="filter_menu_expanded">Menu de filtros expandido</string>
-    <string name="filter_menu_collapsed">Menu de filtros recolhido</string>
-    <string name="filter_feed_selected">Filtro ativo</string>
+    <string name="filter_all_articles">Todos os artigos</string>
+    <plurals name="filter_unread_count">
+        <item quantity="one">%1$d não lido</item>
+        <item quantity="other">%1$d não lidos</item>
+    </plurals>
     <string name="filter_active_label">Filtrando por %1$s</string>
     <string name="filter_active_generic">Filtro ativo</string>
     <string name="action_show_all">Mostrar todos</string>

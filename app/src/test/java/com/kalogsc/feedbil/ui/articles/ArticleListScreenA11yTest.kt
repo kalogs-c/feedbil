@@ -4,7 +4,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -13,12 +16,15 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.ui.appPluralString
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasHeading
 import com.kalogsc.feedbil.ui.hasRole
@@ -32,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
+import kotlin.math.abs
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -80,7 +87,7 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
-    fun filterMenuListsFeedsAndSelectsOne() {
+    fun drawerListsFeedsAndSelectsOne() {
         var selectedFeedId: Long? = null
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
@@ -88,21 +95,21 @@ class ArticleListScreenA11yTest {
             onSelectFeed = { selectedFeedId = it },
         )
 
-        val filterButton = composeTestRule
-            .onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
-        filterButton.assertIsDisplayed()
-        filterButton.performClick()
-
-        filterButton.assert(hasStateDescription(appString(R.string.filter_menu_expanded)))
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
+            .performClick()
+        composeTestRule.onNodeWithText(appString(R.string.filter_all_articles)).assertIsDisplayed()
         composeTestRule.onNodeWithText("Feed One").assertIsDisplayed()
         composeTestRule.onNodeWithText("Feed Two").assertIsDisplayed().performClick()
 
         assertEquals(2L, selectedFeedId)
-        filterButton.assert(hasStateDescription(appString(R.string.filter_menu_collapsed)))
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Feed Two").assertIsNotDisplayed()
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
+            .assertIsFocused()
     }
 
     @Test
-    fun selectedFeedIsMarkedInTheMenu() {
+    fun selectedFeedIsMarkedInTheDrawer() {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
             feeds = listOf(feed(), feed(id = 2, name = "Feed Two")),
@@ -111,18 +118,140 @@ class ArticleListScreenA11yTest {
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
             .performClick()
-        composeTestRule.onNodeWithText("Feed Two")
-            .assert(hasStateDescription(appString(R.string.filter_feed_selected)))
+        composeTestRule.onNodeWithText("Feed Two").assertIsSelected()
+        composeTestRule.onNodeWithText(appString(R.string.filter_all_articles)).assertIsNotSelected()
     }
 
     @Test
-    fun filterMenuShowsAllFeedsWhenThereAreMany() {
+    fun drawerIsNarrowAndItsListStartsBelowTheTopBar() {
+        render(ArticleListUiState(isLoading = false, hasFeeds = true), feeds = listOf(feed()))
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
+            .performClick()
+
+        val rootBounds = composeTestRule.onRoot().getBoundsInRoot()
+        val drawerBounds = composeTestRule.onNodeWithTag("filter_drawer").getBoundsInRoot()
+        val screenWidth = rootBounds.right - rootBounds.left
+        val drawerWidth = drawerBounds.right - drawerBounds.left
+        assertTrue(abs((drawerWidth - screenWidth * 0.80f).value) <= 1f)
+
+        val contentTop = composeTestRule.onNodeWithTag("article_list_content")
+            .getBoundsInRoot().top
+        val firstItemTop = composeTestRule.onNodeWithText(appString(R.string.filter_all_articles))
+            .getBoundsInRoot().top
+        assertTrue(abs((firstItemTop - contentTop).value) <= 8f)
+    }
+
+    @Test
+    @Config(sdk = [28], qualifiers = "w600dp")
+    fun drawerWidthIsCappedOnWideScreens() {
+        render(ArticleListUiState(isLoading = false, hasFeeds = true), feeds = listOf(feed()))
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
+            .performClick()
+
+        val rootBounds = composeTestRule.onRoot().getBoundsInRoot()
+        val drawerBounds = composeTestRule.onNodeWithTag("filter_drawer").getBoundsInRoot()
+        val drawerWidth = drawerBounds.right - drawerBounds.left
+        val screenWidth = rootBounds.right - rootBounds.left
+        assertTrue(abs((drawerWidth - screenWidth * 0.80f).value) <= 1f)
+        assertTrue(drawerWidth < screenWidth)
+    }
+
+    @Test
+    fun drawerShowsAllFeedsWhenThereAreMany() {
         val feeds = (1..12).map { feed(id = it.toLong(), name = "Feed $it") }
         render(ArticleListUiState(isLoading = false, hasFeeds = true), feeds = feeds)
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
             .performClick()
+        composeTestRule.onNodeWithText(appString(R.string.filter_all_articles)).assertIsDisplayed()
         feeds.forEach { composeTestRule.onNodeWithText(it.name).assertExists() }
+    }
+
+    @Test
+    fun allArticlesItemClearsTheFilter() {
+        var cleared = false
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            feeds = listOf(feed()),
+            activeFilter = ArticleFilter.ByFeed(1),
+            onClearFilter = { cleared = true },
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
+            .performClick()
+        composeTestRule.onNodeWithText(appString(R.string.filter_all_articles))
+            .assertIsDisplayed()
+            .performClick()
+
+        assertTrue(cleared)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(appString(R.string.filter_all_articles))
+            .assertIsNotDisplayed()
+    }
+
+    @Test
+    fun drawerShowsUnreadCountsForAllAndEachFeed() {
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                allArticles = listOf(
+                    articleOfFeed(id = 1, feedId = 1),
+                    articleOfFeed(id = 2, feedId = 1),
+                    articleOfFeed(id = 3, feedId = 2),
+                    articleOfFeed(id = 4, feedId = 1, read = true),
+                ),
+            ),
+            feeds = listOf(feed(), feed(id = 2, name = "Feed Two")),
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
+            .performClick()
+
+        composeTestRule.onNodeWithTag("unread_badge_all", useUnmergedTree = true)
+            .assert(hasText("3"))
+        composeTestRule.onNodeWithTag("unread_badge_1", useUnmergedTree = true)
+            .assert(hasText("2"))
+        composeTestRule.onNodeWithTag("unread_badge_2", useUnmergedTree = true)
+            .assert(hasText("1"))
+        composeTestRule.onNodeWithContentDescription(
+            appPluralString(R.plurals.filter_unread_count, 3, 3),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun badgesAreKeyedByFeedIdAndHideZeroCounts() {
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                allArticles = listOf(
+                    articleOfFeed(id = 1, feedId = 1),
+                    articleOfFeed(id = 2, feedId = 1),
+                    articleOfFeed(id = 3, feedId = 2),
+                    articleOfFeed(id = 4, feedId = 2),
+                    articleOfFeed(id = 5, feedId = 3, read = true),
+                ),
+            ),
+            feeds = listOf(
+                feed(),
+                feed(id = 2, name = "Feed Two"),
+                feed(id = 3, name = "Feed Three"),
+            ),
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
+            .performClick()
+        composeTestRule.onNodeWithTag("unread_badge_1", useUnmergedTree = true)
+            .assert(hasText("2"))
+        composeTestRule.onNodeWithTag("unread_badge_2", useUnmergedTree = true)
+            .assert(hasText("2"))
+        composeTestRule.onNodeWithTag("unread_badge_3", useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithTag("unread_badge_all", useUnmergedTree = true)
+            .assert(hasText("4"))
     }
 
     @Test
@@ -315,7 +444,8 @@ class ArticleListScreenA11yTest {
     fun emptyStateIsLabelled() {
         render(ArticleListUiState(isLoading = false, hasFeeds = false))
 
-        composeTestRule.onNodeWithText(appString(R.string.feed_list_empty_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.feed_list_empty_title))
+            .assertIsDisplayed()
     }
 
     @Test
@@ -359,6 +489,22 @@ class ArticleListScreenA11yTest {
         name = name,
         url = "https://example.com/$id",
         addedAt = id,
+    )
+
+    private fun articleOfFeed(id: Long, feedId: Long, read: Boolean = false) = ArticleListItem(
+        article = Article(
+            id = id,
+            feedId = feedId,
+            guid = null,
+            link = "https://example.com/$id",
+            title = "Title $id",
+            description = null,
+            contentHtml = null,
+            author = null,
+            publishedAt = id,
+            lastReadAt = if (read) id else null,
+        ),
+        feedName = "Feed $feedId",
     )
 
     private fun article(

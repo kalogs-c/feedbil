@@ -1825,7 +1825,7 @@ the user already approved; they keep behaviour and accessibility intact.
 ## 2026-11-22 - Filter articles by feed
 
 **Decision:** The combined article list can be narrowed to one feed. A
-hamburger icon in the article-list top bar opens a dropdown of feed names;
+hamburger icon in the article-list top bar opens a filter drawer;
 selecting a feed filters the list, and a banner below the top bar offers
 a "Mostrar todos" action while a filter is active. The banner uses the
 same shared surface as the refresh-failure banner and appears before it.
@@ -1848,7 +1848,8 @@ helper, and auto-clears a filter whose feed was deleted.
    with extra indirection for a purely in-memory selection.
 3. Modal navigation drawer instead of a dropdown anchored to the icon:
    familiar pattern, but adds back handling and scaffolding for a simple
-   list of names. The dropdown matches the existing Feeds/share menus.
+   list of names. Originally a dropdown; replaced later the same day by the
+   user's explicit request — see the drawer entry below.
 4. Persisting the filter across restarts: rejected for now; the user
    asked for a session-only filter.
 
@@ -1860,6 +1861,44 @@ untouched. No schema, migration, or DAO change was needed.
 
 **Consequences:** The filter resets when the article-list ViewModel is
 recreated (process death or leaving/re-entering the destination). A stale
-filter is cleared when its feed disappears. All 377 JVM tests pass and the
-debug APK assembles; appearance, dropdown behavior and TalkBack still need
+filter is cleared when its feed disappears. All 385 JVM tests pass and the
+debug APK assembles; appearance, drawer behavior and TalkBack still need
 the user's device check.
+
+## 2026-11-22 - Feed filter drawer replaces the dropdown
+
+**Decision:** The hamburger opens a Material 3 `ModalNavigationDrawer`
+sliding in from the left, instead of the small dropdown. The drawer is a
+bare list: "Todos os artigos" first (clears the filter), then one item per
+saved feed. Each item shows its unread count as a trailing badge, hidden
+when the count is zero; "Todos os artigos" shows the total. Selecting an
+item applies the filter and closes the drawer. Edge-swipe opening and
+closing stay enabled by default, and `ModalDrawerSheet(drawerState)`
+handles system back.
+
+**Alternatives considered:** keeping the dropdown (smaller change, but the
+user asked for the familiar sliding session); a permanent drawer (always
+uses horizontal space, wrong for a phone); a custom gesture detector
+(unnecessary — Material 3 already provides edge swipe, scrim and back).
+
+**Rationale:** No new dependency is needed; the drawer matches user
+expectations and the unread counts are derived in memory from the article
+list already observed by the ViewModel, so there is no schema or query
+change. Counts follow refreshed and read-state changes automatically.
+
+**Visual refinements (2026-11-22):** The sheet takes 80% of the screen
+width, leaving a scrim strip whose tap dismisses the drawer. The
+`fillMaxWidth` fraction intentionally overrides Material 3's default 360 dp
+sheet cap so the same proportion holds on wider screens; a custom sheet
+was unnecessary. The selected item has no filled container: only
+its text turns primary, while badges keep the neutral colour. The list
+begins one TopAppBar height (64 dp) down so its first row aligns with the
+article list below the app bar.
+
+**Consequences:** The drawer's content stays in the semantics tree while
+closed but is not placed, so UI tests must scope assertions to visible
+nodes. Focus returns to the hamburger after any drawer session closes —
+including swipe-opened ones — following the Material 3 sample.
+Swipe feel, scrim and TalkBack still need a device check; Robolectric
+tests cover opening, selection, badges, close-on-select and many-feed
+scrolling only.

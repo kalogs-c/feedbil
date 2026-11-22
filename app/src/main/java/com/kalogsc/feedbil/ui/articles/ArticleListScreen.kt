@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -28,6 +27,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DrawerState
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,18 +36,28 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -72,12 +83,20 @@ import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.common.ArticleDateGroup
 import com.kalogsc.feedbil.ui.common.ArticleDateGroupLabel
+import com.kalogsc.feedbil.ui.common.ArticleUnreadCounts
+import com.kalogsc.feedbil.ui.common.countUnreadArticles
 import com.kalogsc.feedbil.ui.common.groupArticlesByDate
 import com.kalogsc.feedbil.ui.common.formatDateTime
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
+
+private const val DRAWER_WIDTH_FRACTION = 0.80f
+
+/** Standard small TopAppBar height; aligns the drawer list with the article list. */
+private val TOP_APP_BAR_HEIGHT = 64.dp
 
 @Composable
 fun ArticleListRoute(
@@ -135,101 +154,141 @@ fun ArticleListScreen(
 
         else -> null
     }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+    val hamburgerFocus = remember { FocusRequester() }
+    var drawerSessionOpened by remember { mutableStateOf(false) }
+    val closeDrawer = { drawerScope.launch { drawerState.close() } }
+    val unreadCounts = countUnreadArticles(state.allArticles)
+    LaunchedEffect(drawerState.isOpen) {
+        // Track state, not clicks: swipe-opened sessions also need focus back.
+        if (drawerState.isOpen) {
+            drawerSessionOpened = true
+        } else if (drawerSessionOpened) {
+            hamburgerFocus.requestFocus()
+            drawerSessionOpened = false
+        }
+    }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    FeedFilterMenu(
-                        feeds = state.feeds,
-                        activeFilter = state.activeFilter,
-                        onSelectFeed = onSelectFeed,
-                    )
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            FilterDrawer(
+                drawerState = drawerState,
+                feeds = state.feeds,
+                activeFilter = state.activeFilter,
+                unreadCounts = unreadCounts,
+                onSelectFeed = { feedId ->
+                    onSelectFeed(feedId)
+                    closeDrawer()
                 },
-                title = { Text(stringResource(R.string.articles_title)) },
-                actions = {
-                    IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
-                        if (state.isRefreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .semantics { contentDescription = refreshingLabel },
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = stringResource(R.string.action_refresh),
-                            )
-                        }
-                    }
-                    NavigationMenu(onOpenFeeds = onOpenFeeds)
+                onShowAll = {
+                    onClearFilter()
+                    closeDrawer()
                 },
             )
         },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .padding(innerPadding)
-                .fillMaxSize(),
-        ) {
-            if (state.isRefreshing && state.articles.isNotEmpty()) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = refreshingLabel },
+    ) {
+        Scaffold(
+            modifier = modifier,
+            topBar = {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(
+                            onClick = { drawerScope.launch { drawerState.open() } },
+                            modifier = Modifier.focusRequester(hamburgerFocus),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Menu,
+                                contentDescription = stringResource(R.string.action_filter_by_feed),
+                            )
+                        }
+                    },
+                    title = { Text(stringResource(R.string.articles_title)) },
+                    actions = {
+                        IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
+                            if (state.isRefreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .semantics { contentDescription = refreshingLabel },
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = stringResource(R.string.action_refresh),
+                                )
+                            }
+                        }
+                        NavigationMenu(onOpenFeeds = onOpenFeeds)
+                    },
                 )
-            }
-            activeFilterLabel?.let { label ->
-                ActiveFilterBanner(label = label, onShowAll = onClearFilter)
-            }
-            failureMessage?.let { message ->
-                FailureBanner(
-                    message = message,
-                    hasDetails = state.failures.isNotEmpty(),
-                    onDetails = { showFailureDetails = true },
-                    onDismiss = onDismissFailure,
-                )
-            }
+            },
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize()
+                    .testTag("article_list_content"),
+            ) {
+                if (state.isRefreshing && state.articles.isNotEmpty()) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = refreshingLabel },
+                    )
+                }
+                activeFilterLabel?.let { label ->
+                    ActiveFilterBanner(label = label, onShowAll = onClearFilter)
+                }
+                failureMessage?.let { message ->
+                    FailureBanner(
+                        message = message,
+                        hasDetails = state.failures.isNotEmpty(),
+                        onDetails = { showFailureDetails = true },
+                        onDismiss = onDismissFailure,
+                    )
+                }
 
-            when {
-                state.isLoading -> LoadingState(stringResource(R.string.articles_loading))
-                state.loadFailed -> ErrorState(onRetry = onRetryLoad)
-                !state.hasFeeds -> EmptyState(
-                    title = stringResource(R.string.feed_list_empty_title),
-                    description = stringResource(R.string.feed_list_empty_description),
-                    actionLabel = stringResource(R.string.action_add_feed),
-                    onAction = onAddFeed,
-                )
-
-                state.articles.isEmpty() && state.isRefreshing ->
-                    LoadingState(stringResource(R.string.articles_refreshing))
-
-                state.articles.isEmpty() && failureMessage != null -> ErrorState(onRetry = onRefresh)
-
-                state.articles.isEmpty() && state.activeFilter is ArticleFilter.ByFeed ->
-                    EmptyState(
-                        title = stringResource(R.string.filter_empty_title),
-                        description = stringResource(R.string.filter_empty_description),
-                        actionLabel = stringResource(R.string.action_show_all),
-                        onAction = onClearFilter,
-                        actionTag = "filter_empty_show_all",
+                when {
+                    state.isLoading -> LoadingState(stringResource(R.string.articles_loading))
+                    state.loadFailed -> ErrorState(onRetry = onRetryLoad)
+                    !state.hasFeeds -> EmptyState(
+                        title = stringResource(R.string.feed_list_empty_title),
+                        description = stringResource(R.string.feed_list_empty_description),
+                        actionLabel = stringResource(R.string.action_add_feed),
+                        onAction = onAddFeed,
                     )
 
-                state.articles.isEmpty() -> EmptyState(
-                    title = stringResource(R.string.articles_empty_title),
-                    description = stringResource(R.string.articles_empty_description),
-                    actionLabel = stringResource(R.string.action_refresh),
-                    onAction = onRefresh,
-                )
+                    state.articles.isEmpty() && state.isRefreshing ->
+                        LoadingState(stringResource(R.string.articles_refreshing))
 
-                else -> ArticleList(
-                    articles = state.articles,
-                    onOpenArticle = onOpenArticle,
-                    now = now,
-                    zoneId = zoneId,
-                )
+                    state.articles.isEmpty() && failureMessage != null -> ErrorState(onRetry = onRefresh)
+
+                    state.articles.isEmpty() && state.activeFilter is ArticleFilter.ByFeed ->
+                        EmptyState(
+                            title = stringResource(R.string.filter_empty_title),
+                            description = stringResource(R.string.filter_empty_description),
+                            actionLabel = stringResource(R.string.action_show_all),
+                            onAction = onClearFilter,
+                            actionTag = "filter_empty_show_all",
+                        )
+
+                    state.articles.isEmpty() -> EmptyState(
+                        title = stringResource(R.string.articles_empty_title),
+                        description = stringResource(R.string.articles_empty_description),
+                        actionLabel = stringResource(R.string.action_refresh),
+                        onAction = onRefresh,
+                    )
+
+                    else -> ArticleList(
+                        articles = state.articles,
+                        onOpenArticle = onOpenArticle,
+                        now = now,
+                        zoneId = zoneId,
+                    )
+                }
             }
         }
     }
@@ -246,61 +305,72 @@ fun ArticleListScreen(
     }
 }
 
-/** Hamburger menu that picks the feed used to narrow the article list. */
+/** Sliding drawer that picks which feed (or all feeds) the list shows. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FeedFilterMenu(
+private fun FilterDrawer(
+    drawerState: DrawerState,
     feeds: List<Feed>,
     activeFilter: ArticleFilter,
+    unreadCounts: ArticleUnreadCounts,
     onSelectFeed: (Long) -> Unit,
+    onShowAll: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val menuStateLabel = stringResource(
-        if (expanded) R.string.filter_menu_expanded else R.string.filter_menu_collapsed,
+    val itemColors = NavigationDrawerItemDefaults.colors(
+        selectedContainerColor = Color.Transparent,
+        selectedTextColor = MaterialTheme.colorScheme.primary,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+        selectedBadgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedBadgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val selectedLabel = stringResource(R.string.filter_feed_selected)
-    IconButton(
-        onClick = { expanded = true },
-        modifier = Modifier.semantics { stateDescription = menuStateLabel },
+    ModalDrawerSheet(
+        drawerState = drawerState,
+        modifier = Modifier
+            .fillMaxWidth(DRAWER_WIDTH_FRACTION)
+            .testTag("filter_drawer"),
     ) {
-        Icon(
-            imageVector = Icons.Filled.Menu,
-            contentDescription = stringResource(R.string.action_filter_by_feed),
-        )
-    }
-    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
         Column(
             modifier = Modifier
-                .heightIn(max = 320.dp)
+                .padding(top = TOP_APP_BAR_HEIGHT)
                 .verticalScroll(rememberScrollState()),
         ) {
-            if (feeds.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.feed_list_empty_title)) },
-                    enabled = false,
-                    onClick = {},
+            NavigationDrawerItem(
+                label = { Text(stringResource(R.string.filter_all_articles)) },
+                selected = activeFilter == ArticleFilter.All,
+                onClick = onShowAll,
+                colors = itemColors,
+                badge = unreadBadge(unreadCounts.total, "unread_badge_all"),
+            )
+            feeds.forEach { feed ->
+                NavigationDrawerItem(
+                    label = { Text(feed.name) },
+                    selected = activeFilter is ArticleFilter.ByFeed &&
+                            activeFilter.feedId == feed.id,
+                    onClick = { onSelectFeed(feed.id) },
+                    colors = itemColors,
+                    badge = unreadBadge(
+                        count = unreadCounts.byFeed[feed.id] ?: 0,
+                        tag = "unread_badge_${feed.id}",
+                    ),
                 )
-            } else {
-                feeds.forEach { feed ->
-                    val selected = activeFilter is ArticleFilter.ByFeed &&
-                        activeFilter.feedId == feed.id
-                    DropdownMenuItem(
-                        text = { Text(feed.name) },
-                        onClick = {
-                            expanded = false
-                            onSelectFeed(feed.id)
-                        },
-                        leadingIcon = if (selected) {
-                            { Icon(imageVector = Icons.Filled.Check, contentDescription = null) }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier.semantics {
-                            if (selected) stateDescription = selectedLabel
-                        },
-                    )
-                }
             }
         }
+    }
+}
+
+/** Badge shown only for destinations with unread articles. */
+@Composable
+private fun unreadBadge(count: Int, tag: String): (@Composable () -> Unit)? {
+    if (count <= 0) return null
+    val label = pluralStringResource(R.plurals.filter_unread_count, count, count)
+    return {
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier
+                .testTag(tag)
+                .semantics { contentDescription = label },
+        )
     }
 }
 

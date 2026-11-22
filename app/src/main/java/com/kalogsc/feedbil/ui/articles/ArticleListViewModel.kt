@@ -27,7 +27,7 @@ data class ArticleListUiState(
     val allArticles: List<ArticleListItem> = emptyList(),
     /** The list on screen: [allArticles] narrowed by [activeFilter]. */
     val articles: List<ArticleListItem> = emptyList(),
-    /** Feeds shown by the top-bar filter menu. */
+    /** Feeds shown by the filter drawer. */
     val feeds: List<Feed> = emptyList(),
     val activeFilter: ArticleFilter = ArticleFilter.All,
     val hasFeeds: Boolean = false,
