@@ -66,3 +66,31 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE articles ADD COLUMN audioUrl TEXT")
     }
 }
+
+/**
+ * Tags are global labels; `feed_tags` attaches them to feeds. Both the tag
+ * name and the assignment pair are unique, and both foreign keys cascade so
+ * removing a feed or a tag cannot leave a dangling assignment.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `tags` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL COLLATE NOCASE, " +
+                "`color` TEXT NOT NULL)",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_tags_name` ON `tags` (`name`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `feed_tags` (" +
+                "`feedId` INTEGER NOT NULL, " +
+                "`tagId` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`feedId`, `tagId`), " +
+                "FOREIGN KEY(`feedId`) REFERENCES `feeds`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(`tagId`) REFERENCES `tags`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_feed_tags_tagId` ON `feed_tags` (`tagId`)")
+    }
+}

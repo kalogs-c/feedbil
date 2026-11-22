@@ -1,10 +1,50 @@
 package com.kalogsc.feedbil.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+
+/**
+ * A global tag. The case-insensitive name index makes "Tech" and "tech" the
+ * same label; [color] is a `#RRGGBB` value from the fixed palette.
+ */
+@Entity(
+    tableName = "tags",
+    indices = [Index(value = ["name"], unique = true)],
+)
+data class TagEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+    val color: String,
+)
+
+/** Assignment of a tag to a feed. Both sides cascade so no link is orphaned. */
+@Entity(
+    tableName = "feed_tags",
+    primaryKeys = ["feedId", "tagId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = FeedEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["feedId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = TagEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["tagId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["tagId"])],
+)
+data class FeedTagEntity(
+    val feedId: Long,
+    val tagId: Long,
+)
 
 @Entity(
     tableName = "feeds",

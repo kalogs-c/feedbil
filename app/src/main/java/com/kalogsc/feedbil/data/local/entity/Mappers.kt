@@ -7,6 +7,7 @@ import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.ChapterSource
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
+import com.kalogsc.feedbil.domain.model.Tag
 
 fun FeedEntity.toDomain(): Feed = Feed(
     id = id,
@@ -22,6 +23,18 @@ fun Feed.toEntity(): FeedEntity = FeedEntity(
     url = url,
     addedAt = addedAt,
     lastFetchedAt = lastFetchedAt,
+)
+
+fun TagEntity.toDomain(): Tag = Tag(
+    id = id,
+    name = name,
+    colorHex = color,
+)
+
+fun Tag.toEntity(): TagEntity = TagEntity(
+    id = id,
+    name = name,
+    color = colorHex,
 )
 
 fun ArticleEntity.toDomain(): Article = Article(
