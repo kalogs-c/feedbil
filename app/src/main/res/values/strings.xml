@@ -118,6 +118,9 @@
     <string name="ai_summary_error_model">O modelo de IA não está disponível no aparelho.</string>
     <string name="ai_summary_error_inference">Não foi possível gerar o resumo. A leitura do artigo não foi afetada.</string>
 
+    <!-- Podcast playback -->
+    <string name="playback_channel_name">Reprodução de podcast</string>
+
     <!-- Sharing -->
     <string name="action_share">Compartilhar</string>
     <string name="share_menu_expanded">Opções de compartilhamento expandidas</string>

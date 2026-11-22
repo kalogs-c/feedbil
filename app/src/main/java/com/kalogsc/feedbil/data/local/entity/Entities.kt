@@ -53,6 +53,8 @@ data class ArticleEntity(
     val lastReadAt: Long?,
     /** AI-generated summary cache; never supplied by the feed. */
     val summary: String? = null,
+    /** Validated audio enclosure URL; null for text-only entries. */
+    val audioUrl: String? = null,
 )
 
 /** A chapter marker belonging to one article; removed with that article. */

@@ -175,3 +175,13 @@ issues only; it is not a roadmap. Update it as milestones complete.
   but are not parallelised or cached.
 - Chapter titles are stripped of markup and decoded for common entities, but
   unusual or unrecognised entities remain as literal text.
+- The Media3 playback service, notification controls, audio focus, and
+  lock-screen behavior have no automated tests and have not been verified on a
+  device yet; step 4 adds the player UI and is when those checks become
+  possible.
+- `POST_NOTIFICATIONS` is not requested. Media foreground-service notifications
+  are expected to be exempt from that runtime permission, but this assumption
+  still needs a device check.
+- Audio uses ExoPlayer's default `HttpURLConnection` data source (with the
+  Feedbil User-Agent and feed timeouts), not the shared OkHttp client. Streams
+  are not cached by the app, so playback always needs a network connection.

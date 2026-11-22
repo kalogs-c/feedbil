@@ -88,7 +88,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {
@@ -129,7 +129,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {
@@ -172,7 +172,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_3_4)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {
@@ -197,6 +197,58 @@ class DatabaseMigrationTest {
             migrated.openHelper.writableDatabase.execSQL("DELETE FROM articles WHERE id = 1")
             assertEquals(emptyList<Chapter>(), repository.getChapters(1))
             assertNull(repository.getPlaybackPosition(1))
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `version 4 articles gain an updatable null audio url`() = runBlocking {
+        val legacy = SQLiteDatabase.openOrCreateDatabase(databaseFile(), null)
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS feeds (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "name TEXT NOT NULL, url TEXT NOT NULL, addedAt INTEGER NOT NULL, " +
+                "lastFetchedAt INTEGER)",
+        )
+        legacy.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_feeds_url ON feeds (url)")
+        legacy.createArticlesSchema()
+        legacy.execSQL("ALTER TABLE articles ADD COLUMN summary TEXT")
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS chapters (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, articleId INTEGER NOT NULL, " +
+                "startMs INTEGER NOT NULL, title TEXT NOT NULL, source TEXT NOT NULL, " +
+                "FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_chapters_articleId_startMs ON chapters (articleId, startMs)",
+        )
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS playback_positions (" +
+                "articleId INTEGER NOT NULL, positionMs INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                "PRIMARY KEY(articleId), " +
+                "FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL(
+            "INSERT INTO feeds (id, name, url, addedAt, lastFetchedAt) " +
+                "VALUES (1, 'Podcast', 'https://example.com/podcast.xml', 1000, 5000)",
+        )
+        legacy.execSQL(
+            "INSERT INTO articles " +
+                "(id, feedId, guid, link, title, description, contentHtml, author, publishedAt, lastReadAt, summary) " +
+                "VALUES (1, 1, NULL, 'https://example.com/ep', 'Ep', NULL, NULL, NULL, 2000, NULL, 'Resumo')",
+        )
+        legacy.version = 4
+        legacy.close()
+
+        val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
+            .addMigrations(MIGRATION_4_5)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertNull(migrated.articleDao().findById(1)?.audioUrl)
+            migrated.articleDao().updateAudioUrl(1, "https://media.example.com/ep.mp3")
+            assertEquals("https://media.example.com/ep.mp3", migrated.articleDao().findById(1)?.audioUrl)
         } finally {
             migrated.close()
         }

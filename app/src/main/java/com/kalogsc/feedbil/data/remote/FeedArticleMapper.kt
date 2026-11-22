@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.data.remote
 
 import com.kalogsc.feedbil.domain.ArticleDates
 import com.kalogsc.feedbil.domain.FeedDateParser
+import com.kalogsc.feedbil.domain.HttpUrlValidator
 import com.kalogsc.feedbil.domain.model.Article
 import com.prof18.rssparser.model.RssItem
 
@@ -30,7 +31,20 @@ object FeedArticleMapper {
                 FeedDateParser.parseEpochMillis(item.pubDate),
                 observedAtEpochMillis,
             ),
+            audioUrl = item.audioUrlOrNull(),
         )
+    }
+
+    /**
+     * rssparser exposes audio enclosures as [RssItem.audio]; fall back to the
+     * raw enclosure only when its declared type is audio. Every candidate goes
+     * through the same http(s) gate used for links and images.
+     */
+    private fun RssItem.audioUrlOrNull(): String? {
+        HttpUrlValidator.sanitize(audio)?.let { return it }
+        val enclosure = rawEnclosure ?: return null
+        if (enclosure.type?.trim()?.startsWith("audio/", ignoreCase = true) != true) return null
+        return HttpUrlValidator.sanitize(enclosure.url)
     }
 
     private fun String?.trimmedOrNull(): String? = this?.trim()?.takeIf { it.isNotEmpty() }

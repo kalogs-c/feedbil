@@ -52,17 +52,17 @@ class ArticleRepository(
                 articleDao.insertAll(articles.map { it.toEntity() })
             }
             pruneFeed(feedId)
-            refreshChapters(feedId, articles, chaptersByLink)
+            refreshArticleMetadata(feedId, articles, chaptersByLink)
             rowIds.count { it != ROW_ID_REJECTED }
         }
     }
 
     /**
-     * Chapters are feed-provided navigation metadata, so they are re-read on
-     * every refresh — including for articles already stored — and an empty
-     * list clears a chapter set the publisher removed.
+     * Chapters and the audio URL are feed-provided metadata, so both are
+     * re-read on every refresh — including for articles already stored. An
+     * empty chapter list clears a set the publisher removed.
      */
-    private suspend fun refreshChapters(
+    private suspend fun refreshArticleMetadata(
         feedId: Long,
         articles: List<Article>,
         chaptersByLink: Map<String, List<ChapterDraft>>,
@@ -77,6 +77,7 @@ class ArticleRepository(
             val articleId = idsByLink[article.link]
                 ?: article.guid?.let { idsByGuid[it] }
                 ?: return@forEach
+            articleDao.updateAudioUrl(articleId, article.audioUrl)
             chapterDao.deleteForArticle(articleId)
             val drafts = chaptersByLink[article.link].orEmpty()
             if (drafts.isNotEmpty()) {

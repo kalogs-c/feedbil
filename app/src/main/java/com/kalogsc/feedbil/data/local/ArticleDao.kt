@@ -90,4 +90,11 @@ interface ArticleDao {
 
     @Query("UPDATE articles SET lastReadAt = :readAtEpochMillis WHERE id = :id")
     suspend fun markRead(id: Long, readAtEpochMillis: Long)
+
+    /**
+     * `IS NOT` is null-safe and keeps a refresh that changed nothing from
+     * re-emitting the observed article list.
+     */
+    @Query("UPDATE articles SET audioUrl = :audioUrl WHERE id = :id AND audioUrl IS NOT :audioUrl")
+    suspend fun updateAudioUrl(id: Long, audioUrl: String?)
 }

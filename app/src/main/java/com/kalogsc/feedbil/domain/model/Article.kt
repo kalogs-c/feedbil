@@ -17,6 +17,8 @@ package com.kalogsc.feedbil.domain.model
  *   [com.kalogsc.feedbil.domain.ArticleDates].
  * @property lastReadAt epoch millis when the user last opened the article,
  *   or `null` when it has never been read.
+ * @property audioUrl a validated `http(s)` audio enclosure supplied by the
+ *   feed, or `null` when the entry has no playable audio.
  */
 data class Article(
     val id: Long = UNSAVED_ID,
@@ -29,6 +31,7 @@ data class Article(
     val author: String?,
     val publishedAt: Long,
     val lastReadAt: Long? = null,
+    val audioUrl: String? = null,
 ) {
     val isRead: Boolean
         get() = lastReadAt != null

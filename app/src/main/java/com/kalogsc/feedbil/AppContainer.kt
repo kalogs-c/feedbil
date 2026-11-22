@@ -11,10 +11,12 @@ import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.MIGRATION_1_2
 import com.kalogsc.feedbil.data.local.MIGRATION_2_3
 import com.kalogsc.feedbil.data.local.MIGRATION_3_4
+import com.kalogsc.feedbil.data.local.MIGRATION_4_5
 import com.kalogsc.feedbil.data.remote.FeedDownloader
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp
 import com.kalogsc.feedbil.data.remote.FeedXmlSource
+import com.kalogsc.feedbil.playback.PlaybackController
 import com.prof18.rssparser.RssParserBuilder
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -29,7 +31,7 @@ class AppContainer(
 ) {
     private val database: FeedbilDatabase = Room
         .databaseBuilder(context.applicationContext, FeedbilDatabase::class.java, DATABASE_NAME)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
         .build()
 
     val feedRepository = FeedRepository(database.feedDao(), clock)
@@ -80,6 +82,9 @@ class AppContainer(
     val modelManager = ModelManager(context.applicationContext.filesDir, modelHttpClient)
 
     val articleSummarizer = LiteRtArticleSummarizer(modelManager.modelPath)
+
+    /** Built on first use; the media service is not started at app launch. */
+    val playbackController = PlaybackController(context.applicationContext)
 
     private companion object {
         const val DATABASE_NAME = "feedbil.db"

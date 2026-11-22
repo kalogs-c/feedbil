@@ -142,6 +142,31 @@ class PodcastStorageTest {
     }
 
     @Test
+    fun `store backfills the audio url for an existing article`() = runBlocking {
+        val feedId = database.feedDao().insert(feedEntity())
+        val article = Article(
+            feedId = feedId,
+            guid = "guid-audio",
+            link = "https://example.com/ep",
+            title = "Ep",
+            description = null,
+            contentHtml = null,
+            author = null,
+            publishedAt = currentTime,
+        )
+        repository.store(feedId, listOf(article))
+        val articleId = database.articleDao().findIdLinkAndGuidByFeed(feedId).single().id
+        assertNull(database.articleDao().findById(articleId)?.audioUrl)
+
+        repository.store(feedId, listOf(article.copy(audioUrl = "https://media.example.com/ep.mp3")))
+        assertEquals("https://media.example.com/ep.mp3", database.articleDao().findById(articleId)?.audioUrl)
+
+        // A refresh without audio clears the previous value, like chapters do.
+        repository.store(feedId, listOf(article))
+        assertNull(database.articleDao().findById(articleId)?.audioUrl)
+    }
+
+    @Test
     fun `store resolves chapters by guid when the existing article link changed`() = runBlocking {
         val feedId = database.feedDao().insert(feedEntity())
         val original = Article(

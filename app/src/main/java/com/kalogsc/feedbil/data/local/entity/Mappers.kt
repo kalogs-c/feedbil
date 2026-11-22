@@ -35,6 +35,7 @@ fun ArticleEntity.toDomain(): Article = Article(
     author = author,
     publishedAt = publishedAt,
     lastReadAt = lastReadAt,
+    audioUrl = audioUrl,
 )
 
 fun Article.toEntity(): ArticleEntity = ArticleEntity(
@@ -48,6 +49,7 @@ fun Article.toEntity(): ArticleEntity = ArticleEntity(
     author = author,
     publishedAt = publishedAt,
     lastReadAt = lastReadAt,
+    audioUrl = audioUrl,
 )
 
 fun ArticleWithFeedEntity.toDomain(): ArticleListItem = ArticleListItem(

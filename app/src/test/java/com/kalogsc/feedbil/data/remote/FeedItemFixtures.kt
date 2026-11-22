@@ -1,5 +1,6 @@
 package com.kalogsc.feedbil.data.remote
 
+import com.prof18.rssparser.model.RawEnclosure
 import com.prof18.rssparser.model.RssItem
 import java.time.Instant
 
@@ -12,6 +13,8 @@ fun rssItem(
     pubDate: String? = null,
     description: String? = null,
     content: String? = null,
+    audio: String? = null,
+    enclosure: RawEnclosure? = null,
 ): RssItem = RssItem(
     guid = guid,
     title = title,
@@ -21,7 +24,7 @@ fun rssItem(
     description = description,
     content = content,
     image = null,
-    audio = null,
+    audio = audio,
     video = null,
     sourceName = null,
     sourceUrl = null,
@@ -29,7 +32,7 @@ fun rssItem(
     itunesItemData = null,
     commentsUrl = null,
     youtubeItemData = null,
-    rawEnclosure = null,
+    rawEnclosure = enclosure,
 )
 
 val samplePublishedAt: Long = Instant.parse("2026-11-17T09:00:00Z").toEpochMilli()

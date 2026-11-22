@@ -13,9 +13,13 @@ object FeedHttp {
     /** Sent for every request so feed owners can identify the app. */
     const val USER_AGENT = "Feedbil/1.0 (local RSS reader)"
 
+    /** Shared by feed requests and audio streaming so the two stay in step. */
+    const val CONNECT_TIMEOUT_MS = 10_000
+    const val READ_TIMEOUT_MS = 15_000
+
     fun newClient(): OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(CONNECT_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+        .readTimeout(READ_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
         .callTimeout(20, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()

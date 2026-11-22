@@ -784,15 +784,15 @@ milestones so the app stays buildable after each step:
    device verification of streaming, notification controls, and position
    restore by the user.
 
-**Status:** Steps 1 and 2 completed 2026-11-21. Step 1 added schema v4
-(`chapters` and `playback_positions`), its migration and exported `4.json`, plus
-storage tests. Step 2 reworked `FeedFetcher` to fetch the XML once and use
-rssparser's `parse(String)`, added psc/description/Podcast Index chapter
-extraction with the approved precedence, threaded chapter drafts through
-`FeedFetchResult`, refresh, and initial storage, and refreshes chapter rows on
-every feed refresh (including for existing articles). Extraction and storage are
-covered by seven new deterministic JVM tests. Steps 3–5 remain. No device check
-for this feature has been run yet.
+**Status:** Steps 1–3 completed 2026-11-21. Step 1 added schema v4
+(`chapters` and `playback_positions`); step 2 added one-fetch parsing and
+psc/description/Podcast Index chapter extraction with the approved precedence;
+step 3 added the audio enclosure URL (schema v5, `MIGRATION_4_5`, exported
+`5.json`, backfilled on refresh), Media3 1.11.1 with a foreground
+`PodcastPlaybackService`, manifest permissions and notification channel, and a
+lazily connected process-level `PlaybackController`. Storage, mapping, and the
+migration are covered by JVM tests; Media3 itself has no automated playback
+test. Steps 4–5 remain. No device check for this feature has been run yet.
 
 ## 9. Post-MVP proposals
 

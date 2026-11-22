@@ -55,3 +55,14 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         )
     }
 }
+
+/**
+ * Articles can now carry a validated audio enclosure URL so the player can
+ * stream podcast episodes. Existing articles start without audio; a refresh
+ * fills the column for rows that already exist.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE articles ADD COLUMN audioUrl TEXT")
+    }
+}

@@ -13,7 +13,7 @@ import com.kalogsc.feedbil.data.local.entity.PlaybackPositionEntity
  */
 @Database(
     entities = [FeedEntity::class, ArticleEntity::class, ChapterEntity::class, PlaybackPositionEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class FeedbilDatabase : RoomDatabase() {

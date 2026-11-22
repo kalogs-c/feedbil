@@ -1,5 +1,7 @@
 package com.kalogsc.feedbil.data.remote
 
+import com.prof18.rssparser.model.RawEnclosure
+import com.prof18.rssparser.model.RssItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -112,4 +114,69 @@ class FeedArticleMapperTest {
     fun `an empty batch maps to no articles`() {
         assertTrue(FeedArticleMapper.map(feedId, emptyList(), observedAt).isEmpty())
     }
+
+    @Test
+    fun `an audio enclosure becomes the article audio url`() {
+        val article = mapSingle(
+            rssItem(
+                link = "https://example.com/ep",
+                audio = " https://media.example.com/ep.mp3 ",
+            ),
+        )
+
+        assertEquals("https://media.example.com/ep.mp3", article.audioUrl)
+    }
+
+    @Test
+    fun `a typed audio enclosure is used when rssparser has no audio field`() {
+        val article = mapSingle(
+            rssItem(
+                link = "https://example.com/ep",
+                enclosure = RawEnclosure(
+                    url = "https://media.example.com/ep.mp3",
+                    length = 1_000L,
+                    type = "audio/mpeg",
+                ),
+            ),
+        )
+
+        assertEquals("https://media.example.com/ep.mp3", article.audioUrl)
+    }
+
+    @Test
+    fun `an invalid audio field falls through to a valid audio enclosure`() {
+        val article = mapSingle(
+            rssItem(
+                link = "https://example.com/ep",
+                audio = "javascript:alert(1)",
+                enclosure = RawEnclosure(
+                    url = "https://media.example.com/ep.mp3",
+                    length = 1_000L,
+                    type = "audio/mpeg",
+                ),
+            ),
+        )
+
+        assertEquals("https://media.example.com/ep.mp3", article.audioUrl)
+    }
+
+    @Test
+    fun `non audio and unsafe enclosures are ignored`() {
+        val video = mapSingle(
+            rssItem(
+                link = "https://example.com/ep",
+                enclosure = RawEnclosure(url = "https://media.example.com/v.mp4", length = 1L, type = "video/mp4"),
+            ),
+        )
+        val unsafe = mapSingle(rssItem(link = "https://example.com/ep", audio = "file:///etc/passwd"))
+
+        assertNull(video.audioUrl)
+        assertNull(unsafe.audioUrl)
+    }
+
+    private fun mapSingle(item: RssItem) = FeedArticleMapper.map(
+        feedId = feedId,
+        items = listOf(item),
+        observedAtEpochMillis = observedAt,
+    ).single()
 }
