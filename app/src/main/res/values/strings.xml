@@ -52,6 +52,15 @@
     <string name="navigation_menu_expanded">Menu de navegação expandido</string>
     <string name="navigation_menu_collapsed">Menu de navegação recolhido</string>
     <string name="action_open_feeds">Feeds</string>
+    <string name="action_filter_by_feed">Filtrar por feed</string>
+    <string name="filter_menu_expanded">Menu de filtros expandido</string>
+    <string name="filter_menu_collapsed">Menu de filtros recolhido</string>
+    <string name="filter_feed_selected">Filtro ativo</string>
+    <string name="filter_active_label">Filtrando por %1$s</string>
+    <string name="filter_active_generic">Filtro ativo</string>
+    <string name="action_show_all">Mostrar todos</string>
+    <string name="filter_empty_title">Nenhum artigo deste feed</string>
+    <string name="filter_empty_description">Este feed não tem artigos dos últimos 7 dias.</string>
     <string name="article_untitled">Sem título</string>
     <string name="article_unread">Não lido</string>
     <string name="article_read">Lido</string>

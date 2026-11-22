@@ -6,6 +6,7 @@ import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.FeedRefreshFailure
 import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.RefreshSummary
+import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
 import kotlinx.coroutines.CancellationException
@@ -22,7 +23,13 @@ import kotlinx.coroutines.launch
 data class ArticleListUiState(
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
+    /** Everything currently stored, before the active filter is applied. */
+    val allArticles: List<ArticleListItem> = emptyList(),
+    /** The list on screen: [allArticles] narrowed by [activeFilter]. */
     val articles: List<ArticleListItem> = emptyList(),
+    /** Feeds shown by the top-bar filter menu. */
+    val feeds: List<Feed> = emptyList(),
+    val activeFilter: ArticleFilter = ArticleFilter.All,
     val hasFeeds: Boolean = false,
     val isRefreshing: Boolean = false,
     val failures: List<FeedRefreshFailure> = emptyList(),
@@ -87,6 +94,22 @@ class ArticleListViewModel(
         _uiState.update { it.copy(failures = emptyList(), refreshFailed = false) }
     }
 
+    /** Narrows the list to one feed. Selecting another feed replaces the filter. */
+    fun selectFeed(feedId: Long) {
+        _uiState.update { state -> state.withFilter(ArticleFilter.ByFeed(feedId)) }
+    }
+
+    /** Returns to the unfiltered combined list. */
+    fun clearFilter() {
+        _uiState.update { state -> state.withFilter(ArticleFilter.All) }
+    }
+
+    /** Single place where a filter choice turns into the list shown by the UI. */
+    private fun ArticleListUiState.withFilter(filter: ArticleFilter): ArticleListUiState = copy(
+        activeFilter = filter,
+        articles = allArticles.filter(filter::matches),
+    )
+
     private fun observeArticlesAndFeeds() {
         observeJob?.cancel()
         _uiState.update { it.copy(isLoading = true, loadFailed = false) }
@@ -97,12 +120,24 @@ class ArticleListViewModel(
                 }
                 .collect { (articles, feeds) ->
                     _uiState.update { state ->
+                        // A deleted feed must not leave the list stuck on an
+                        // empty filter the user can no longer see in the menu.
+                        val activeFilter = state.activeFilter
+                        val effectiveFilter = if (
+                            activeFilter is ArticleFilter.ByFeed &&
+                            feeds.none { feed -> feed.id == activeFilter.feedId }
+                        ) {
+                            ArticleFilter.All
+                        } else {
+                            activeFilter
+                        }
                         state.copy(
                             isLoading = false,
                             loadFailed = false,
-                            articles = articles,
+                            allArticles = articles,
+                            feeds = feeds,
                             hasFeeds = feeds.isNotEmpty(),
-                        )
+                        ).withFilter(effectiveFilter)
                     }
                     maybeAutoRefresh(feeds.isNotEmpty())
                 }

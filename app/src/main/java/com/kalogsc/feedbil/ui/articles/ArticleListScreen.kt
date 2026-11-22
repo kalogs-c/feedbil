@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -44,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,7 +67,9 @@ import com.kalogsc.feedbil.data.FeedRefreshError
 import com.kalogsc.feedbil.data.FeedRefreshFailure
 import com.kalogsc.feedbil.data.remote.FeedFetchResult
 import com.kalogsc.feedbil.domain.model.Article
+import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
+import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.common.ArticleDateGroup
 import com.kalogsc.feedbil.ui.common.ArticleDateGroupLabel
 import com.kalogsc.feedbil.ui.common.groupArticlesByDate
@@ -90,6 +96,8 @@ fun ArticleListRoute(
         onOpenFeeds = onOpenFeeds,
         onAddFeed = onAddFeed,
         onOpenArticle = onOpenArticle,
+        onSelectFeed = viewModel::selectFeed,
+        onClearFilter = viewModel::clearFilter,
     )
 }
 
@@ -103,12 +111,20 @@ fun ArticleListScreen(
     onOpenFeeds: () -> Unit,
     onAddFeed: () -> Unit,
     onOpenArticle: (Long) -> Unit,
+    onSelectFeed: (Long) -> Unit,
+    onClearFilter: () -> Unit,
     modifier: Modifier = Modifier,
     now: Instant = Instant.now(),
     zoneId: ZoneId = ZoneId.systemDefault(),
 ) {
     var showFailureDetails by remember { mutableStateOf(false) }
     val refreshingLabel = stringResource(R.string.articles_refreshing)
+    val activeFeedFilter = state.activeFilter as? ArticleFilter.ByFeed
+    val activeFilterLabel = activeFeedFilter?.let { filter ->
+        val feedName = state.feeds.firstOrNull { feed -> feed.id == filter.feedId }?.name
+        feedName?.let { stringResource(R.string.filter_active_label, it) }
+            ?: stringResource(R.string.filter_active_generic)
+    }
     val failureMessage = when {
         state.refreshFailed -> stringResource(R.string.refresh_failed_generic)
         state.failures.isNotEmpty() -> pluralStringResource(
@@ -124,6 +140,13 @@ fun ArticleListScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    FeedFilterMenu(
+                        feeds = state.feeds,
+                        activeFilter = state.activeFilter,
+                        onSelectFeed = onSelectFeed,
+                    )
+                },
                 title = { Text(stringResource(R.string.articles_title)) },
                 actions = {
                     IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
@@ -158,6 +181,9 @@ fun ArticleListScreen(
                         .semantics { contentDescription = refreshingLabel },
                 )
             }
+            activeFilterLabel?.let { label ->
+                ActiveFilterBanner(label = label, onShowAll = onClearFilter)
+            }
             failureMessage?.let { message ->
                 FailureBanner(
                     message = message,
@@ -181,6 +207,16 @@ fun ArticleListScreen(
                     LoadingState(stringResource(R.string.articles_refreshing))
 
                 state.articles.isEmpty() && failureMessage != null -> ErrorState(onRetry = onRefresh)
+
+                state.articles.isEmpty() && state.activeFilter is ArticleFilter.ByFeed ->
+                    EmptyState(
+                        title = stringResource(R.string.filter_empty_title),
+                        description = stringResource(R.string.filter_empty_description),
+                        actionLabel = stringResource(R.string.action_show_all),
+                        onAction = onClearFilter,
+                        actionTag = "filter_empty_show_all",
+                    )
+
                 state.articles.isEmpty() -> EmptyState(
                     title = stringResource(R.string.articles_empty_title),
                     description = stringResource(R.string.articles_empty_description),
@@ -207,6 +243,93 @@ fun ArticleListScreen(
                 onRefresh()
             },
         )
+    }
+}
+
+/** Hamburger menu that picks the feed used to narrow the article list. */
+@Composable
+private fun FeedFilterMenu(
+    feeds: List<Feed>,
+    activeFilter: ArticleFilter,
+    onSelectFeed: (Long) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val menuStateLabel = stringResource(
+        if (expanded) R.string.filter_menu_expanded else R.string.filter_menu_collapsed,
+    )
+    val selectedLabel = stringResource(R.string.filter_feed_selected)
+    IconButton(
+        onClick = { expanded = true },
+        modifier = Modifier.semantics { stateDescription = menuStateLabel },
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Menu,
+            contentDescription = stringResource(R.string.action_filter_by_feed),
+        )
+    }
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 320.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            if (feeds.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.feed_list_empty_title)) },
+                    enabled = false,
+                    onClick = {},
+                )
+            } else {
+                feeds.forEach { feed ->
+                    val selected = activeFilter is ArticleFilter.ByFeed &&
+                        activeFilter.feedId == feed.id
+                    DropdownMenuItem(
+                        text = { Text(feed.name) },
+                        onClick = {
+                            expanded = false
+                            onSelectFeed(feed.id)
+                        },
+                        leadingIcon = if (selected) {
+                            { Icon(imageVector = Icons.Filled.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.semantics {
+                            if (selected) stateDescription = selectedLabel
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Banner shown while a filter is active, styled like the failure banner. */
+@Composable
+private fun ActiveFilterBanner(label: String, onShowAll: () -> Unit) {
+    InfoBanner(message = label) {
+        TextButton(onClick = onShowAll) {
+            Text(stringResource(R.string.action_show_all))
+        }
+    }
+}
+
+/** Shared surface, message and padding for the informational banners. */
+@Composable
+private fun InfoBanner(message: String, actions: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        actions()
     }
 }
 
@@ -243,26 +366,14 @@ private fun FailureBanner(
     onDetails: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            if (hasDetails) {
-                TextButton(onClick = onDetails) {
-                    Text(stringResource(R.string.action_details))
-                }
+    InfoBanner(message = message) {
+        if (hasDetails) {
+            TextButton(onClick = onDetails) {
+                Text(stringResource(R.string.action_details))
             }
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_close))
-            }
+        }
+        TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.action_close))
         }
     }
 }
@@ -477,6 +588,7 @@ private fun EmptyState(
     description: String,
     actionLabel: String,
     onAction: () -> Unit,
+    actionTag: String? = null,
 ) {
     Column(
         modifier = Modifier
@@ -494,7 +606,10 @@ private fun EmptyState(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onAction) {
+        Button(
+            onClick = onAction,
+            modifier = if (actionTag != null) Modifier.testTag(actionTag) else Modifier,
+        ) {
             Text(actionLabel)
         }
     }
@@ -556,6 +671,8 @@ private fun ArticleListScreenPreview() {
             onOpenFeeds = {},
             onAddFeed = {},
             onOpenArticle = {},
+            onSelectFeed = {},
+            onClearFilter = {},
         )
     }
 }
@@ -572,6 +689,8 @@ private fun ArticleListEmptyPreview() {
             onOpenFeeds = {},
             onAddFeed = {},
             onOpenArticle = {},
+            onSelectFeed = {},
+            onClearFilter = {},
         )
     }
 }

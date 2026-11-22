@@ -11,6 +11,8 @@ import com.kalogsc.feedbil.data.local.articleEntity
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.testContext
 import com.kalogsc.feedbil.data.remote.FeedFetchResult
+import com.kalogsc.feedbil.domain.model.Article
+import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
 import kotlinx.coroutines.CompletableDeferred
@@ -74,6 +76,7 @@ class ArticleListViewModelTest {
 
         assertFalse(state.hasFeeds)
         assertTrue(state.articles.isEmpty())
+        assertEquals(ArticleFilter.All, state.activeFilter)
         assertEquals(0, refreshCalls)
     }
 
@@ -84,10 +87,18 @@ class ArticleListViewModelTest {
             listOf(articleEntity(feedId = feed.id, link = "https://example.com/one", publishedAt = NOW)),
         )
 
+        // The counter is test-side state, not part of UiState: signalling it
+        // explicitly avoids waiting for an emission that equality may suppress.
+        val refreshStarted = CompletableDeferred<Unit>()
+        refreshAction = {
+            refreshStarted.complete(Unit)
+            RefreshSummary(feedCount = 1, newArticleCount = 0, failures = emptyList())
+        }
         val viewModel = viewModel()
         val state = viewModel.awaitState {
-            !it.isLoading && !it.isRefreshing && it.articles.size == 1 && refreshCalls == 1
+            !it.isLoading && !it.isRefreshing && it.articles.size == 1
         }
+        withTimeout(AWAIT_TIMEOUT_MS) { refreshStarted.await() }
 
         assertEquals("Example", state.articles.single().feedName)
         assertEquals("https://example.com/one", state.articles.single().article.link)
@@ -212,6 +223,181 @@ class ArticleListViewModelTest {
         gate.complete(Unit)
         assertFalse(viewModel.awaitState { !it.isRefreshing }.isRefreshing)
     }
+
+    @Test
+    fun `selecting a feed filters the list and clearing restores it`() = runBlocking {
+        val first = feedRepository.add("First", "https://example.com/first")
+        val second = feedRepository.add("Second", "https://example.com/second")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = first.id, link = "https://example.com/one", publishedAt = NOW),
+                articleEntity(feedId = second.id, link = "https://example.com/two", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        val loaded = viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+
+        assertEquals(listOf("First", "Second"), loaded.feeds.map { it.name })
+
+        viewModel.selectFeed(second.id)
+        val filtered = viewModel.awaitState { it.activeFilter is ArticleFilter.ByFeed }
+        assertEquals(1, filtered.articles.size)
+        assertEquals(second.id, filtered.articles.single().article.feedId)
+        assertEquals(2, filtered.allArticles.size)
+        assertTrue(filtered.activeFilter is ArticleFilter.ByFeed)
+
+        viewModel.clearFilter()
+        val cleared = viewModel.awaitState { it.activeFilter == ArticleFilter.All }
+        assertEquals(2, cleared.articles.size)
+    }
+
+    @Test
+    fun `a filter survives a refresh`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        database.articleDao().insertAll(
+            listOf(articleEntity(feedId = feed.id, link = "https://example.com/one", publishedAt = NOW)),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing }
+        viewModel.selectFeed(feed.id)
+
+        viewModel.refresh()
+
+        val state = viewModel.awaitState { !it.isRefreshing }
+        assertTrue(state.activeFilter is ArticleFilter.ByFeed)
+        assertEquals(1, state.articles.size)
+    }
+
+    @Test
+    fun `deleting the selected feed clears the filter`() = runBlocking {
+        val first = feedRepository.add("First", "https://example.com/first")
+        val second = feedRepository.add("Second", "https://example.com/second")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = first.id, link = "https://example.com/one", publishedAt = NOW),
+                articleEntity(feedId = second.id, link = "https://example.com/two", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+        viewModel.selectFeed(first.id)
+        viewModel.awaitState { it.articles.size == 1 }
+
+        feedRepository.delete(first.id)
+
+        val state = viewModel.awaitState {
+            it.activeFilter == ArticleFilter.All && it.feeds.size == 1 && it.articles.size == 1
+        }
+        assertEquals(1, state.articles.size)
+        assertEquals(second.id, state.articles.single().article.feedId)
+    }
+
+    @Test
+    fun `a filter chosen while loading is applied to the first emission`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val items = listOf(
+            articleItem(id = 1, feedId = 10),
+            articleItem(id = 2, feedId = 20),
+        )
+        val feeds = listOf(Feed(id = 10, name = "Ten", url = "https://example.com/ten", addedAt = NOW))
+        observeList = {
+            flow {
+                gate.await()
+                emit(items to feeds)
+            }
+        }
+        val viewModel = viewModel()
+
+        viewModel.selectFeed(10)
+        gate.complete(Unit)
+
+        val state = viewModel.awaitState { !it.isLoading }
+        assertEquals(1, state.articles.size)
+        assertEquals(10L, state.articles.single().article.feedId)
+    }
+
+    @Test
+    fun `a filter survives retryLoad`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        database.articleDao().insertAll(
+            listOf(articleEntity(feedId = feed.id, link = "https://example.com/one", publishedAt = NOW)),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing }
+        viewModel.selectFeed(feed.id)
+
+        viewModel.retryLoad()
+
+        val state = viewModel.awaitState {
+            !it.isLoading && it.activeFilter is ArticleFilter.ByFeed && it.articles.size == 1
+        }
+        assertTrue(state.activeFilter is ArticleFilter.ByFeed)
+    }
+
+    @Test
+    fun `selecting another feed replaces the active filter`() = runBlocking {
+        val first = feedRepository.add("First", "https://example.com/first")
+        val second = feedRepository.add("Second", "https://example.com/second")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = first.id, link = "https://example.com/one", publishedAt = NOW),
+                articleEntity(feedId = second.id, link = "https://example.com/two", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+
+        viewModel.selectFeed(first.id)
+        viewModel.awaitState {
+            it.articles.singleOrNull()?.article?.feedId == first.id
+        }
+        viewModel.selectFeed(second.id)
+
+        val state = viewModel.awaitState {
+            it.articles.singleOrNull()?.article?.feedId == second.id
+        }
+        assertEquals(ArticleFilter.ByFeed(second.id), state.activeFilter)
+    }
+
+    @Test
+    fun `articles arriving while filtered update only the visible feed`() = runBlocking {
+        val first = feedRepository.add("First", "https://example.com/first")
+        val second = feedRepository.add("Second", "https://example.com/second")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = first.id, link = "https://example.com/one", publishedAt = NOW),
+                articleEntity(feedId = second.id, link = "https://example.com/two", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+        viewModel.selectFeed(first.id)
+
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = first.id, link = "https://example.com/three", publishedAt = NOW + 1),
+                articleEntity(feedId = second.id, link = "https://example.com/four", publishedAt = NOW + 1),
+            ),
+        )
+
+        val state = viewModel.awaitState { it.allArticles.size == 4 && it.articles.size == 2 }
+        assertTrue(state.articles.all { it.article.feedId == first.id })
+    }
+
+    private fun articleItem(id: Long, feedId: Long) = ArticleListItem(
+        article = Article(
+            id = id,
+            feedId = feedId,
+            guid = null,
+            link = "https://example.com/$id",
+            title = "Title $id",
+            description = null,
+            contentHtml = null,
+            author = null,
+            publishedAt = NOW,
+        ),
+        feedName = "Feed $feedId",
+    )
 
     private suspend fun ArticleListViewModel.awaitState(
         predicate: (ArticleListUiState) -> Boolean,

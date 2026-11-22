@@ -212,3 +212,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - Audio uses ExoPlayer's default `HttpURLConnection` data source (with the
   Feedbil User-Agent and feed timeouts), not the shared OkHttp client. Streams
   are not cached by the app, so playback always needs a network connection.
+- The article-list feed filter is session-only: it is not saved, so it resets
+  when the article-list ViewModel is recreated. Only one criterion can be
+  active at a time; tags and combined filters are not implemented yet. The
+  menu lists every saved feed, including feeds with no retained articles.
+- When a filter matches no articles, both the banner and the empty-state
+  button show "Mostrar todos" and do the same thing. The duplicate is
+  intentional for now (the banner stays visible in every filtered state);
+  TalkBack announces two identically named buttons.

@@ -865,6 +865,25 @@ pass and the debug APK assembles. Manual device verification of the menu and
 TalkBack is pending. No `DECISIONS.md` entry: this is a UI presentation change
 using the already-approved dropdown pattern. No commit yet.
 
+### Post-MVP — filter articles by feed (2026-11-22)
+
+The article list now has a hamburger icon before "Artigos" that opens a
+dropdown of feed names. Selecting one narrows the list to that feed; while
+a filter is active, a banner below the top bar shows "Filtrando por <feed>"
+with a "Mostrar todos" action, styled like the refresh-failure banner and
+placed above it. A feed with no retained articles gets its own empty state
+with the same action. The filter is session-only and is cleared
+automatically if its feed is deleted.
+
+Filtering is expressed as a small `ArticleFilter` sealed interface in
+`domain/model` (`All`, `ByFeed`) whose variants own a `matches` predicate;
+the ViewModel keeps the unfiltered list and derives the visible one through
+a single helper, so adding a tags criterion later needs only a new variant
+and its picker. No storage, DAO, or schema change was needed. The three-dot
+"Feeds" menu stays as it was. All 377 JVM tests pass and the debug APK
+assembles. Manual device verification of the menu, banner, and TalkBack
+is pending. Decision and alternatives: `DECISIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
@@ -905,7 +924,9 @@ regeneration — see the 2026-11-21 sparkles-icon entry above.
   creates the tag if it does not exist yet.
 - Replace the refresh button with a filter control that opens an accordion to
   filter by one or more tags.
-- Filter articles by a specific feed.
+- ~~Filter articles by a specific feed.~~ Implemented — see the 2026-11-22
+  post-MVP entry above (hamburger feed menu, clear-filter bar, `ArticleFilter`).
+  Session-only; tags filtering remains a separate proposal.
 - Search posts.
 
 **Background work, audio, and on-device discovery**
