@@ -341,6 +341,7 @@ private fun FilterDrawer(
                 colors = itemColors,
                 badge = unreadBadge(unreadCounts.total, "unread_badge_all"),
             )
+            HorizontalDivider()
             feeds.forEach { feed ->
                 NavigationDrawerItem(
                     label = { Text(feed.name) },
