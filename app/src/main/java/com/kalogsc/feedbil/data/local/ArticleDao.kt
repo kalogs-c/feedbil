@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.kalogsc.feedbil.data.local.entity.ArticleEntity
 import com.kalogsc.feedbil.data.local.entity.ArticleWithFeedEntity
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,7 @@ interface ArticleDao {
         ORDER BY articles.publishedAt DESC, articles.id DESC
         """,
     )
+    @Transaction
     fun observeAllWithFeed(): Flow<List<ArticleWithFeedEntity>>
 
     @Query("SELECT * FROM articles WHERE id = :id")

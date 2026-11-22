@@ -6,9 +6,11 @@ import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.FeedRefreshFailure
 import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.RefreshSummary
+import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.domain.model.Tag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +31,10 @@ data class ArticleListUiState(
     val articles: List<ArticleListItem> = emptyList(),
     /** Feeds shown by the filter drawer. */
     val feeds: List<Feed> = emptyList(),
+    /** Tags shown by the filter accordion. */
+    val tags: List<Tag> = emptyList(),
+    val tagsExpanded: Boolean = false,
+    val selectedTagIds: Set<Long> = emptySet(),
     val activeFilter: ArticleFilter = ArticleFilter.All,
     val hasFeeds: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -46,6 +52,7 @@ data class ArticleListUiState(
 class ArticleListViewModel(
     private val articleRepository: ArticleRepository,
     private val feedRepository: FeedRepository,
+    private val tagRepository: TagRepository,
     private val refreshAll: suspend () -> RefreshSummary,
     private val observeList: () -> Flow<Pair<List<ArticleListItem>, List<Feed>>> = {
         combine(
@@ -94,14 +101,43 @@ class ArticleListViewModel(
         _uiState.update { it.copy(failures = emptyList(), refreshFailed = false) }
     }
 
-    /** Narrows the list to one feed. Selecting another feed replaces the filter. */
+    /** Narrows the list to one feed and drops any tag selection. */
     fun selectFeed(feedId: Long) {
-        _uiState.update { state -> state.withFilter(ArticleFilter.ByFeed(feedId)) }
+        _uiState.update { state ->
+            state.copy(selectedTagIds = emptySet()).withFilter(ArticleFilter.ByFeed(feedId))
+        }
+    }
+
+    /** Shows or hides the tag accordion without changing the active filter. */
+    fun toggleTagsExpanded() {
+        _uiState.update { it.copy(tagsExpanded = !it.tagsExpanded) }
+    }
+
+    /**
+     * Toggles one tag. The first selection cancels a feed filter; removing the
+     * last tag returns to the unfiltered list. Several tags combine as AND.
+     */
+    fun toggleTag(tagId: Long) {
+        _uiState.update { state ->
+            val selected = if (tagId in state.selectedTagIds) {
+                state.selectedTagIds - tagId
+            } else {
+                state.selectedTagIds + tagId
+            }
+            val filter = if (selected.isEmpty()) {
+                ArticleFilter.All
+            } else {
+                ArticleFilter.ByTags(selected)
+            }
+            state.copy(selectedTagIds = selected).withFilter(filter)
+        }
     }
 
     /** Returns to the unfiltered combined list. */
     fun clearFilter() {
-        _uiState.update { state -> state.withFilter(ArticleFilter.All) }
+        _uiState.update { state ->
+            state.copy(selectedTagIds = emptySet()).withFilter(ArticleFilter.All)
+        }
     }
 
     /** Single place where a filter choice turns into the list shown by the UI. */
@@ -114,11 +150,13 @@ class ArticleListViewModel(
         observeJob?.cancel()
         _uiState.update { it.copy(isLoading = true, loadFailed = false) }
         observeJob = viewModelScope.launch {
-            observeList()
+            combine(observeList(), tagRepository.observeAll()) { pair, tags ->
+                Triple(pair.first, pair.second, tags)
+            }
                 .catch {
                     _uiState.update { state -> state.copy(isLoading = false, loadFailed = true) }
                 }
-                .collect { (articles, feeds) ->
+                .collect { (articles, feeds, tags) ->
                     _uiState.update { state ->
                         // A deleted feed must not leave the list stuck on an
                         // empty filter the user can no longer see in the menu.
@@ -136,6 +174,7 @@ class ArticleListViewModel(
                             loadFailed = false,
                             allArticles = articles,
                             feeds = feeds,
+                            tags = tags,
                             hasFeeds = feeds.isNotEmpty(),
                         ).withFilter(effectiveFilter)
                     }

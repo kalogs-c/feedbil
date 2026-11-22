@@ -68,6 +68,7 @@ fun Article.toEntity(): ArticleEntity = ArticleEntity(
 fun ArticleWithFeedEntity.toDomain(): ArticleListItem = ArticleListItem(
     article = article.toDomain(),
     feedName = feedName,
+    tags = tags.map { it.toDomain() },
 )
 
 fun ChapterEntity.toDomain(): Chapter = Chapter(

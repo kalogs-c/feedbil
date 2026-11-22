@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.domain
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
+import com.kalogsc.feedbil.domain.model.Tag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,7 +41,37 @@ class ArticleFilterTest {
         assertTrue(emptyList<ArticleListItem>().filter(ArticleFilter.ByFeed(10)::matches).isEmpty())
     }
 
-    private fun item(id: Long, feedId: Long) = ArticleListItem(
+    @Test
+    fun `ByTags requires every selected tag (AND)`() {
+        val tech = Tag(id = 1, name = "Tech", colorHex = "#EF767A")
+        val news = Tag(id = 2, name = "News", colorHex = "#64B5F6")
+        val both = item(id = 1, feedId = 10, tags = listOf(tech, news))
+        val techOnly = item(id = 2, feedId = 20, tags = listOf(tech))
+        val none = item(id = 3, feedId = 30)
+        val articles = listOf(both, techOnly, none)
+
+        assertEquals(
+            listOf(both),
+            articles.filter(ArticleFilter.ByTags(setOf(1, 2))::matches),
+        )
+        assertEquals(
+            listOf(both, techOnly),
+            articles.filter(ArticleFilter.ByTags(setOf(1))::matches),
+        )
+    }
+
+    @Test
+    fun `ByTags with an unknown tag matches nothing`() {
+        val tagged = item(id = 1, feedId = 10, tags = listOf(Tag(1, "Tech", "#EF767A")))
+        assertFalse(ArticleFilter.ByTags(setOf(99)).matches(tagged))
+    }
+
+    @Test
+    fun `ByTags with no tags matches everything`() {
+        assertTrue(all.all(ArticleFilter.ByTags(emptySet())::matches))
+    }
+
+    private fun item(id: Long, feedId: Long, tags: List<Tag> = emptyList()) = ArticleListItem(
         article = Article(
             id = id,
             feedId = feedId,
@@ -53,5 +84,6 @@ class ArticleFilterTest {
             publishedAt = id,
         ),
         feedName = "Feed $feedId",
+        tags = tags,
     )
 }

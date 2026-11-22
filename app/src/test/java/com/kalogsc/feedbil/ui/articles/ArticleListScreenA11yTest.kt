@@ -24,6 +24,7 @@ import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.appPluralString
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasHeading
@@ -460,15 +461,26 @@ class ArticleListScreenA11yTest {
         now: Instant = Instant.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
         feeds: List<Feed> = emptyList(),
+        tags: List<Tag> = emptyList(),
+        tagsExpanded: Boolean = false,
+        selectedTagIds: Set<Long> = emptySet(),
         activeFilter: ArticleFilter = ArticleFilter.All,
         onOpenFeeds: () -> Unit = {},
         onSelectFeed: (Long) -> Unit = {},
         onClearFilter: () -> Unit = {},
+        onToggleTagsExpanded: () -> Unit = {},
+        onToggleTag: (Long) -> Unit = {},
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
                 ArticleListScreen(
-                    state = state.copy(feeds = feeds, activeFilter = activeFilter),
+                    state = state.copy(
+                        feeds = feeds,
+                        tags = tags,
+                        tagsExpanded = tagsExpanded,
+                        selectedTagIds = selectedTagIds,
+                        activeFilter = activeFilter,
+                    ),
                     onRefresh = {},
                     onDismissFailure = {},
                     onRetryLoad = {},
@@ -477,11 +489,89 @@ class ArticleListScreenA11yTest {
                     onOpenArticle = {},
                     onSelectFeed = onSelectFeed,
                     onClearFilter = onClearFilter,
+                    onToggleTagsExpanded = onToggleTagsExpanded,
+                    onToggleTag = onToggleTag,
                     now = now,
                     zoneId = zoneId,
                 )
             }
         }
+    }
+
+    private fun tag(id: Long = 1, name: String = "Tech") = Tag(
+        id = id,
+        name = name,
+        colorHex = "#EF767A",
+    )
+
+    @Test
+    fun collapsedTagFilterHasNoPanelAndTheButtonReportsClicks() {
+        var toggles = 0
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            tags = listOf(tag()),
+            onToggleTagsExpanded = { toggles++ },
+        )
+
+        val button = composeTestRule
+            .onNodeWithContentDescription(appString(R.string.action_filter_by_tags))
+        button.assertIsDisplayed()
+        button.assert(hasStateDescription(appString(R.string.tag_filter_collapsed)))
+        composeTestRule.onNodeWithTag("tag_filter_panel").assertIsNotDisplayed()
+
+        button.performClick()
+
+        assertEquals(1, toggles)
+    }
+
+    @Test
+    fun expandedTagFilterShowsThePanelAndItsState() {
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            tags = listOf(tag()),
+            tagsExpanded = true,
+        )
+
+        composeTestRule.onNodeWithTag("tag_filter_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Tech").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithContentDescription(appString(R.string.action_filter_by_tags))
+            .assert(hasStateDescription(appString(R.string.tag_filter_expanded)))
+    }
+
+    @Test
+    fun tagChipsInTheAccordionReportTogglesAndSelection() {
+        var toggled: Long? = null
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            tags = listOf(tag(), tag(2, "News")),
+            tagsExpanded = true,
+            selectedTagIds = setOf(1L),
+            onToggleTag = { toggled = it },
+        )
+
+        composeTestRule.onNodeWithText("Tech").assertIsDisplayed()
+        composeTestRule.onNodeWithText("News").assertIsDisplayed()
+        composeTestRule.onNode(hasStateDescription(appString(R.string.tag_selected)))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("News").performClick()
+
+        assertEquals(2L, toggled)
+    }
+
+    @Test
+    fun tagFilterBannerAndEmptyStateAreShown() {
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            tags = listOf(tag()),
+            activeFilter = ArticleFilter.ByTags(setOf(1L)),
+        )
+
+        composeTestRule.onNodeWithText(
+            appPluralString(R.plurals.filter_active_tags, 1, 1),
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.filter_tag_empty_title))
+            .assertIsDisplayed()
     }
 
     private fun feed(id: Long = 1, name: String = "Feed One") = Feed(

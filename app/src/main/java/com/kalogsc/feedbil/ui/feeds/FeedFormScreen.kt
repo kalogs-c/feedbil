@@ -2,7 +2,6 @@ package com.kalogsc.feedbil.ui.feeds
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +46,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,8 +57,8 @@ import com.kalogsc.feedbil.domain.FeedInputValidator
 import com.kalogsc.feedbil.domain.TagInputError
 import com.kalogsc.feedbil.domain.TagInputValidator
 import com.kalogsc.feedbil.domain.model.Tag
+import com.kalogsc.feedbil.ui.common.TagChip
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
-import com.kalogsc.feedbil.ui.theme.tagColorFromHex
 
 @Composable
 fun FeedFormRoute(
@@ -439,44 +437,6 @@ private fun TagPicker(
                 )
             }
         }
-    }
-}
-
-/** Pill with the tag's colour dot and name; primary-filled when selected. */
-@Composable
-private fun TagChip(
-    tag: Tag,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val stateLabel = stringResource(
-        if (selected) R.string.tag_selected else R.string.tag_not_selected,
-    )
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .height(36.dp)
-            .clip(CircleShape)
-            .background(if (selected) colors.primary else colors.surfaceContainerLow)
-            .border(1.dp, if (selected) colors.primary else colors.outline, CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { stateDescription = stateLabel }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(tagColorFromHex(tag.colorHex) ?: colors.outline),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = tag.name,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (selected) colors.onPrimary else colors.onSurface,
-        )
     }
 }
 

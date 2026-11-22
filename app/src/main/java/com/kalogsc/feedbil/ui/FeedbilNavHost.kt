@@ -56,6 +56,7 @@ fun FeedbilNavHost(
                 ArticleListViewModel(
                     articleRepository = container.articleRepository,
                     feedRepository = container.feedRepository,
+                    tagRepository = container.tagRepository,
                     refreshAll = container.feedRefreshService::refreshAll,
                 )
             }

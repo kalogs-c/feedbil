@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +60,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -81,12 +83,14 @@ import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.common.ArticleDateGroup
 import com.kalogsc.feedbil.ui.common.ArticleDateGroupLabel
 import com.kalogsc.feedbil.ui.common.ArticleUnreadCounts
 import com.kalogsc.feedbil.ui.common.countUnreadArticles
 import com.kalogsc.feedbil.ui.common.groupArticlesByDate
 import com.kalogsc.feedbil.ui.common.formatDateTime
+import com.kalogsc.feedbil.ui.common.TagChip
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -117,6 +121,8 @@ fun ArticleListRoute(
         onOpenArticle = onOpenArticle,
         onSelectFeed = viewModel::selectFeed,
         onClearFilter = viewModel::clearFilter,
+        onToggleTagsExpanded = viewModel::toggleTagsExpanded,
+        onToggleTag = viewModel::toggleTag,
     )
 }
 
@@ -132,6 +138,8 @@ fun ArticleListScreen(
     onOpenArticle: (Long) -> Unit,
     onSelectFeed: (Long) -> Unit,
     onClearFilter: () -> Unit,
+    onToggleTagsExpanded: () -> Unit = {},
+    onToggleTag: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
     now: Instant = Instant.now(),
     zoneId: ZoneId = ZoneId.systemDefault(),
@@ -139,10 +147,20 @@ fun ArticleListScreen(
     var showFailureDetails by remember { mutableStateOf(false) }
     val refreshingLabel = stringResource(R.string.articles_refreshing)
     val activeFeedFilter = state.activeFilter as? ArticleFilter.ByFeed
-    val activeFilterLabel = activeFeedFilter?.let { filter ->
-        val feedName = state.feeds.firstOrNull { feed -> feed.id == filter.feedId }?.name
-        feedName?.let { stringResource(R.string.filter_active_label, it) }
-            ?: stringResource(R.string.filter_active_generic)
+    val activeTagFilter = state.activeFilter as? ArticleFilter.ByTags
+    val activeFilterLabel = when {
+        activeFeedFilter != null -> {
+            val feedName = state.feeds.firstOrNull { feed -> feed.id == activeFeedFilter.feedId }?.name
+            feedName?.let { stringResource(R.string.filter_active_label, it) }
+                ?: stringResource(R.string.filter_active_generic)
+        }
+        activeTagFilter != null && activeTagFilter.tagIds.isNotEmpty() ->
+            pluralStringResource(
+                R.plurals.filter_active_tags,
+                activeTagFilter.tagIds.size,
+                activeTagFilter.tagIds.size,
+            )
+        else -> null
     }
     val failureMessage = when {
         state.refreshFailed -> stringResource(R.string.refresh_failed_generic)
@@ -221,6 +239,24 @@ fun ArticleListScreen(
                                 )
                             }
                         }
+                        val tagFilterStateLabel = stringResource(
+                            if (state.tagsExpanded) {
+                                R.string.tag_filter_expanded
+                            } else {
+                                R.string.tag_filter_collapsed
+                            },
+                        )
+                        IconButton(
+                            onClick = onToggleTagsExpanded,
+                            modifier = Modifier.semantics {
+                                stateDescription = tagFilterStateLabel
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_filter),
+                                contentDescription = stringResource(R.string.action_filter_by_tags),
+                            )
+                        }
                         NavigationMenu(onOpenFeeds = onOpenFeeds)
                     },
                 )
@@ -237,6 +273,13 @@ fun ArticleListScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .semantics { contentDescription = refreshingLabel },
+                    )
+                }
+                if (state.tagsExpanded) {
+                    TagFilterPanel(
+                        tags = state.tags,
+                        selectedTagIds = state.selectedTagIds,
+                        onToggleTag = onToggleTag,
                     )
                 }
                 activeFilterLabel?.let { label ->
@@ -273,6 +316,15 @@ fun ArticleListScreen(
                             actionLabel = stringResource(R.string.action_show_all),
                             onAction = onClearFilter,
                             actionTag = "filter_empty_show_all",
+                        )
+
+                    state.articles.isEmpty() && state.activeFilter is ArticleFilter.ByTags ->
+                        EmptyState(
+                            title = stringResource(R.string.filter_tag_empty_title),
+                            description = stringResource(R.string.filter_tag_empty_description),
+                            actionLabel = stringResource(R.string.action_show_all),
+                            onAction = onClearFilter,
+                            actionTag = "tag_filter_empty_show_all",
                         )
 
                     state.articles.isEmpty() -> EmptyState(
@@ -372,6 +424,43 @@ private fun unreadBadge(count: Int, tag: String): (@Composable () -> Unit)? {
                 .testTag(tag)
                 .semantics { contentDescription = label },
         )
+    }
+}
+
+/** Accordion panel below the top bar with all tags as toggleable chips. */
+@Composable
+private fun TagFilterPanel(
+    tags: List<Tag>,
+    selectedTagIds: Set<Long>,
+    onToggleTag: (Long) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag("tag_filter_panel"),
+    ) {
+        if (tags.isEmpty()) {
+            Text(
+                text = stringResource(R.string.tag_filter_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                tags.forEach { tag ->
+                    TagChip(
+                        tag = tag,
+                        selected = tag.id in selectedTagIds,
+                        onClick = { onToggleTag(tag.id) },
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -5,6 +5,7 @@ import com.kalogsc.feedbil.data.FeedRefreshError
 import com.kalogsc.feedbil.data.FeedRefreshFailure
 import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.RefreshSummary
+import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.articleEntity
@@ -15,6 +16,7 @@ import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.domain.model.Tag
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -41,6 +43,7 @@ class ArticleListViewModelTest {
     private val database: FeedbilDatabase = createInMemoryDatabase(testContext())
     private val feedRepository = FeedRepository(database.feedDao()) { NOW }
     private val articleRepository = ArticleRepository(database) { NOW }
+    private val tagRepository = TagRepository(database, kotlin.random.Random(7))
 
     private var refreshCalls = 0
     private var refreshAction: suspend () -> RefreshSummary = {
@@ -56,6 +59,7 @@ class ArticleListViewModelTest {
     private fun viewModel(): ArticleListViewModel = ArticleListViewModel(
         articleRepository = articleRepository,
         feedRepository = feedRepository,
+        tagRepository = tagRepository,
         refreshAll = {
             refreshCalls += 1
             refreshAction()
@@ -382,6 +386,112 @@ class ArticleListViewModelTest {
 
         val state = viewModel.awaitState { it.allArticles.size == 4 && it.articles.size == 2 }
         assertTrue(state.articles.all { it.article.feedId == first.id })
+    }
+
+    @Test
+    fun `tags are observed and toggling one filters the list`() = runBlocking {
+        val tagged = feedRepository.add("Tagged", "https://tagged.example.com/rss")
+        val plain = feedRepository.add("Plain", "https://plain.example.com/rss")
+        val tech = tagRepository.create("Tech")
+        tagRepository.setFeedTags(tagged.id, setOf(tech.id))
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = tagged.id, link = "https://tagged.example.com/one", publishedAt = NOW),
+                articleEntity(feedId = plain.id, link = "https://plain.example.com/one", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        val loaded = viewModel.awaitState {
+            !it.isLoading && !it.isRefreshing && it.tags.size == 1 && it.articles.size == 2
+        }
+        assertEquals(listOf(tech), loaded.tags)
+
+        viewModel.toggleTag(tech.id)
+
+        val filtered = viewModel.awaitState { it.activeFilter is ArticleFilter.ByTags }
+        assertEquals(setOf(tech.id), filtered.selectedTagIds)
+        assertEquals(tagged.id, filtered.articles.single().article.feedId)
+
+        viewModel.toggleTag(tech.id)
+
+        val cleared = viewModel.awaitState { it.activeFilter == ArticleFilter.All }
+        assertTrue(cleared.selectedTagIds.isEmpty())
+        assertEquals(2, cleared.articles.size)
+    }
+
+    @Test
+    fun `several selected tags combine as AND`() = runBlocking {
+        val both = feedRepository.add("Both", "https://both.example.com/rss")
+        val techOnly = feedRepository.add("Tech", "https://tech.example.com/rss")
+        val tech = tagRepository.create("Tech")
+        val news = tagRepository.create("News")
+        tagRepository.setFeedTags(both.id, setOf(tech.id, news.id))
+        tagRepository.setFeedTags(techOnly.id, setOf(tech.id))
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = both.id, link = "https://both.example.com/one", publishedAt = NOW),
+                articleEntity(feedId = techOnly.id, link = "https://tech.example.com/one", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+
+        viewModel.toggleTag(tech.id)
+        assertEquals(2, viewModel.awaitState { it.articles.size == 2 }.articles.size)
+
+        viewModel.toggleTag(news.id)
+
+        val narrowed = viewModel.awaitState { it.articles.size == 1 }
+        assertEquals(both.id, narrowed.articles.single().article.feedId)
+    }
+
+    @Test
+    fun `the first tag cancels a feed filter and picking a feed clears tags`() = runBlocking {
+        val first = feedRepository.add("First", "https://first.example.com/rss")
+        val second = feedRepository.add("Second", "https://second.example.com/rss")
+        val tech = tagRepository.create("Tech")
+        tagRepository.setFeedTags(first.id, setOf(tech.id))
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = first.id, link = "https://first.example.com/one", publishedAt = NOW),
+                articleEntity(feedId = second.id, link = "https://second.example.com/one", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+
+        viewModel.selectFeed(second.id)
+        viewModel.awaitState { it.activeFilter is ArticleFilter.ByFeed }
+        viewModel.toggleTag(tech.id)
+        val tagged = viewModel.awaitState { it.activeFilter is ArticleFilter.ByTags }
+        assertTrue(tagged.selectedTagIds == setOf(tech.id))
+
+        viewModel.selectFeed(second.id)
+
+        val byFeed = viewModel.awaitState { it.activeFilter is ArticleFilter.ByFeed }
+        assertTrue(byFeed.selectedTagIds.isEmpty())
+    }
+
+    @Test
+    fun `a tag filter survives a refresh and the accordion toggles separately`() = runBlocking {
+        val feed = feedRepository.add("Tagged", "https://tagged.example.com/rss")
+        val tech = tagRepository.create("Tech")
+        tagRepository.setFeedTags(feed.id, setOf(tech.id))
+        database.articleDao().insertAll(
+            listOf(articleEntity(feedId = feed.id, link = "https://tagged.example.com/one", publishedAt = NOW)),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing }
+        viewModel.toggleTag(tech.id)
+        viewModel.awaitState { it.activeFilter is ArticleFilter.ByTags }
+
+        viewModel.toggleTagsExpanded()
+        assertTrue(viewModel.awaitState { it.tagsExpanded }.tagsExpanded)
+        viewModel.refresh()
+
+        val state = viewModel.awaitState { !it.isRefreshing }
+        assertTrue(state.activeFilter is ArticleFilter.ByTags)
+        assertTrue(state.tagsExpanded)
     }
 
     private fun articleItem(id: Long, feedId: Long) = ArticleListItem(

@@ -62,6 +62,16 @@
     <string name="navigation_menu_collapsed">Menu de navegação recolhido</string>
     <string name="action_open_feeds">Feeds</string>
     <string name="action_filter_by_feed">Filtrar por feed</string>
+    <string name="action_filter_by_tags">Filtrar por tags</string>
+    <string name="tag_filter_expanded">Filtro de tags expandido</string>
+    <string name="tag_filter_collapsed">Filtro de tags recolhido</string>
+    <plurals name="filter_active_tags">
+        <item quantity="one">Filtrando por %1$d tag</item>
+        <item quantity="other">Filtrando por %1$d tags</item>
+    </plurals>
+    <string name="tag_filter_empty">Nenhuma tag ainda</string>
+    <string name="filter_tag_empty_title">Nenhum artigo com essas tags</string>
+    <string name="filter_tag_empty_description">Nenhum feed com todas as tags selecionadas tem artigos dos últimos 7 dias.</string>
     <string name="filter_all_articles">Todos os artigos</string>
     <plurals name="filter_unread_count">
         <item quantity="one">%1$d não lido</item>

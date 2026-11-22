@@ -5,7 +5,9 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.Junction
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 
 /**
  * A global tag. The case-insensitive name index makes "Tech" and "tech" the
@@ -141,8 +143,22 @@ data class PlaybackPositionEntity(
     val updatedAt: Long,
 )
 
-/** Read model for the combined article list: the article plus its feed name. */
+/**
+ * Read model for the combined article list: the article, its feed name, and
+ * the tags attached to that feed. The relation is re-queried when either
+ * `tags` or `feed_tags` changes, so the filter stays in step with edits.
+ */
 data class ArticleWithFeedEntity(
     @Embedded val article: ArticleEntity,
     val feedName: String,
+    @Relation(
+        parentColumn = "feedId",
+        entityColumn = "id",
+        associateBy = Junction(
+            value = FeedTagEntity::class,
+            parentColumn = "feedId",
+            entityColumn = "tagId",
+        ),
+    )
+    val tags: List<TagEntity> = emptyList(),
 )
