@@ -420,6 +420,32 @@ class ArticleListViewModelTest {
     }
 
     @Test
+    fun `assigning tags while observing updates the visible list`() = runBlocking {
+        val tagged = feedRepository.add("Tagged", "https://tagged.example.com/rss")
+        val plain = feedRepository.add("Plain", "https://plain.example.com/rss")
+        val tech = tagRepository.create("Tech")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = tagged.id, link = "https://tagged.example.com/one", publishedAt = NOW),
+                articleEntity(feedId = plain.id, link = "https://plain.example.com/one", publishedAt = NOW),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+        viewModel.toggleTag(tech.id)
+        assertTrue(viewModel.awaitState { it.activeFilter is ArticleFilter.ByTags }.articles.isEmpty())
+
+        tagRepository.setFeedTags(tagged.id, setOf(tech.id))
+
+        val filtered = viewModel.awaitState { it.articles.size == 1 }
+        assertEquals(tagged.id, filtered.articles.single().article.feedId)
+        assertEquals(
+            listOf(tech),
+            filtered.allArticles.first { it.article.feedId == tagged.id }.tags,
+        )
+    }
+
+    @Test
     fun `several selected tags combine as AND`() = runBlocking {
         val both = feedRepository.add("Both", "https://both.example.com/rss")
         val techOnly = feedRepository.add("Tech", "https://tech.example.com/rss")

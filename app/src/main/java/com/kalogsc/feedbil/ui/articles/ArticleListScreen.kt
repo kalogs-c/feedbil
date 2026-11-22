@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -90,7 +89,7 @@ import com.kalogsc.feedbil.ui.common.ArticleUnreadCounts
 import com.kalogsc.feedbil.ui.common.countUnreadArticles
 import com.kalogsc.feedbil.ui.common.groupArticlesByDate
 import com.kalogsc.feedbil.ui.common.formatDateTime
-import com.kalogsc.feedbil.ui.common.TagChip
+import com.kalogsc.feedbil.ui.common.TagChipGrid
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -448,18 +447,11 @@ private fun TagFilterPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                tags.forEach { tag ->
-                    TagChip(
-                        tag = tag,
-                        selected = tag.id in selectedTagIds,
-                        onClick = { onToggleTag(tag.id) },
-                    )
-                }
-            }
+            TagChipGrid(
+                tags = tags,
+                selectedIds = selectedTagIds,
+                onToggle = onToggleTag,
+            )
         }
     }
 }
