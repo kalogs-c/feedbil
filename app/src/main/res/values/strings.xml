@@ -31,6 +31,15 @@
     <string name="feed_form_saving">Salvando…</string>
     <string name="feed_form_loading">Carregando feed…</string>
 
+    <!-- Tags -->
+    <string name="tag_picker_label">Tags</string>
+    <string name="tag_search_label">Buscar tag</string>
+    <string name="tag_add">Adicionar tag</string>
+    <string name="tag_name_blank">Informe um nome para a tag.</string>
+    <string name="tag_name_too_long">Use no máximo %1$d caracteres.</string>
+    <string name="tag_selected">Selecionada</string>
+    <string name="tag_not_selected">Não selecionada</string>
+
     <!-- Validation and network errors -->
     <string name="error_name_blank">Informe um nome para o feed.</string>
     <string name="error_name_too_long">Use no máximo %1$d caracteres.</string>

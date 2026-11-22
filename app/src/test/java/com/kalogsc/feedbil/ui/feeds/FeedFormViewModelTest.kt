@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.ui.feeds
 import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.FeedRepository
+import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.testContext
@@ -10,6 +11,7 @@ import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.rssItem
 import com.kalogsc.feedbil.domain.FeedInputError
 import com.kalogsc.feedbil.domain.FeedInputValidator
+import com.kalogsc.feedbil.domain.TagInputError
 import com.kalogsc.feedbil.domain.model.Feed
 import com.prof18.rssparser.exception.HttpException
 import com.prof18.rssparser.exception.RssParsingException
@@ -38,6 +40,7 @@ class FeedFormViewModelTest {
     private val database: FeedbilDatabase = createInMemoryDatabase(testContext())
     private val repository = FeedRepository(database.feedDao()) { ADDED_AT }
     private val articleRepository = ArticleRepository(database) { ADDED_AT }
+    private val tagRepository = TagRepository(database, kotlin.random.Random(7))
 
     private val fetchedUrls = mutableListOf<String>()
     private var fetchOutcome: () -> RssChannel = { channel() }
@@ -50,6 +53,7 @@ class FeedFormViewModelTest {
         FeedFormViewModel(
             feedRepository = repository,
             articleRepository = articleRepository,
+            tagRepository = tagRepository,
             feedFetcher = fetcher,
             feedId = feedId,
             clock = { ADDED_AT },
@@ -401,6 +405,95 @@ class FeedFormViewModelTest {
 
         assertTrue(fetchedUrls.isEmpty())
         assertFalse(viewModel.onBack())
+    }
+
+    @Test
+    fun `adding a tag from the search field creates selects and clears the query`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+
+        viewModel.onTagSearchChange("  Tech ")
+        viewModel.onAddTag()
+
+        val state = viewModel.awaitState { it.availableTags.any { tag -> tag.name == "Tech" } }
+        assertEquals("", state.tagSearch)
+        assertNull(state.tagError)
+        assertEquals(1, state.selectedTagIds.size)
+        assertEquals("Tech", tagRepository.getAll().single().name)
+    }
+
+    @Test
+    fun `adding an existing name with different case selects the same tag`() = runBlocking {
+        val existing = tagRepository.create("Tech")
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+
+        viewModel.onTagSearchChange("tech")
+        viewModel.onAddTag()
+
+        val state = viewModel.awaitState { existing.id in it.selectedTagIds }
+        assertEquals(1, state.availableTags.size)
+        assertEquals(1, tagRepository.getAll().size)
+    }
+
+    @Test
+    fun `a blank tag name is reported without creating anything`() = runBlocking {
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+
+        viewModel.onTagSearchChange("   ")
+        viewModel.onAddTag()
+
+        assertEquals(TagInputError.BLANK_NAME, viewModel.uiState.value.tagError)
+        assertTrue(tagRepository.getAll().isEmpty())
+    }
+
+    @Test
+    fun `toggling a tag changes the selection`() = runBlocking {
+        val tag = tagRepository.create("News")
+        val viewModel = viewModel()
+        viewModel.awaitState { it.availableTags.any { it.id == tag.id } }
+
+        viewModel.onToggleTag(tag.id)
+        assertTrue(tag.id in viewModel.uiState.value.selectedTagIds)
+
+        viewModel.onToggleTag(tag.id)
+        assertTrue(viewModel.uiState.value.selectedTagIds.isEmpty())
+    }
+
+    @Test
+    fun `selected tags are stored with a new feed`() = runBlocking {
+        val tag = tagRepository.create("Tech")
+        val viewModel = viewModel()
+        viewModel.advanceToNameStep()
+        viewModel.awaitState { it.availableTags.any { it.id == tag.id } }
+
+        viewModel.onToggleTag(tag.id)
+        viewModel.save()
+        viewModel.awaitState { it.saved }
+
+        val feed = repository.getAll().single()
+        assertEquals(listOf(tag), tagRepository.getByFeed(feed.id))
+    }
+
+    @Test
+    fun `editing loads the feed's tags and stores the new selection`() = runBlocking {
+        val feed = repository.add("Name", EXISTING_URL)
+        val tech = tagRepository.create("Tech")
+        val news = tagRepository.create("News")
+        tagRepository.setFeedTags(feed.id, setOf(tech.id))
+        val viewModel = viewModel(feed.id)
+        val loaded = viewModel.awaitState {
+            !it.isLoadingFeed && it.availableTags.size == 2
+        }
+        assertEquals(setOf(tech.id), loaded.selectedTagIds)
+
+        viewModel.onToggleTag(tech.id)
+        viewModel.onToggleTag(news.id)
+        viewModel.save()
+        viewModel.awaitState { it.saved }
+
+        assertEquals(listOf(news), tagRepository.getByFeed(feed.id))
     }
 
     private suspend fun FeedFormViewModel.advanceToNameStep(url: String = VALID_URL): FeedFormUiState {

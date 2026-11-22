@@ -52,3 +52,11 @@ val OledInverseSurface = OledOnSurface
 val OledInverseOnSurface = OledSurfaceVariant
 val OledSurfaceTint = OledPrimary
 val OledScrim = OledBackground
+
+/** Parses a stored `#RRGGBB` tag colour; invalid values have no colour. */
+fun tagColorFromHex(hex: String): Color? {
+    val rgb = hex.removePrefix("#")
+    if (rgb.length != 6) return null
+    val value = rgb.toULongOrNull(16) ?: return null
+    return Color(0xFF000000UL or value)
+}

@@ -2,9 +2,12 @@ package com.kalogsc.feedbil.ui.feeds
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,7 +56,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.FeedInputError
 import com.kalogsc.feedbil.domain.FeedInputValidator
+import com.kalogsc.feedbil.domain.TagInputError
+import com.kalogsc.feedbil.domain.TagInputValidator
+import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import com.kalogsc.feedbil.ui.theme.tagColorFromHex
 
 @Composable
 fun FeedFormRoute(
@@ -79,6 +88,9 @@ fun FeedFormRoute(
         onNext = viewModel::onNext,
         onSave = viewModel::save,
         onBack = { if (!viewModel.onBack()) onBack() },
+        onTagSearchChange = viewModel::onTagSearchChange,
+        onAddTag = viewModel::onAddTag,
+        onToggleTag = viewModel::onToggleTag,
     )
 }
 
@@ -91,6 +103,9 @@ fun FeedFormScreen(
     onNext: () -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
+    onTagSearchChange: (String) -> Unit = {},
+    onAddTag: () -> Unit = {},
+    onToggleTag: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -126,6 +141,9 @@ fun FeedFormScreen(
                 onNameChange = onNameChange,
                 onUrlChange = onUrlChange,
                 onSave = onSave,
+                onTagSearchChange = onTagSearchChange,
+                onAddTag = onAddTag,
+                onToggleTag = onToggleTag,
                 modifier = contentModifier,
             )
             state.step == FeedFormStep.URL -> UrlStep(
@@ -138,6 +156,9 @@ fun FeedFormScreen(
                 state = state,
                 onNameChange = onNameChange,
                 onSave = onSave,
+                onTagSearchChange = onTagSearchChange,
+                onAddTag = onAddTag,
+                onToggleTag = onToggleTag,
                 modifier = contentModifier,
             )
         }
@@ -227,6 +248,9 @@ private fun NameStep(
     state: FeedFormUiState,
     onNameChange: (String) -> Unit,
     onSave: () -> Unit,
+    onTagSearchChange: (String) -> Unit,
+    onAddTag: () -> Unit,
+    onToggleTag: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -234,6 +258,19 @@ private fun NameStep(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
+        TagPicker(
+            tags = state.availableTags,
+            selectedIds = state.selectedTagIds,
+            search = state.tagSearch,
+            error = state.tagError,
+            enabled = !state.isSaving,
+            onSearchChange = onTagSearchChange,
+            onAdd = onAddTag,
+            onToggle = onToggleTag,
+        )
+
+        Spacer(Modifier.height(16.dp))
+
         FeedNameField(
             value = state.name,
             error = state.nameError,
@@ -254,6 +291,9 @@ private fun EditFeedFields(
     onNameChange: (String) -> Unit,
     onUrlChange: (String) -> Unit,
     onSave: () -> Unit,
+    onTagSearchChange: (String) -> Unit,
+    onAddTag: () -> Unit,
+    onToggleTag: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -261,6 +301,19 @@ private fun EditFeedFields(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
+        TagPicker(
+            tags = state.availableTags,
+            selectedIds = state.selectedTagIds,
+            search = state.tagSearch,
+            error = state.tagError,
+            enabled = !state.isSaving,
+            onSearchChange = onTagSearchChange,
+            onAdd = onAddTag,
+            onToggle = onToggleTag,
+        )
+
+        Spacer(Modifier.height(16.dp))
+
         FeedNameField(
             value = state.name,
             error = state.nameError,
@@ -309,6 +362,120 @@ private fun SaveFooter(
             text = submitErrorText(error),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/** Tag search/add row followed by the tags that match the current query. */
+@Composable
+private fun TagPicker(
+    tags: List<Tag>,
+    selectedIds: Set<Long>,
+    search: String,
+    error: TagInputError?,
+    enabled: Boolean,
+    onSearchChange: (String) -> Unit,
+    onAdd: () -> Unit,
+    onToggle: (Long) -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.tag_picker_label),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    Spacer(Modifier.height(8.dp))
+
+    val errorText = when (error) {
+        TagInputError.BLANK_NAME -> stringResource(R.string.tag_name_blank)
+        TagInputError.NAME_TOO_LONG -> stringResource(
+            R.string.tag_name_too_long,
+            TagInputValidator.MAX_NAME_LENGTH,
+        )
+        null -> null
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = search,
+            onValueChange = onSearchChange,
+            modifier = Modifier.weight(1f),
+            label = { Text(stringResource(R.string.tag_search_label)) },
+            singleLine = true,
+            enabled = enabled,
+            isError = error != null,
+            supportingText = errorText?.let { { Text(it) } },
+        )
+        Spacer(Modifier.width(8.dp))
+        val addLabel = stringResource(R.string.tag_add)
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onAdd)
+                .semantics { contentDescription = addLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+
+    val query = search.trim()
+    val visible = tags.filter { it.name.contains(query, ignoreCase = true) }
+    if (visible.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            visible.sortedBy { it.name.lowercase() }.forEach { tag ->
+                TagChip(
+                    tag = tag,
+                    selected = tag.id in selectedIds,
+                    enabled = enabled,
+                    onClick = { onToggle(tag.id) },
+                )
+            }
+        }
+    }
+}
+
+/** Pill with the tag's colour dot and name; primary-filled when selected. */
+@Composable
+private fun TagChip(
+    tag: Tag,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val stateLabel = stringResource(
+        if (selected) R.string.tag_selected else R.string.tag_not_selected,
+    )
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .height(36.dp)
+            .clip(CircleShape)
+            .background(if (selected) colors.primary else colors.surfaceContainerLow)
+            .border(1.dp, if (selected) colors.primary else colors.outline, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { stateDescription = stateLabel }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(tagColorFromHex(tag.colorHex) ?: colors.outline),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = tag.name,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (selected) colors.onPrimary else colors.onSurface,
         )
     }
 }

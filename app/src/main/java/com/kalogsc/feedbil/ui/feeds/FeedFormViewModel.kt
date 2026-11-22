@@ -5,12 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.DuplicateFeedUrlException
 import com.kalogsc.feedbil.data.FeedRepository
+import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.remote.FeedArticleMapper
 import com.kalogsc.feedbil.data.remote.FeedFetchResult
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.domain.FeedInputError
 import com.kalogsc.feedbil.domain.FeedInputValidator
+import com.kalogsc.feedbil.domain.TagInputError
+import com.kalogsc.feedbil.domain.TagInputValidator
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.domain.model.Tag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +53,11 @@ data class FeedFormUiState(
     val urlError: FeedInputError? = null,
     val submitError: FeedSubmitError? = null,
     val saved: Boolean = false,
+    /** All tags available for selection, including any created in this form. */
+    val availableTags: List<Tag> = emptyList(),
+    val selectedTagIds: Set<Long> = emptySet(),
+    val tagSearch: String = "",
+    val tagError: TagInputError? = null,
 )
 
 /**
@@ -61,6 +70,7 @@ data class FeedFormUiState(
 class FeedFormViewModel(
     private val feedRepository: FeedRepository,
     private val articleRepository: ArticleRepository,
+    private val tagRepository: TagRepository,
     private val feedFetcher: FeedFetcher,
     private val feedId: Long = Feed.UNSAVED_ID,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -81,8 +91,65 @@ class FeedFormViewModel(
     private var verifiedUrl: String? = null
 
     init {
-        if (!isNew) {
-            viewModelScope.launch { loadFeed() }
+        viewModelScope.launch {
+            val tags = try {
+                tagRepository.getAll()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                emptyList()
+            }
+            _uiState.update { it.copy(availableTags = tags) }
+            if (!isNew) loadFeed()
+        }
+    }
+
+    /** Live search is local: the picker filters the tags already observed. */
+    fun onTagSearchChange(value: String) {
+        _uiState.update { it.copy(tagSearch = value, tagError = null) }
+    }
+
+    fun onToggleTag(tagId: Long) {
+        _uiState.update { state ->
+            val selected = state.selectedTagIds
+            state.copy(
+                selectedTagIds = if (tagId in selected) selected - tagId else selected + tagId,
+            )
+        }
+    }
+
+    /**
+     * Creates a tag from the search text and selects it. If a tag with that
+     * name already exists (ignoring case), the repository returns it instead.
+     */
+    fun onAddTag() {
+        val state = _uiState.value
+        val error = TagInputValidator.nameError(state.tagSearch)
+        if (error != null) {
+            _uiState.update { it.copy(tagError = error) }
+            return
+        }
+        viewModelScope.launch {
+            val tag = try {
+                tagRepository.create(state.tagSearch)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // A failed tag write keeps the rest of the form usable.
+                return@launch
+            }
+            _uiState.update { current ->
+                current.copy(
+                    availableTags = if (current.availableTags.any { it.id == tag.id }) {
+                        current.availableTags
+                    } else {
+                        current.availableTags + tag
+                    },
+                    selectedTagIds = current.selectedTagIds + tag.id,
+                    tagSearch = "",
+                    tagError = null,
+                )
+            }
         }
     }
 
@@ -228,6 +295,13 @@ class FeedFormViewModel(
                     return@launch
                 }
                 fetched?.let { storeInitialArticles(storedFeedId, it) }
+                try {
+                    tagRepository.setFeedTags(storedFeedId, state.selectedTagIds)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    // The feed stays saved; the tag selection can be edited later.
+                }
                 _uiState.update { it.copy(isSaving = false, saved = true) }
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -259,8 +333,14 @@ class FeedFormViewModel(
                 return
             }
             storedUrl = feed.url
+            val selectedTags = tagRepository.getByFeed(feedId).map { it.id }.toSet()
             _uiState.update {
-                it.copy(isLoadingFeed = false, name = feed.name, url = feed.url)
+                it.copy(
+                    isLoadingFeed = false,
+                    name = feed.name,
+                    url = feed.url,
+                    selectedTagIds = selectedTags,
+                )
             }
         } catch (cancellation: CancellationException) {
             throw cancellation

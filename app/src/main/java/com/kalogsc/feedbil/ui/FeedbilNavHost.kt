@@ -128,6 +128,7 @@ fun FeedbilNavHost(
                 FeedFormViewModel(
                     feedRepository = container.feedRepository,
                     articleRepository = container.articleRepository,
+                    tagRepository = container.tagRepository,
                     feedFetcher = container.feedFetcher,
                     feedId = feedId,
                 )

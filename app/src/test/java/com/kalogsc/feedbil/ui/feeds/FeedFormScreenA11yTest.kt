@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.ui.feeds
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -9,7 +10,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.FeedInputError
+import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.appString
+import com.kalogsc.feedbil.ui.hasStateDescription
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -154,6 +157,62 @@ class FeedFormScreenA11yTest {
         assertEquals(1, backCalls)
     }
 
+    @Test
+    fun tagChipsShowNamesAndSelectedState() {
+        render(
+            FeedFormUiState(
+                step = FeedFormStep.NAME,
+                availableTags = listOf(tag(1, "Tech")),
+                selectedTagIds = setOf(1L),
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.tag_picker_label)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Tech").assertIsDisplayed()
+        composeTestRule.onNode(hasStateDescription(appString(R.string.tag_selected)))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun tagSearchFiltersTheVisibleChips() {
+        render(
+            FeedFormUiState(
+                step = FeedFormStep.NAME,
+                availableTags = listOf(tag(1, "Tech"), tag(2, "News")),
+                tagSearch = "new",
+            ),
+        )
+
+        composeTestRule.onNodeWithText("News").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Tech").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun addButtonAndChipReportTheirActions() {
+        var added = 0
+        var toggled: Long? = null
+        render(
+            FeedFormUiState(
+                step = FeedFormStep.NAME,
+                availableTags = listOf(tag(1, "Tech")),
+            ),
+            onAddTag = { added++ },
+            onToggleTag = { toggled = it },
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.tag_add)).performClick()
+        composeTestRule.onNodeWithText("Tech").performClick()
+
+        assertEquals(1, added)
+        assertEquals(1L, toggled)
+    }
+
+    private fun tag(id: Long, name: String) = Tag(
+        id = id,
+        name = name,
+        colorHex = "#EF767A",
+    )
+
     private fun render(
         state: FeedFormUiState,
         onNameChange: (String) -> Unit = {},
@@ -161,6 +220,9 @@ class FeedFormScreenA11yTest {
         onNext: () -> Unit = {},
         onSave: () -> Unit = {},
         onBack: () -> Unit = {},
+        onTagSearchChange: (String) -> Unit = {},
+        onAddTag: () -> Unit = {},
+        onToggleTag: (Long) -> Unit = {},
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
@@ -171,6 +233,9 @@ class FeedFormScreenA11yTest {
                     onNext = onNext,
                     onSave = onSave,
                     onBack = onBack,
+                    onTagSearchChange = onTagSearchChange,
+                    onAddTag = onAddTag,
+                    onToggleTag = onToggleTag,
                 )
             }
         }
