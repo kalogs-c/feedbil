@@ -214,7 +214,8 @@ issues only; it is not a roadmap. Update it as milestones complete.
   are not cached by the app, so playback always needs a network connection.
 - The article-list feed filter is session-only: it is not saved, so it resets
   when the article-list ViewModel is recreated. Only one criterion can be
-  active at a time; tags and combined filters are not implemented yet. The
+  active at a time: tag and feed filters replace each other rather than
+  combining. The
   drawer lists every saved feed, including feeds with no retained articles.
   Its unread badges count only retained articles and hide zero counts.
   The 80% width overrides Material 3's default 360 dp sheet cap, so on very
@@ -226,3 +227,20 @@ issues only; it is not a roadmap. Update it as milestones complete.
   button show "Mostrar todos" and do the same thing. The duplicate is
   intentional for now (the banner stays visible in every filtered state);
   TalkBack announces two identically named buttons.
+- The article-list tag filter is session-only, like the feed filter: the
+  accordion state and selected tags reset when the article-list ViewModel is
+  recreated. Several tags combine with AND against each article's feed; a feed
+  must carry every selected tag. There is no OR mode and no way to combine a
+  tag with a feed filter.
+- Creating a tag writes it to the global registry immediately, so abandoning
+  the feed form leaves an unused tag that still appears in the picker. There is
+  no screen to rename, recolour, or delete tags yet.
+- Tag colours are picked randomly from a fixed eight-colour palette. Colours
+  are reused once every palette entry is taken, so two tags can share a dot
+  colour; the colour cannot be chosen or changed by the user.
+- If storing a feed's tag assignments fails during save, the failure is
+  silent: the feed is saved without its tags rather than reporting an error.
+  The selection can be edited and saved again later.
+- Tag picker chips and the article-list accordion are covered by Robolectric
+  Compose semantics tests, but chip sizing, wrapping, the filter icon and
+  TalkBack behaviour still need a manual device check.

@@ -889,6 +889,27 @@ and its picker. No storage, DAO, or schema change was needed. The three-dot
 assembles. Manual device verification of the drawer gesture, banner, and
 TalkBack is pending. Decision and alternatives: `DECISIONS.md`.
 
+### Post-MVP — tags and tag filtering (2026-11-22)
+
+Tags are global labels with a name and a randomly assigned colour from a fixed
+palette (excluding black and the primary mint). Adding or editing a feed now
+shows a tag picker above the name field: a live-search input with an add button
+and pill chips (colour dot, border, primary fill when selected). Creating a tag
+that already exists — ignoring case — selects the existing one instead.
+Assignments are stored in Room schema v6 (`tags` and `feed_tags`), so they
+survive restarts and cascades with feed deletion.
+
+The article list has a filter icon to the right of refresh — refresh is kept —
+that toggles an accordion of tag chips below the top bar. Selecting several tags
+combines them with AND; the first tag press cancels a feed filter, and selecting
+a feed in the drawer clears the tag selection. The tag filter, its selection,
+and the accordion state are session-only, like the feed filter. A banner shows
+the active tag count and a tag-specific empty state is shown when nothing
+matches. All 422 JVM tests pass and both debug and release APKs assemble;
+manual device verification of the picker, accordion, chip layout and TalkBack
+is pending. Decisions, alternatives, and limitations: `DECISIONS.md`,
+`LIMITATIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
@@ -924,14 +945,17 @@ regeneration — see the 2026-11-21 sparkles-icon entry above.
 
 **Tags, filtering, and search**
 
-- Create tags and assign them to feeds. Tags are name-only.
-- Show a tag picker below the feed form when adding a feed; selecting a name
-  creates the tag if it does not exist yet.
-- Replace the refresh button with a filter control that opens an accordion to
-  filter by one or more tags.
+- ~~Create tags and assign them to feeds. Tags are name-only.~~ Implemented with
+  a colour as well — see the 2026-11-22 tags entry above.
+- ~~Show a tag picker below the feed form when adding a feed; selecting a name
+  creates the tag if it does not exist yet.~~ Implemented — see the 2026-11-22
+  tags entry above (picker above the name field, also available when editing).
+- ~~Replace the refresh button with a filter control that opens an accordion to
+  filter by one or more tags.~~ Implemented — see the 2026-11-22 tags entry above
+  (a new button beside refresh, which is kept).
 - ~~Filter articles by a specific feed.~~ Implemented — see the 2026-11-22
   post-MVP entry above (hamburger filter drawer, clear-filter banner, `ArticleFilter`).
-  Session-only; tags filtering remains a separate proposal.
+  Session-only; tags filtering is implemented separately.
 - Search posts.
 
 **Background work, audio, and on-device discovery**
