@@ -41,10 +41,10 @@ class TagRepository(
      * the palette. A concurrent create that loses the name race re-reads the
      * winner instead of showing an error.
      */
-    suspend fun create(rawName: String): Tag {
+    suspend fun create(rawName: String): Tag = database.withTransaction {
         check(TagInputValidator.nameError(rawName) == null) { "Invalid tag name" }
         val name = rawName.trim()
-        tagDao.findByName(name)?.let { return it.toDomain() }
+        tagDao.findByName(name)?.let { return@withTransaction it.toDomain() }
 
         val usedColors = tagDao.getAll().map { it.color }.toSet()
         val unused = TAG_COLOR_PALETTE.filter { it !in usedColors }
@@ -52,7 +52,7 @@ class TagRepository(
         val color = candidates[random.nextInt(candidates.size)]
 
         val id = tagDao.insert(TagEntity(name = name, color = color))
-        return if (id != -1L) {
+        if (id != -1L) {
             Tag(id = id, name = name, colorHex = color)
         } else {
             tagDao.findByName(name)!!.toDomain()
@@ -66,7 +66,6 @@ class TagRepository(
             val existingIds = tagDao.getAll().map { it.id }.toSet()
             val links = tagIds
                 .filter { it in existingIds }
-                .distinct()
                 .map { FeedTagEntity(feedId = feedId, tagId = it) }
             if (links.isNotEmpty()) tagDao.insertFeedTags(links)
         }

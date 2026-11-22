@@ -7,13 +7,13 @@ import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.FeedRefreshService
 import com.kalogsc.feedbil.data.FeedRepository
+import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.MIGRATION_1_2
 import com.kalogsc.feedbil.data.local.MIGRATION_2_3
 import com.kalogsc.feedbil.data.local.MIGRATION_3_4
 import com.kalogsc.feedbil.data.local.MIGRATION_4_5
 import com.kalogsc.feedbil.data.local.MIGRATION_5_6
-import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.remote.FeedDownloader
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp

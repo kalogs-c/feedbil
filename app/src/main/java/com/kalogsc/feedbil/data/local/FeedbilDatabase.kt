@@ -5,9 +5,9 @@ import androidx.room.RoomDatabase
 import com.kalogsc.feedbil.data.local.entity.ArticleEntity
 import com.kalogsc.feedbil.data.local.entity.ChapterEntity
 import com.kalogsc.feedbil.data.local.entity.FeedEntity
+import com.kalogsc.feedbil.data.local.entity.FeedTagEntity
 import com.kalogsc.feedbil.data.local.entity.PlaybackPositionEntity
 import com.kalogsc.feedbil.data.local.entity.TagEntity
-import com.kalogsc.feedbil.data.local.entity.FeedTagEntity
 
 /**
  * Local-only database. There is intentionally no destructive fallback: a schema

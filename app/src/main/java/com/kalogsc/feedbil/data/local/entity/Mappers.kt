@@ -31,12 +31,6 @@ fun TagEntity.toDomain(): Tag = Tag(
     colorHex = color,
 )
 
-fun Tag.toEntity(): TagEntity = TagEntity(
-    id = id,
-    name = name,
-    color = colorHex,
-)
-
 fun ArticleEntity.toDomain(): Article = Article(
     id = id,
     feedId = feedId,
