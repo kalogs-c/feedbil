@@ -48,17 +48,19 @@ fun ArticleBlock.plainText(): String = when (this) {
 /**
  * Turns the HTML supplied by a feed into Compose text, image and table blocks.
  *
- * Feed content is untrusted: scripts, styles, iframes and every non-http(s)
- * URL are dropped. Only a small set of formatting tags is kept. The parser is
- * deliberately forgiving — malformed markup produces less formatting, never
- * an exception, and never discards the rest of the article — and has no
- * Android dependency so it can be tested on the JVM.
+ * Feed content is untrusted: scripts, styles, HTML comments, iframes and every
+ * non-http(s) URL are dropped. Only a small set of formatting tags is kept.
+ * The parser is deliberately forgiving — malformed markup produces less
+ * formatting, never an exception, and never discards the rest of the article —
+ * and has no Android dependency so it can be tested on the JVM.
  */
 object ArticleContentFormatter {
 
     private const val MAX_HTML_CHARS = 200_000
     private const val MAX_TABLE_ROWS = 50
     private const val MAX_TABLE_COLUMNS = 20
+    private const val COMMENT_START = "<!--"
+    private const val COMMENT_END = "-->"
 
     /** The structured block currently receiving text, if any. */
     private sealed interface ActiveBlock {
@@ -100,7 +102,10 @@ object ArticleContentFormatter {
     fun parse(html: String?, timestampsClickable: Boolean = false): List<ArticleBlock> {
         if (html.isNullOrBlank()) return emptyList()
 
-        val source = html.take(MAX_HTML_CHARS)
+        // Remove comments from the full HTML before truncating: a comment may
+        // contain a fake closing tag for a skipped element, or straddle the
+        // cap. Comment detection inside the loop would miss both cases.
+        val source = stripComments(html).take(MAX_HTML_CHARS)
         val blocks = mutableListOf<ArticleBlock>()
         var paragraph = Paragraph()
         var table: TableBuilder? = null
@@ -346,6 +351,30 @@ object ArticleContentFormatter {
         if (rawTag.trimEnd().endsWith("/")) return start
         val close = skippedCloseTags.getValue(name).find(source, start) ?: return start
         return close.range.last + 1
+    }
+
+    /**
+     * Removes complete comments from the whole source before it is capped.
+     * A linear scan is deliberate: a lazy DOTALL regex backtracks once per
+     * unterminated `<!--`, which is quadratic on hostile feeds and runs on the
+     * UI thread. Unterminated markers are left for the main loop, which degrades
+     * them to plain text without hiding the rest of the article.
+     */
+    private fun stripComments(html: String): String {
+        val cleaned = StringBuilder(html.length)
+        var copied = 0
+        var search = 0
+        while (true) {
+            val start = html.indexOf(COMMENT_START, search)
+            if (start < 0) break
+            val end = html.indexOf(COMMENT_END, start + COMMENT_START.length)
+            if (end < 0) break
+            cleaned.append(html, copied, start)
+            copied = end + COMMENT_END.length
+            search = copied
+        }
+        if (copied == 0) return html
+        return cleaned.append(html, copied, html.length).toString()
     }
 
     /** Finds the `>` that closes a tag, ignoring `>` inside quoted attributes. */

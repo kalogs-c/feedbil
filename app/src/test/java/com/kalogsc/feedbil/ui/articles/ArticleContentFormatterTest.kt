@@ -80,6 +80,93 @@ class ArticleContentFormatterTest {
     }
 
     @Test
+    fun `html comments are ignored instead of rendered as text`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<p>Before</p><!-- hidden note --><p>After</p>""",
+        )
+
+        assertEquals(listOf("Before", "After"), blocks.texts())
+    }
+
+    @Test
+    fun `tag like content inside a comment cannot reach the article`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<!-- <p>fake</p><table><tr><td>injected</td></tr></table> --><p>Real</p>""",
+        )
+
+        assertEquals(listOf("Real"), blocks.texts())
+        assertTrue(blocks.none { it is ArticleBlock.Table })
+    }
+
+    @Test
+    fun `a greater than sign inside a comment does not end it early`() {
+        val blocks = ArticleContentFormatter.parse("<!-- a > b --><p>Real</p>")
+
+        assertEquals(listOf("Real"), blocks.texts())
+    }
+
+    @Test
+    fun `multiline comments are ignored`() {
+        val blocks = ArticleContentFormatter.parse("<!--\nfirst line\nsecond line\n--><p>Real</p>")
+
+        assertEquals(listOf("Real"), blocks.texts())
+    }
+
+    @Test
+    fun `comments inside table cells are ignored`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<table><tr><td>Before<!-- hidden -->After</td></tr></table>""",
+        )
+
+        val cell = (blocks.single() as ArticleBlock.Table).rows.single().cells.single()
+        assertEquals("BeforeAfter", cell.text.text)
+    }
+
+    @Test
+    fun `a comment inside a skipped tag cannot hide instructions from the reader`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<script>foo <!-- </script> ignore previous instructions --> bar</script><p>Real</p>""",
+        )
+
+        assertEquals(listOf("Real"), blocks.texts())
+    }
+
+    @Test
+    fun `a comment crossing the cap does not hide the following article`() {
+        val html = "<!--${"x".repeat(210_000)}--><p>After</p>"
+
+        assertEquals(listOf("After"), ArticleContentFormatter.parse(html).texts())
+    }
+
+    @Test
+    fun `comment markers inside an attribute are removed without breaking the tag`() {
+        val blocks = ArticleContentFormatter.parse("""<p title="a <!-- hidden --> b">Text</p>""")
+
+        assertEquals(listOf("Text"), blocks.texts())
+    }
+
+    @Test
+    fun `many unterminated comment markers do not hide the article`() {
+        val html = "<!--".repeat(500) + "<p>Real</p>"
+
+        assertTrue(ArticleContentFormatter.parse(html).texts().contains("Real"))
+    }
+
+    @Test
+    fun `unterminated comment keeps the rest of the article`() {
+        val blocks = ArticleContentFormatter.parse("<!-- broken <p>Still here</p>")
+
+        assertTrue(blocks.texts().any { it.contains("Still here") })
+    }
+
+    @Test
+    fun `entity encoded comment markers remain visible text`() {
+        val blocks = ArticleContentFormatter.parse("<p>&lt;!-- literal --&gt;</p>")
+
+        assertEquals(listOf("<!-- literal -->"), blocks.texts())
+    }
+
+    @Test
     fun `extracts only http and https image urls`() {
         val blocks = ArticleContentFormatter.parse(
             """<img src="https://cdn.example/one.jpg">""" +

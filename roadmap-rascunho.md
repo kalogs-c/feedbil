@@ -3,6 +3,7 @@ Na pagina de artigos, mostrar "Feedbil" no lugar de "Artigos" no TopAppBar
 Quando chegar no final, mostrar que terminou as noticias
 O botão de recarregar pode sumir. Faz ele recarregar os artigos ao puxar a tela pra baixo.
 Deixar selecionar texto do artigo
+Ignorar comentarios do html
 
 --------
 

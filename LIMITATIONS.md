@@ -44,6 +44,10 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - If feed markup contains a skipped tag such as `<script>` or `<iframe>` with
   no closing tag, parsing continues after its opening tag, so that tag's body
   may be shown as plain text. It is never executed, but it can be noisy.
+- An HTML comment with no closing `-->` is left in the source and treated as
+  ordinary markup, so its body may be shown as plain text. A complete comment is
+  always removed before rendering or summarization, so it cannot inject markup
+  or hidden instructions.
 - The article detail screen has no instrumented UI tests; loading, read-state
   and formatting behavior is covered at the ViewModel and formatter level.
 - Adding a feed requires a network fetch that proves the URL is a

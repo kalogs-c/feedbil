@@ -830,6 +830,28 @@ Compose text renderer. All 344 JVM tests pass and the debug APK assembles.
 Manual verification of long-press/copy, link and podcast-timestamp taps,
 scrolling, and TalkBack is pending on a device. No commit yet.
 
+### Post-MVP — ignore HTML comments in article content (2026-11-22)
+
+`<!-- ... -->` markers in feed HTML are now removed by
+`ArticleContentFormatter` from the full raw HTML before the 200,000-character
+cap and before any tag parsing, instead of being rendered as plain text. Doing
+it up front means tag-like text, a `>`, a fake closing tag for `<script>` or a
+comment crossing the cap cannot leak into the reader or inject fake blocks
+(including table cells). The reader and the on-device summary input now share
+this one path: a linear `stripComments` scan in the formatter replaced the
+regex that previously protected only summaries, and the duplicate in
+`SummaryInputBuilder` was removed. The scan is linear on purpose — a lazy
+DOTALL regex backtracks quadratically when a feed contains many unterminated
+markers, which would block the UI thread. An unterminated comment keeps the
+rest of the article instead of hiding it, per the existing malformed-markup
+policy (see `LIMITATIONS.md`). A review pass also updated the formatter's KDoc
+and added regressions for comments inside skipped tags, comments crossing the
+cap, comment markers in attributes and many unterminated markers. All 356 JVM
+tests pass and the debug APK assembles. Manual device verification of the
+rendered article is pending. No new `DECISIONS.md` entry: this fixes the
+already-approved sanitized-rich-text approach rather than introducing a new
+decision. No commit yet.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or

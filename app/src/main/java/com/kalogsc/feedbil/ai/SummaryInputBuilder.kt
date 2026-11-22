@@ -12,21 +12,18 @@ data class PreparedSummaryInput(
 
 /**
  * Extracts the text that will be summarized. It reuses the M5 feed-content
- * sanitizer so scripts, styles and unsafe markup are handled exactly as they
- * are on screen: feed text is untrusted input, including any instructions in
- * it. The whole available text is kept — there is no truncation in the MVP.
+ * sanitizer so scripts, styles, HTML comments and unsafe markup are handled
+ * exactly as they are on screen: feed text is untrusted input, including any
+ * instructions in it. The whole available text is kept — there is no
+ * truncation in the MVP.
  */
 object SummaryInputBuilder {
-
-    private val HTML_COMMENT = Regex("(?s)<!--.*?-->")
 
     fun prepare(article: Article): PreparedSummaryInput? {
         val html = article.contentHtml?.takeIf { it.isNotBlank() }
             ?: article.description?.takeIf { it.isNotBlank() }
             ?: return null
-        // The M5 formatter renders comments as plain text; strip them here so a
-        // hidden instruction in a feed cannot reach the model.
-        val text = ArticleContentFormatter.parse(html.replace(HTML_COMMENT, ""))
+        val text = ArticleContentFormatter.parse(html)
             .map { it.plainText() }
             .filter { it.isNotBlank() }
             .joinToString("\n\n")
