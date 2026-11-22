@@ -57,6 +57,8 @@ val OledScrim = OledBackground
 fun tagColorFromHex(hex: String): Color? {
     val rgb = hex.removePrefix("#")
     if (rgb.length != 6) return null
-    val value = rgb.toULongOrNull(16) ?: return null
-    return Color(0xFF000000UL or value)
+    val value = rgb.toUIntOrNull(16) ?: return null
+    // Color(Int) shifts ARGB into the high 32 bits; the low 6 bits are the
+    // colour-space index. Passing a raw ULong here corrupts that index.
+    return Color((0xFF000000u or value).toInt())
 }
