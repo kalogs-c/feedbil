@@ -18,11 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -139,12 +141,7 @@ fun ArticleListScreen(
                             )
                         }
                     }
-                    IconButton(onClick = onOpenFeeds) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.List,
-                            contentDescription = stringResource(R.string.action_open_feeds),
-                        )
-                    }
+                    NavigationMenu(onOpenFeeds = onOpenFeeds)
                 },
             )
         },
@@ -208,6 +205,32 @@ fun ArticleListScreen(
             onRetry = {
                 showFailureDetails = false
                 onRefresh()
+            },
+        )
+    }
+}
+
+@Composable
+private fun NavigationMenu(onOpenFeeds: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val menuStateLabel = stringResource(
+        if (expanded) R.string.navigation_menu_expanded else R.string.navigation_menu_collapsed,
+    )
+    IconButton(
+        onClick = { expanded = true },
+        modifier = Modifier.semantics { stateDescription = menuStateLabel },
+    ) {
+        Icon(
+            imageVector = Icons.Filled.MoreVert,
+            contentDescription = stringResource(R.string.action_open_menu),
+        )
+    }
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_open_feeds)) },
+            onClick = {
+                expanded = false
+                onOpenFeeds()
             },
         )
     }

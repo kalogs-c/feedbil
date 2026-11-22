@@ -852,6 +852,19 @@ rendered article is pending. No new `DECISIONS.md` entry: this fixes the
 already-approved sanitized-rich-text approach rather than introducing a new
 decision. No commit yet.
 
+### Post-MVP — navigation menu in the article list top bar (2026-11-22)
+
+The "Feeds" button in the article list top bar was replaced by a vertical
+three-dot button that opens a dropdown menu with the "Feeds" page action. It
+follows the existing share-menu pattern, including expanded/collapsed state for
+TalkBack, and keeps the `onOpenFeeds` callback unchanged, so navigation and all
+other screens are untouched. This makes room for future entries such as a
+settings page. New pt-BR string resources cover the button and its state
+labels; no new dependency, view model, or route was added. All 357 JVM tests
+pass and the debug APK assembles. Manual device verification of the menu and
+TalkBack is pending. No `DECISIONS.md` entry: this is a UI presentation change
+using the already-approved dropdown pattern. No commit yet.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or

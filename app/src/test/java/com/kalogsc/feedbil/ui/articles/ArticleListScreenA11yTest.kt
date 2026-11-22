@@ -1,13 +1,16 @@
 package com.kalogsc.feedbil.ui.articles
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleListItem
@@ -16,6 +19,7 @@ import com.kalogsc.feedbil.ui.hasHeading
 import com.kalogsc.feedbil.ui.hasRole
 import com.kalogsc.feedbil.ui.hasStateDescription
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,8 +44,33 @@ class ArticleListScreenA11yTest {
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_refresh))
             .assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription(appString(R.string.action_open_feeds))
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_open_menu))
             .assertIsDisplayed()
+        composeTestRule.onNode(
+            hasStateDescription(appString(R.string.navigation_menu_collapsed)),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun navigationMenuOpensFeedsPage() {
+        var feedsOpened = false
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            onOpenFeeds = { feedsOpened = true },
+        )
+
+        val menuButton = composeTestRule
+            .onNodeWithContentDescription(appString(R.string.action_open_menu))
+        menuButton.performClick()
+
+        menuButton.assert(hasStateDescription(appString(R.string.navigation_menu_expanded)))
+        composeTestRule.onNodeWithText(appString(R.string.action_open_feeds))
+            .assertIsDisplayed()
+            .performClick()
+
+        assertTrue(feedsOpened)
+        menuButton.assert(hasStateDescription(appString(R.string.navigation_menu_collapsed)))
+        composeTestRule.onNodeWithText(appString(R.string.action_open_feeds)).assertIsNotDisplayed()
     }
 
     @Test
@@ -140,6 +169,7 @@ class ArticleListScreenA11yTest {
         state: ArticleListUiState,
         now: Instant = Instant.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
+        onOpenFeeds: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
@@ -148,7 +178,7 @@ class ArticleListScreenA11yTest {
                     onRefresh = {},
                     onDismissFailure = {},
                     onRetryLoad = {},
-                    onOpenFeeds = {},
+                    onOpenFeeds = onOpenFeeds,
                     onAddFeed = {},
                     onOpenArticle = {},
                     now = now,
