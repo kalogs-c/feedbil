@@ -13,10 +13,12 @@ import com.kalogsc.feedbil.domain.FeedInputError
 import com.kalogsc.feedbil.domain.FeedInputValidator
 import com.kalogsc.feedbil.domain.TagInputError
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.domain.model.Tag
 import com.prof18.rssparser.exception.HttpException
 import com.prof18.rssparser.exception.RssParsingException
 import com.prof18.rssparser.model.RssChannel
 import com.prof18.rssparser.model.RssItem
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -49,15 +51,24 @@ class FeedFormViewModelTest {
         fetchOutcome()
     }
 
-    private fun viewModel(feedId: Long = Feed.UNSAVED_ID): FeedFormViewModel =
-        FeedFormViewModel(
-            feedRepository = repository,
-            articleRepository = articleRepository,
-            tagRepository = tagRepository,
-            feedFetcher = fetcher,
-            feedId = feedId,
-            clock = { ADDED_AT },
-        )
+    private fun viewModel(
+        feedId: Long = Feed.UNSAVED_ID,
+        createTag: suspend (String) -> Tag = {
+            tagRepository.create(it)
+        },
+        saveFeedTags: suspend (Long, Set<Long>) -> Unit = { id, ids ->
+            tagRepository.setFeedTags(id, ids)
+        },
+    ): FeedFormViewModel = FeedFormViewModel(
+        feedRepository = repository,
+        articleRepository = articleRepository,
+        tagRepository = tagRepository,
+        feedFetcher = fetcher,
+        feedId = feedId,
+        clock = { ADDED_AT },
+        createTag = createTag,
+        saveFeedTags = saveFeedTags,
+    )
 
     @After
     fun tearDown() {
@@ -405,6 +416,43 @@ class FeedFormViewModelTest {
 
         assertTrue(fetchedUrls.isEmpty())
         assertFalse(viewModel.onBack())
+    }
+
+    @Test
+    fun `save waits for an in-flight tag creation and keeps both selections`() = runBlocking {
+        val first = tagRepository.create("Tech")
+        val createEntered = CompletableDeferred<Unit>()
+        val releaseCreate = CompletableDeferred<Unit>()
+        var savedTagIds: Set<Long> = emptySet()
+        val viewModel = viewModel(
+            createTag = { name ->
+                createEntered.complete(Unit)
+                releaseCreate.await()
+                tagRepository.create(name)
+            },
+            saveFeedTags = { _, ids -> savedTagIds = ids },
+        )
+        viewModel.advanceToNameStep()
+        viewModel.awaitState { it.availableTags.size == 1 }
+        viewModel.onToggleTag(first.id)
+
+        viewModel.onTagSearchChange("News")
+        viewModel.onAddTag()
+        withTimeout(AWAIT_TIMEOUT_MS) { createEntered.await() }
+        assertTrue(viewModel.uiState.value.isAddingTag)
+
+        // Tapping Save while the tag is still being created must not persist.
+        viewModel.save()
+        releaseCreate.complete(Unit)
+
+        val withNewTag = viewModel.awaitState { it.availableTags.size == 2 }
+        val second = withNewTag.availableTags.first { it.name == "News" }
+        assertTrue(second.id in withNewTag.selectedTagIds)
+        assertFalse(withNewTag.isAddingTag)
+
+        viewModel.save()
+        assertTrue(viewModel.awaitState { it.saved }.saved)
+        assertEquals(setOf(first.id, second.id), savedTagIds)
     }
 
     @Test

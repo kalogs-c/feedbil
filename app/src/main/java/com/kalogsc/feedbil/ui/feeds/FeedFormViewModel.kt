@@ -58,6 +58,8 @@ data class FeedFormUiState(
     val selectedTagIds: Set<Long> = emptySet(),
     val tagSearch: String = "",
     val tagError: TagInputError? = null,
+    /** Save is disabled while a tag create is in flight so no selection is lost. */
+    val isAddingTag: Boolean = false,
 )
 
 /**
@@ -74,6 +76,11 @@ class FeedFormViewModel(
     private val feedFetcher: FeedFetcher,
     private val feedId: Long = Feed.UNSAVED_ID,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Test seams for the tag create/save ordering around an in-flight create. */
+    private val createTag: suspend (String) -> Tag = { tagRepository.create(it) },
+    private val saveFeedTags: suspend (Long, Set<Long>) -> Unit = { id, ids ->
+        tagRepository.setFeedTags(id, ids)
+    },
 ) : ViewModel() {
 
     private val isNew = feedId == Feed.UNSAVED_ID
@@ -92,16 +99,21 @@ class FeedFormViewModel(
 
     init {
         viewModelScope.launch {
-            val tags = try {
-                tagRepository.getAll()
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                emptyList()
-            }
-            _uiState.update { it.copy(availableTags = tags) }
+            loadAvailableTags()
             if (!isNew) loadFeed()
         }
+    }
+
+    /** Tags are optional form data: an unavailable list still leaves a usable form. */
+    private suspend fun loadAvailableTags() {
+        val tags = try {
+            tagRepository.getAll()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            emptyList()
+        }
+        _uiState.update { it.copy(availableTags = tags) }
     }
 
     /** Live search is local: the picker filters the tags already observed. */
@@ -124,31 +136,35 @@ class FeedFormViewModel(
      */
     fun onAddTag() {
         val state = _uiState.value
+        if (state.isAddingTag || state.isSaving) return
         val error = TagInputValidator.nameError(state.tagSearch)
         if (error != null) {
             _uiState.update { it.copy(tagError = error) }
             return
         }
+        val rawName = state.tagSearch
+        _uiState.update { it.copy(isAddingTag = true) }
         viewModelScope.launch {
-            val tag = try {
-                tagRepository.create(state.tagSearch)
+            try {
+                val tag = createTag(rawName)
+                _uiState.update { current ->
+                    current.copy(
+                        availableTags = if (current.availableTags.any { it.id == tag.id }) {
+                            current.availableTags
+                        } else {
+                            current.availableTags + tag
+                        },
+                        selectedTagIds = current.selectedTagIds + tag.id,
+                        tagSearch = "",
+                        tagError = null,
+                    )
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
                 // A failed tag write keeps the rest of the form usable.
-                return@launch
-            }
-            _uiState.update { current ->
-                current.copy(
-                    availableTags = if (current.availableTags.any { it.id == tag.id }) {
-                        current.availableTags
-                    } else {
-                        current.availableTags + tag
-                    },
-                    selectedTagIds = current.selectedTagIds + tag.id,
-                    tagSearch = "",
-                    tagError = null,
-                )
+            } finally {
+                _uiState.update { it.copy(isAddingTag = false) }
             }
         }
     }
@@ -227,7 +243,9 @@ class FeedFormViewModel(
      */
     fun save() {
         val state = _uiState.value
-        if (state.isSaving || state.isVerifying || state.isLoadingFeed || state.saved) return
+        if (state.isSaving || state.isAddingTag || state.isVerifying ||
+            state.isLoadingFeed || state.saved
+        ) return
 
         if (isNew) {
             if (state.step != FeedFormStep.NAME) return
@@ -296,7 +314,9 @@ class FeedFormViewModel(
                 }
                 fetched?.let { storeInitialArticles(storedFeedId, it) }
                 try {
-                    tagRepository.setFeedTags(storedFeedId, state.selectedTagIds)
+                    // Read the live selection: a tag created while save was
+                    // running must still be attached to the saved feed.
+                    saveFeedTags(storedFeedId, _uiState.value.selectedTagIds)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (_: Exception) {

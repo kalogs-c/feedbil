@@ -3,10 +3,8 @@ package com.kalogsc.feedbil.ui.feeds
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,7 +55,7 @@ import com.kalogsc.feedbil.domain.FeedInputValidator
 import com.kalogsc.feedbil.domain.TagInputError
 import com.kalogsc.feedbil.domain.TagInputValidator
 import com.kalogsc.feedbil.domain.model.Tag
-import com.kalogsc.feedbil.ui.common.TagChip
+import com.kalogsc.feedbil.ui.common.TagChipGrid
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 
 @Composable
@@ -261,7 +259,7 @@ private fun NameStep(
             selectedIds = state.selectedTagIds,
             search = state.tagSearch,
             error = state.tagError,
-            enabled = !state.isSaving,
+            enabled = !state.isSaving && !state.isAddingTag,
             onSearchChange = onTagSearchChange,
             onAdd = onAddTag,
             onToggle = onToggleTag,
@@ -278,7 +276,7 @@ private fun NameStep(
             keyboardActions = KeyboardActions(onDone = { onSave() }),
         )
 
-        SaveFooter(state.isSaving, state.submitError, onSave)
+        SaveFooter(state.isSaving, state.isAddingTag, state.submitError, onSave)
     }
 }
 
@@ -304,7 +302,7 @@ private fun EditFeedFields(
             selectedIds = state.selectedTagIds,
             search = state.tagSearch,
             error = state.tagError,
-            enabled = !state.isSaving,
+            enabled = !state.isSaving && !state.isAddingTag,
             onSearchChange = onTagSearchChange,
             onAdd = onAddTag,
             onToggle = onToggleTag,
@@ -329,7 +327,7 @@ private fun EditFeedFields(
             onDone = onSave,
         )
 
-        SaveFooter(state.isSaving, state.submitError, onSave)
+        SaveFooter(state.isSaving, state.isAddingTag, state.submitError, onSave)
     }
 }
 
@@ -337,6 +335,7 @@ private fun EditFeedFields(
 @Composable
 private fun SaveFooter(
     isSaving: Boolean,
+    isAddingTag: Boolean,
     submitError: FeedSubmitError?,
     onSave: () -> Unit,
 ) {
@@ -345,7 +344,7 @@ private fun SaveFooter(
     Button(
         onClick = onSave,
         modifier = Modifier.fillMaxWidth(),
-        enabled = !isSaving,
+        enabled = !isSaving && !isAddingTag,
     ) {
         Text(stringResource(R.string.action_save))
     }
@@ -382,14 +381,7 @@ private fun TagPicker(
     )
     Spacer(Modifier.height(8.dp))
 
-    val errorText = when (error) {
-        TagInputError.BLANK_NAME -> stringResource(R.string.tag_name_blank)
-        TagInputError.NAME_TOO_LONG -> stringResource(
-            R.string.tag_name_too_long,
-            TagInputValidator.MAX_NAME_LENGTH,
-        )
-        null -> null
-    }
+    val errorText = tagErrorText(error)
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = search,
@@ -424,19 +416,12 @@ private fun TagPicker(
     val visible = tags.filter { it.name.contains(query, ignoreCase = true) }
     if (visible.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            visible.sortedBy { it.name.lowercase() }.forEach { tag ->
-                TagChip(
-                    tag = tag,
-                    selected = tag.id in selectedIds,
-                    enabled = enabled,
-                    onClick = { onToggle(tag.id) },
-                )
-            }
-        }
+        TagChipGrid(
+            tags = visible.sortedBy { it.name.lowercase() },
+            selectedIds = selectedIds,
+            enabled = enabled,
+            onToggle = onToggle,
+        )
     }
 }
 
@@ -508,6 +493,14 @@ private fun ProgressRow(label: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@Composable
+private fun tagErrorText(error: TagInputError?): String? = when (error) {
+    TagInputError.BLANK_NAME -> stringResource(R.string.tag_name_blank)
+    TagInputError.NAME_TOO_LONG ->
+        stringResource(R.string.tag_name_too_long, TagInputValidator.MAX_NAME_LENGTH)
+    null -> null
 }
 
 @Composable
