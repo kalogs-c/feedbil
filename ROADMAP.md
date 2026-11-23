@@ -1331,8 +1331,8 @@ JVM tests.
 
 ### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
 
-**Status:** Approved 2026-11-23. Steps 1–2 (R1, R2) completed 2026-11-23; steps
-3–7 planned. After step 2: 505 JVM tests passing and debug APK assembling. The
+**Status:** Approved 2026-11-23. Steps 1–3 (R1–R3) completed 2026-11-23; steps
+4–7 planned. After step 3: 510 JVM tests passing and debug APK assembling. The
 daily recommendation above remains planned and is separate work.
 
 **Product goal:** The feeds page gains a three-dot menu matching the article
@@ -1407,9 +1407,12 @@ deterministic JVM tests. Manual device checks are run by the user.
   never passed it). **Verified 2026-11-23:** delete failures emit one-shot
   events, including repeated failures; 505 JVM tests pass (0 failures) and the
   debug APK assembles.
-- [ ] **Step 3 — R3: document I/O gateway.** Add `DocumentTextStore`, wire it in
-  `AppContainer`. **Verify:** Robolectric tests for reading and writing a temp
-  document Uri and for typed IO failures; full suite and debug build pass.
+- [x] **Step 3 — R3: document I/O gateway.** Add `DocumentTextStore` with typed
+  result values and a 2 MB read cap, wire it in `AppContainer`. **Verified
+  2026-11-23:** Robolectric tests cover UTF-8 read/write, the byte cap, a missing
+  document and a directory write; 510 JVM tests pass (0 failures) and the debug
+  APK assembles. Robolectric's `file:` Uris do not emulate SAF truncation, so the
+  write test checks content, not replacement of an existing document.
 - [ ] **Step 4 — OPML domain and service.** Pure `OpmlParser`, `OpmlExporter`,
   typed result models, and `OpmlService` using `FeedRepository`/
   `HttpUrlValidator` for D3. Wire into `AppContainer`. **Verify:** parser
