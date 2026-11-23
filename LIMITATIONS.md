@@ -16,7 +16,9 @@ issues only; it is not a roadmap. Update it as milestones complete.
   internal coroutines with their own `Job`, so cancellation is observed only
   after parsing finishes. The result is discarded, but the request keeps using
   network resources until it completes.
-- Entries without a usable link are not stored. Titles are never invented: a
+- Entries with neither a guid nor a link are not stored, because there is no
+  stable key for them. Entries with a guid but no link are stored and readable,
+  but cannot be opened in a browser or shared. Titles are never invented: a
   missing title is shown as "Sem título".
 - Article images are loaded on demand from the URLs in the feed's HTML. Text
   remains readable offline, but images do not appear without a network
@@ -67,10 +69,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
   app saw them, and the app displays that value as their date. The
   stored value cannot be distinguished from a real publication date
   later (decided on purpose; see `DECISIONS.md`).
-- Duplicate detection compares the trimmed `guid` and `link` only. The
-  same article re-published under a URL with different query parameters
-  is stored twice, and two entries that share one link but have
-  different guids are merged into a single article.
+- Duplicate detection compares the trimmed `guid` first and falls back to the
+  trimmed `link`, scoped to a feed. The same article re-published under a URL
+  with different query parameters is stored twice when it has no guid, and two
+  entries that share one link but have different guids are still merged into a
+  single article.
 - Retention runs after a feed update and once when the app starts.
   Nothing prunes while the app is closed, so expired articles can remain
   on disk until the next launch or refresh.

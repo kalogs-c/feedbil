@@ -279,8 +279,9 @@ manual action, still no background work.
 - [x] Map available RSS/Atom fields into `Article` without inventing missing
       data (`FeedArticleMapper`, `FeedDateParser`).
 - [x] Handle common RSS variations and malformed entries gracefully: skip
-      linkless entries, trim blanks to `null`, parse RFC 1123/822 and ISO dates,
-      and map whole-feed failures to typed results.
+      entries with neither guid nor link, allow guid-only entries, trim blanks
+      to `null`, parse RFC 1123/822 and ISO dates, and map whole-feed failures
+      to typed results.
 - [x] Merge new articles with stored articles using the approved duplicate
       strategy (`OnConflictStrategy.IGNORE` in storage).
 - [x] Apply 7-day and 100-article retention rules on every refresh.
