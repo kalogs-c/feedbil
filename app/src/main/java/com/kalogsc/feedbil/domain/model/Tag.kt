@@ -5,8 +5,8 @@ package com.kalogsc.feedbil.domain.model
  *
  * @property id local row identity; [UNSAVED_ID] until the tag is stored.
  * @property name user-provided display name, unique ignoring case.
- * @property colorHex display colour in `#RRGGBB` form. It comes from the fixed
- *   palette in `TagColors`, never from user input.
+ * @property colorHex display colour in `#RRGGBB` form. New tags take a random
+ *   colour from `TagColors`; the edit page lets the user pick any colour.
  */
 data class Tag(
     val id: Long = UNSAVED_ID,

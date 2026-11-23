@@ -492,7 +492,8 @@ class ArticleListViewModelTest {
 
         tagRepository.delete(tech.id)
 
-        assertTrue(viewModel.awaitState { it.selectedTagIds.isEmpty() }.selectedTagIds.isEmpty())
+        val cleared = viewModel.awaitState { it.selectedTagIds.isEmpty() }
+        assertEquals(emptySet<Long>(), cleared.selectedTagIds)
     }
 
     @Test

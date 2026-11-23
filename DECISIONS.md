@@ -2068,7 +2068,10 @@ outline was added to `TagChip` so user-chosen black or mint stays visible on
 the OLED background.
 
 **Consequences:** New tags still get a random palette colour; only the edit
-page can change it. The feed picker loads feeds once when the page opens.
-Deleting a selected tag now clears it from the session-only article filter.
-No new dependency or schema version; manual device verification of the new
-pages is pending.
+page can change it. HSV is the editor's source of truth so grey and black keep
+their hue when a slider moves; the Colour is derived only for preview and
+saving. The row's X button is a sibling of the clickable region so a delete
+tap cannot also open the editor. The feed picker loads feeds once when the
+page opens. Deleting a selected tag now clears it from the session-only
+article filter. No new dependency or schema version; manual device
+verification of the new pages is pending.

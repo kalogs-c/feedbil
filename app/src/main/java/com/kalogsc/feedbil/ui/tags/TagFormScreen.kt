@@ -50,7 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.data.TagUpdateError
 import com.kalogsc.feedbil.ui.common.tagErrorText
-import com.kalogsc.feedbil.ui.theme.toHsvColor
+import com.kalogsc.feedbil.ui.theme.HsvColor
 import com.kalogsc.feedbil.ui.theme.toTagColorHex
 import kotlin.math.roundToInt
 
@@ -75,9 +75,11 @@ fun TagFormRoute(
         onSave = viewModel::save,
         onBack = onBack,
         onOpenFeedPicker = { viewModel.setFeedPickerOpen(true) },
-        onDismissFeedPicker = { viewModel.setFeedPickerOpen(false) },
+        onDismissFeedPicker = {
+            viewModel.setFeedPickerOpen(false)
+            viewModel.feedErrorShown()
+        },
         onToggleFeed = viewModel::toggleFeed,
-        onFeedErrorShown = viewModel::feedErrorShown,
     )
 }
 
@@ -94,7 +96,6 @@ fun TagFormScreen(
     onOpenFeedPicker: () -> Unit,
     onDismissFeedPicker: () -> Unit,
     onToggleFeed: (Long) -> Unit,
-    onFeedErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val loadingLabel = stringResource(R.string.tag_loading)
@@ -144,10 +145,7 @@ fun TagFormScreen(
     if (state.feedPickerOpen && !state.notFound) {
         FeedPickerDialog(
             state = state,
-            onDismiss = {
-                onDismissFeedPicker()
-                onFeedErrorShown()
-            },
+            onDismiss = onDismissFeedPicker,
             onToggleFeed = onToggleFeed,
         )
     }
@@ -178,7 +176,9 @@ private fun TagFormFields(
     Spacer(Modifier.height(24.dp))
 
     ColorEditor(
+        hsv = state.hsv,
         color = state.color,
+        enabled = !state.isSaving,
         onHueChange = onHueChange,
         onSaturationChange = onSaturationChange,
         onValueChange = onValueChange,
@@ -229,12 +229,13 @@ private fun TagFormFields(
 
 @Composable
 private fun ColorEditor(
+    hsv: HsvColor,
     color: Color,
+    enabled: Boolean,
     onHueChange: (Float) -> Unit,
     onSaturationChange: (Float) -> Unit,
     onValueChange: (Float) -> Unit,
 ) {
-    val hsv = color.toHsvColor()
     val previewLabel = stringResource(R.string.tag_color_preview)
     val hueLabel = stringResource(R.string.tag_color_hue)
     val saturationLabel = stringResource(R.string.tag_color_saturation)
@@ -265,6 +266,7 @@ private fun ColorEditor(
         value = hsv.hue,
         onValueChange = onHueChange,
         valueRange = 0f..360f,
+        enabled = enabled,
         modifier = Modifier.semantics { contentDescription = hueLabel },
     )
     Text(
@@ -278,6 +280,7 @@ private fun ColorEditor(
         value = hsv.saturation,
         onValueChange = onSaturationChange,
         valueRange = 0f..1f,
+        enabled = enabled,
         modifier = Modifier.semantics { contentDescription = saturationLabel },
     )
     Text(
@@ -291,6 +294,7 @@ private fun ColorEditor(
         value = hsv.value,
         onValueChange = onValueChange,
         valueRange = 0f..1f,
+        enabled = enabled,
         modifier = Modifier.semantics { contentDescription = valueLabel },
     )
     Text(

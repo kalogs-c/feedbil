@@ -166,22 +166,16 @@ class ArticleListViewModel(
                 }
                 .collect { (articles, feeds, tags) ->
                     _uiState.update { state ->
-                        // A deleted feed must not leave the list stuck on an
-                        // empty filter the user can no longer see in the menu.
-                        // Dropping only the feed criterion keeps unread intact.
+                        // A deleted feed or tag must not leave the list stuck
+                        // on a filter the user can no longer see in the UI.
+                        // Pruning only those ids keeps unread intact.
                         val activeFilter = state.activeFilter
-                        val effectiveFilter = when {
-                            activeFilter.feedId != null &&
-                                feeds.none { feed -> feed.id == activeFilter.feedId } ->
-                                activeFilter.copy(feedId = null)
-                            activeFilter.tagIds.isNotEmpty() -> {
-                                val existingTagIds = tags.map { it.id }.toSet()
-                                activeFilter.copy(
-                                    tagIds = activeFilter.tagIds intersect existingTagIds,
-                                )
-                            }
-                            else -> activeFilter
-                        }
+                        val existingFeedIds = feeds.map { it.id }.toSet()
+                        val existingTagIds = tags.map { it.id }.toSet()
+                        val effectiveFilter = activeFilter.copy(
+                            feedId = activeFilter.feedId?.takeIf { it in existingFeedIds },
+                            tagIds = activeFilter.tagIds intersect existingTagIds,
+                        )
                         state.copy(
                             isLoading = false,
                             loadFailed = false,

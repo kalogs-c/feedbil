@@ -10,7 +10,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kalogsc.feedbil.AppContainer
 import com.kalogsc.feedbil.domain.model.Feed
-import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.articles.ArticleDetailRoute
 import com.kalogsc.feedbil.ui.articles.ArticleDetailViewModel
 import com.kalogsc.feedbil.ui.articles.ArticleListRoute
@@ -170,13 +169,11 @@ fun FeedbilNavHost(
         composable(
             route = FeedRoutes.TAG_FORM,
             arguments = listOf(
-                navArgument(FeedRoutes.TAG_ID_ARG) {
-                    type = NavType.LongType
-                    defaultValue = Tag.UNSAVED_ID
-                },
+                navArgument(FeedRoutes.TAG_ID_ARG) { type = NavType.LongType },
             ),
         ) { entry ->
-            val tagId = entry.arguments?.getLong(FeedRoutes.TAG_ID_ARG) ?: Tag.UNSAVED_ID
+            val tagId = entry.arguments?.getLong(FeedRoutes.TAG_ID_ARG)
+                ?: error("Tag form requires a tag id")
             val viewModel: TagFormViewModel = viewModel {
                 TagFormViewModel(
                     tagRepository = container.tagRepository,

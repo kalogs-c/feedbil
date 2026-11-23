@@ -8,12 +8,21 @@ import com.kalogsc.feedbil.domain.TagInputValidator
 import com.kalogsc.feedbil.domain.model.Tag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** One-shot snackbar requests, so repeated failures are never swallowed. */
+sealed interface TagListEvent {
+    data object AddFailed : TagListEvent
+    data object DeleteFailed : TagListEvent
+}
 
 data class TagListUiState(
     val isLoading: Boolean = true,
@@ -22,8 +31,6 @@ data class TagListUiState(
     val search: String = "",
     val inputError: TagInputError? = null,
     val isAdding: Boolean = false,
-    val addFailed: Boolean = false,
-    val deleteFailed: Boolean = false,
 ) {
     /** Live search is local: the page filters the tags already stored. */
     val visibleTags: List<Tag> get() {
@@ -44,6 +51,9 @@ class TagListViewModel(
     private val _uiState = MutableStateFlow(TagListUiState())
     val uiState: StateFlow<TagListUiState> = _uiState.asStateFlow()
 
+    private val _events = MutableSharedFlow<TagListEvent>()
+    val events: SharedFlow<TagListEvent> = _events.asSharedFlow()
+
     private var observeJob: Job? = null
 
     init {
@@ -53,7 +63,7 @@ class TagListViewModel(
     fun retry() = observeTags()
 
     fun onSearchChange(value: String) {
-        _uiState.update { it.copy(search = value, inputError = null, addFailed = false) }
+        _uiState.update { it.copy(search = value, inputError = null) }
     }
 
     /** Creates a tag immediately with the repository's palette colour. */
@@ -66,7 +76,7 @@ class TagListViewModel(
             return
         }
         val rawName = state.search
-        _uiState.update { it.copy(isAdding = true, addFailed = false) }
+        _uiState.update { it.copy(isAdding = true) }
         viewModelScope.launch {
             try {
                 tagRepository.create(rawName)
@@ -74,7 +84,7 @@ class TagListViewModel(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _uiState.update { it.copy(addFailed = true) }
+                _events.emit(TagListEvent.AddFailed)
             } finally {
                 _uiState.update { it.copy(isAdding = false) }
             }
@@ -88,17 +98,9 @@ class TagListViewModel(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _uiState.update { it.copy(deleteFailed = true) }
+                _events.emit(TagListEvent.DeleteFailed)
             }
         }
-    }
-
-    fun deleteFailureShown() {
-        _uiState.update { it.copy(deleteFailed = false) }
-    }
-
-    fun addFailureShown() {
-        _uiState.update { it.copy(addFailed = false) }
     }
 
     private fun observeTags() {

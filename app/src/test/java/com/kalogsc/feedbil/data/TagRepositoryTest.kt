@@ -162,7 +162,7 @@ class TagRepositoryTest {
         repository.create("Tech")
         withTimeout(2_000L) {
             while (seen.lastOrNull().orEmpty() != listOf("Tech")) {
-                kotlinx.coroutines.delay(10L)
+                delay(10L)
             }
         }
         collect.cancel()

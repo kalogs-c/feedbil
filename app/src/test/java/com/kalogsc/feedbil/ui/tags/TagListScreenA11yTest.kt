@@ -1,9 +1,7 @@
 package com.kalogsc.feedbil.ui.tags
 
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,8 +10,8 @@ import androidx.compose.ui.test.performClick
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.appString
-import com.kalogsc.feedbil.ui.hasRole
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -48,20 +46,20 @@ class TagListScreenA11yTest {
             onDelete = { deleted += it },
         )
 
-        composeTestRule.onNode(
-            hasRole(Role.Button) and hasText("Tech", substring = true),
-        ).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Tech").performClick()
-        assertEquals(1L, opened)
+        composeTestRule.onNodeWithTag("tag_row_1").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("tag_delete_1").assertIsDisplayed()
+        // Tapping the X must show the dialog without also opening the editor.
         composeTestRule.onNodeWithTag("tag_delete_1").performClick()
+        assertEquals(null, opened)
         composeTestRule.onNodeWithText(appString(R.string.tag_delete_title, "Tech"))
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.action_cancel)).performClick()
         composeTestRule.onNodeWithText(appString(R.string.tag_delete_title, "Tech"))
             .assertIsNotDisplayed()
         assertEquals(emptyList<Long>(), deleted)
+
+        composeTestRule.onNodeWithText("Tech").performClick()
+        assertEquals(1L, opened)
 
         composeTestRule.onNodeWithTag("tag_delete_1").performClick()
         composeTestRule.onNodeWithText(appString(R.string.action_remove)).performClick()
@@ -111,8 +109,7 @@ class TagListScreenA11yTest {
                     onAddTag = {},
                     onDelete = onDelete,
                     onRetry = {},
-                    onDeleteFailureShown = {},
-                    onAddFailureShown = {},
+                    events = MutableSharedFlow(),
                 )
             }
         }

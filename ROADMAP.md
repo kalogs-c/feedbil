@@ -951,7 +951,7 @@ with a checkbox per feed to attach or unattach the tag; toggles are saved
 immediately. `TagRepository` gained typed rename results, delete, and
 tag-centric feed assignment methods; Room schema v6 already had the needed
 tables, so no migration was added. The article list drops a selected tag from
-its session filter when that tag is deleted. All 480 JVM tests pass and the
+its session filter when that tag is deleted. All 481 JVM tests pass and the
 debug APK assembles. Manual device verification of the new pages, slider drag
 and TalkBack is pending. Decision and alternatives: `DECISIONS.md`; updated
 constraints: `LIMITATIONS.md`.

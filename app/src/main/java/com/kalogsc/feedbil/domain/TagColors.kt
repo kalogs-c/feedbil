@@ -3,7 +3,8 @@ package com.kalogsc.feedbil.domain
 /**
  * Fixed colours assigned to new tags. True black is excluded because it is
  * invisible on the OLED background, and the primary mint is excluded because
- * it signals a selected chip. No user-facing colour picker exists yet.
+ * it signals a selected chip. New tags start here; the edit page can set any
+ * colour.
  */
 val TAG_COLOR_PALETTE: List<String> = listOf(
     "#EF767A", // coral

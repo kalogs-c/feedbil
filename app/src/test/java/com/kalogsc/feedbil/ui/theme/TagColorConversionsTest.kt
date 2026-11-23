@@ -13,11 +13,8 @@ class TagColorConversionsTest {
     fun `palette colours round-trip through HSV and hex`() {
         TAG_COLOR_PALETTE.forEach { hex ->
             val color = tagColorFromHex(hex)!!
-            val roundTrip = hsvColor(
-                hue = color.toHsvColor().hue,
-                saturation = color.toHsvColor().saturation,
-                value = color.toHsvColor().value,
-            )
+            val hsv = color.toHsvColor()
+            val roundTrip = hsvColor(hsv.hue, hsv.saturation, hsv.value)
             assertEquals(hex, color.toTagColorHex())
             assertEquals(hex, roundTrip.toTagColorHex())
         }

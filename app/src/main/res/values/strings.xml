@@ -44,7 +44,7 @@
     <!-- Tags page -->
     <string name="tags_title">Tags</string>
     <string name="action_open_tags">Tags</string>
-    <string name="tag_delete">Remover tag</string>
+    <string name="tag_delete_named">Remover %1$s</string>
     <string name="action_edit_tag">Editar tag</string>
     <string name="tag_delete_title">Remover “%1$s”?</string>
     <string name="tag_delete_message">A tag será removida dos feeds aos quais está anexada.</string>

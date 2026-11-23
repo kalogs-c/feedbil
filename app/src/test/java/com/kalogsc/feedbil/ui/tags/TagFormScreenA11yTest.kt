@@ -13,6 +13,7 @@ import com.kalogsc.feedbil.data.TagUpdateError
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import com.kalogsc.feedbil.ui.theme.toHsvColor
 import com.kalogsc.feedbil.ui.theme.toTagColorHex
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -31,7 +32,13 @@ class TagFormScreenA11yTest {
 
     @Test
     fun nameColourSlidersAndAttachRowAreDisplayed() {
-        render(TagFormUiState(isLoading = false, name = "Tech", color = Color.Red))
+        render(
+            TagFormUiState(
+                isLoading = false,
+                name = "Tech",
+                hsv = Color.Red.toHsvColor(),
+            ),
+        )
 
         composeTestRule.onNodeWithText("Tech").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(appString(R.string.tag_color_preview))
@@ -95,23 +102,8 @@ class TagFormScreenA11yTest {
 
     @Test
     fun missingTagErrorIsDisplayed() {
-        composeTestRule.setContent {
-            FeedbilTheme {
-                TagFormScreen(
-                    state = TagFormUiState(notFound = true, isLoading = false),
-                    onNameChange = {},
-                    onHueChange = {},
-                    onSaturationChange = {},
-                    onValueChange = {},
-                    onSave = {},
-                    onBack = {},
-                    onOpenFeedPicker = {},
-                    onDismissFeedPicker = {},
-                    onToggleFeed = {},
-                    onFeedErrorShown = {},
-                )
-            }
-        }
+        render(TagFormUiState(notFound = true, isLoading = false))
+
         composeTestRule.onNodeWithText(appString(R.string.tag_not_found)).assertIsDisplayed()
     }
 
@@ -133,7 +125,6 @@ class TagFormScreenA11yTest {
                     onOpenFeedPicker = onOpenFeedPicker,
                     onDismissFeedPicker = {},
                     onToggleFeed = onToggleFeed,
-                    onFeedErrorShown = {},
                 )
             }
         }

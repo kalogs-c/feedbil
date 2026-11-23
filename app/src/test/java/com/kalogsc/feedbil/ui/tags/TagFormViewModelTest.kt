@@ -94,6 +94,27 @@ class TagFormViewModelTest {
     }
 
     @Test
+    fun `hue survives grey and black so the slider never snaps back`() = runBlocking {
+        val tag = tagRepository.create("Tech")
+        val viewModel = TagFormViewModel(tagRepository, feedRepository, tag.id)
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.onSaturationChange(0f)
+        viewModel.onHueChange(120f)
+
+        val grey = viewModel.uiState.first()
+        assertEquals(120f, grey.hsv.hue, 0.001f)
+        assertEquals(0f, grey.hsv.saturation, 0.001f)
+
+        viewModel.onSaturationChange(1f)
+        assertEquals("#00FF00", viewModel.uiState.first().color.toTagColorHex())
+
+        viewModel.onValueChange(0f)
+        viewModel.onHueChange(240f)
+        assertEquals(240f, viewModel.uiState.first().hsv.hue, 0.001f)
+    }
+
+    @Test
     fun `toggling feeds in the picker persists the new attachment`() = runBlocking {
         val first = database.feedDao().insert(feedEntity(url = "https://one.example.com/rss"))
         val second = database.feedDao().insert(feedEntity(url = "https://two.example.com/rss"))

@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -22,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.SharedFlow
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.common.TagColorDot
@@ -69,8 +72,7 @@ fun TagListRoute(
         onAddTag = viewModel::onAddTag,
         onDelete = viewModel::delete,
         onRetry = viewModel::retry,
-        onDeleteFailureShown = viewModel::deleteFailureShown,
-        onAddFailureShown = viewModel::addFailureShown,
+        events = viewModel.events,
     )
 }
 
@@ -84,8 +86,7 @@ fun TagListScreen(
     onAddTag: () -> Unit,
     onDelete: (Long) -> Unit,
     onRetry: () -> Unit,
-    onDeleteFailureShown: () -> Unit,
-    onAddFailureShown: () -> Unit,
+    events: SharedFlow<TagListEvent>,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -93,16 +94,14 @@ fun TagListScreen(
     val addFailedMessage = stringResource(R.string.tag_add_failed)
     var tagPendingDeletion by remember { mutableStateOf<Tag?>(null) }
 
-    LaunchedEffect(state.deleteFailed) {
-        if (state.deleteFailed) {
-            snackbarHostState.showSnackbar(deleteFailedMessage)
-            onDeleteFailureShown()
-        }
-    }
-    LaunchedEffect(state.addFailed) {
-        if (state.addFailed) {
-            snackbarHostState.showSnackbar(addFailedMessage)
-            onAddFailureShown()
+    LaunchedEffect(events) {
+        events.collect { event ->
+            snackbarHostState.showSnackbar(
+                when (event) {
+                    TagListEvent.AddFailed -> addFailedMessage
+                    TagListEvent.DeleteFailed -> deleteFailedMessage
+                },
+            )
         }
     }
 
@@ -206,35 +205,44 @@ private fun TagRow(
     onDelete: () -> Unit,
 ) {
     val editLabel = stringResource(R.string.action_edit_tag)
-    ListItem(
-        headlineContent = {
-            Text(
-                text = tag.name,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        leadingContent = {
+    val deleteLabel = stringResource(R.string.tag_delete_named, tag.name)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Only the content region opens the editor; the X is a sibling so a
+        // delete tap cannot also navigate (Compose propagates child taps up).
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onOpen)
+                .testTag("tag_row_${tag.id}")
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             TagColorDot(
                 color = tagColorFromHex(tag.colorHex) ?: MaterialTheme.colorScheme.outline,
             )
-        },
-        trailingContent = {
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.testTag("tag_delete_${tag.id}"),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.tag_delete),
-                )
-            }
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onOpen)
-            .testTag("tag_row_${tag.id}"),
-    )
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = tag.name,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier.testTag("tag_delete_${tag.id}"),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = deleteLabel,
+            )
+        }
+    }
 }
 
 @Composable
