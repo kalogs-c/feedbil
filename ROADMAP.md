@@ -1331,10 +1331,10 @@ JVM tests.
 
 ### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
 
-**Status:** Approved 2026-11-23. Steps 1–4 (R1–R3, OPML domain/service)
-completed 2026-11-23; steps 5–7 planned. After step 4: 527 JVM tests passing
-and debug APK assembling. The daily recommendation above remains planned and is
-separate work.
+**Status:** Approved 2026-11-23. Steps 1–5 (R1–R3, OPML domain/service,
+ViewModel) completed 2026-11-23; steps 6–7 planned. After step 5: 530 JVM tests
+passing and debug APK assembling. The daily recommendation above remains
+planned and is separate work.
 
 **Product goal:** The feeds page gains a three-dot menu matching the article
 list's, with "Importar OPML" and "Exportar OPML". Import adds subscriptions
@@ -1422,9 +1422,13 @@ deterministic JVM tests. Manual device checks are run by the user.
   17 new JVM tests cover parser fixtures, invalid URLs, duplicates within a file
   and against storage, missing names (URL host fallback), exported text and
   empty lists; 527 JVM tests pass (0 failures) and the debug APK assembles.
-- [ ] **Step 5 — ViewModel.** `importOpml(content)` and `exportOpml()` actions
-  with new `FeedListEvent` outcomes. **Verify:** `FeedListViewModelTest` covers
-  success, duplicates, invalid entries, parse failure and exported text.
+- [x] **Step 5 — ViewModel.** Added `importOpml(content)`, `importFailed()`,
+  `exportText()`, `exportSucceeded()` and `exportFailed()` with new
+  `FeedListEvent` outcomes. The pt-BR snackbar strings and the Screen's event
+  mapping were added here too, because the sealed `when` must stay exhaustive
+  and the app buildable; Step 6 only adds the menu and SAF launchers.
+  **Verified 2026-11-23:** 3 new tests cover imported counts, invalid documents
+  and exported text; 530 JVM tests pass (0 failures) and the debug APK assembles.
 - [ ] **Step 6 — UI.** Feeds top bar uses `TopBarOverflowMenu` with the two OPML
   items and local vector icons; `FeedListRoute` launches SAF and delegates IO to
   `DocumentTextStore`; events drive snackbar messages; pt-BR strings go in

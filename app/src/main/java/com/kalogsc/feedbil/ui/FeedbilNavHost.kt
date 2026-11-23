@@ -119,7 +119,7 @@ fun FeedbilNavHost(
 
         composable(FeedRoutes.FEED_LIST) {
             val viewModel: FeedListViewModel = viewModel {
-                FeedListViewModel(container.feedRepository)
+                FeedListViewModel(container.feedRepository, container.opmlService)
             }
             FeedListRoute(
                 viewModel = viewModel,

@@ -17,6 +17,10 @@
     <string name="action_cancel">Cancelar</string>
     <string name="delete_feed_failed">Não foi possível remover o feed.</string>
     <string name="feeds_loading">Carregando feeds…</string>
+    <string name="opml_import_success">Importados: %1$d. Duplicados: %2$d. Inválidos: %3$d.</string>
+    <string name="opml_import_failed">Não foi possível importar o OPML. Verifique o arquivo e tente novamente.</string>
+    <string name="opml_export_success">Feeds exportados.</string>
+    <string name="opml_export_failed">Não foi possível exportar os feeds.</string>
 
     <!-- Add/edit feed -->
     <string name="feed_form_url_prompt">Qual a url do feed?</string>
