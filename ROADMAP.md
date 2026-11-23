@@ -893,8 +893,9 @@ TalkBack is pending. Decision and alternatives: `DECISIONS.md`.
 
 Tags are global labels with a name and a randomly assigned colour from a fixed
 palette (excluding black and the primary mint). Adding or editing a feed now
-shows a tag picker above the name field: a live-search input with an add button
-and pill chips (colour dot, border, primary fill when selected). Creating a tag
+shows a tag picker below the URL and name fields: a live-search input with an
+add button and pill chips (colour dot, border, primary fill when selected).
+Creating a tag
 that already exists — ignoring case — selects the existing one instead.
 Assignments are stored in Room schema v6 (`tags` and `feed_tags`), so they
 survive restarts and cascades with feed deletion.
@@ -926,6 +927,18 @@ UI derives chip and drawer selection from that filter, and a domain guard keeps
 the invalid feed+tags combination out of the model. Domain, ViewModel (including
 the "mark read → disappears" re-emission case), and Compose semantics tests were
 added. Decisions and alternatives: `DECISIONS.md`.
+
+### Post-MVP — feed form field order (2026-11-23)
+
+The add and edit forms now follow URL → Name → Tags. The two-step add flow
+is unchanged: the URL stays on its first page, while the name field moved
+above the tag picker on the second page. The edit screen keeps all three
+fields on one page and was reordered from Tags → Name → URL to URL → Name →
+Tags; Save remains last in both forms. Compose bounds assertions cover the
+new order. All 446 JVM tests pass and the debug APK assembles. Manual device
+verification of the layout and keyboard flow is pending. No `DECISIONS.md`
+entry: this is a presentation change that keeps the approved two-step flow.
+No commit yet.
 
 ## 9. Post-MVP proposals
 

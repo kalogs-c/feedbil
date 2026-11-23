@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.ui.feeds
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,6 +16,7 @@ import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasStateDescription
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -110,7 +112,7 @@ class FeedFormScreenA11yTest {
     }
 
     @Test
-    fun editScreenStillHasBothFieldsAndSave() {
+    fun editScreenStillHasAllFieldsAndSave() {
         render(FeedFormUiState(isEditing = true))
 
         composeTestRule.onNodeWithText(appString(R.string.feed_form_edit_title))
@@ -122,6 +124,49 @@ class FeedFormScreenA11yTest {
         composeTestRule.onNodeWithText(appString(R.string.action_save)).assertIsDisplayed()
         composeTestRule.onAllNodesWithText(appString(R.string.feed_form_url_prompt))
             .assertCountEquals(0)
+    }
+
+    @Test
+    fun nameStepShowsNameAboveTags() {
+        render(
+            FeedFormUiState(
+                name = "Kotlin Blog",
+                step = FeedFormStep.NAME,
+                availableTags = listOf(tag(1, "Tech")),
+            ),
+        )
+
+        val nameLabel = composeTestRule
+            .onNodeWithText(appString(R.string.feed_form_name_label))
+            .getBoundsInRoot()
+        val tagsLabel = composeTestRule
+            .onNodeWithText(appString(R.string.tag_picker_label))
+            .getBoundsInRoot()
+
+        assertTrue(nameLabel.bottom <= tagsLabel.top)
+    }
+
+    @Test
+    fun editScreenShowsUrlThenNameThenTags() {
+        render(
+            FeedFormUiState(
+                isEditing = true,
+                availableTags = listOf(tag(1, "Tech")),
+            ),
+        )
+
+        val urlLabel = composeTestRule
+            .onNodeWithText(appString(R.string.feed_form_url_label))
+            .getBoundsInRoot()
+        val nameLabel = composeTestRule
+            .onNodeWithText(appString(R.string.feed_form_name_label))
+            .getBoundsInRoot()
+        val tagsLabel = composeTestRule
+            .onNodeWithText(appString(R.string.tag_picker_label))
+            .getBoundsInRoot()
+
+        assertTrue(urlLabel.bottom <= nameLabel.top)
+        assertTrue(nameLabel.bottom <= tagsLabel.top)
     }
 
     @Test

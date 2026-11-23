@@ -238,7 +238,7 @@ private fun UrlStep(
     }
 }
 
-/** Final page of the add flow: the feed-suggested name can be edited. */
+/** Final page of the add flow: an editable name followed by tag selection. */
 @Composable
 private fun NameStep(
     state: FeedFormUiState,
@@ -254,6 +254,17 @@ private fun NameStep(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
+        FeedNameField(
+            value = state.name,
+            error = state.nameError,
+            enabled = !state.isSaving,
+            onValueChange = onNameChange,
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { onSave() }),
+        )
+
+        Spacer(Modifier.height(16.dp))
+
         TagPicker(
             tags = state.availableTags,
             selectedIds = state.selectedTagIds,
@@ -265,22 +276,11 @@ private fun NameStep(
             onToggle = onToggleTag,
         )
 
-        Spacer(Modifier.height(16.dp))
-
-        FeedNameField(
-            value = state.name,
-            error = state.nameError,
-            enabled = !state.isSaving,
-            onValueChange = onNameChange,
-            imeAction = ImeAction.Done,
-            keyboardActions = KeyboardActions(onDone = { onSave() }),
-        )
-
         SaveFooter(state.isSaving, state.isAddingTag, state.submitError, onSave)
     }
 }
 
-/** Editing keeps the original single screen with both fields. */
+/** Editing keeps a single screen with the URL, name, and tag fields. */
 @Composable
 private fun EditFeedFields(
     state: FeedFormUiState,
@@ -297,15 +297,12 @@ private fun EditFeedFields(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        TagPicker(
-            tags = state.availableTags,
-            selectedIds = state.selectedTagIds,
-            search = state.tagSearch,
-            error = state.tagError,
-            enabled = !state.isSaving && !state.isAddingTag,
-            onSearchChange = onTagSearchChange,
-            onAdd = onAddTag,
-            onToggle = onToggleTag,
+        FeedUrlField(
+            value = state.url,
+            errorText = state.urlError?.let { inputErrorText(it) },
+            enabled = !state.isSaving,
+            onValueChange = onUrlChange,
+            onDone = onSave,
         )
 
         Spacer(Modifier.height(16.dp))
@@ -319,12 +316,15 @@ private fun EditFeedFields(
 
         Spacer(Modifier.height(16.dp))
 
-        FeedUrlField(
-            value = state.url,
-            errorText = state.urlError?.let { inputErrorText(it) },
-            enabled = !state.isSaving,
-            onValueChange = onUrlChange,
-            onDone = onSave,
+        TagPicker(
+            tags = state.availableTags,
+            selectedIds = state.selectedTagIds,
+            search = state.tagSearch,
+            error = state.tagError,
+            enabled = !state.isSaving && !state.isAddingTag,
+            onSearchChange = onTagSearchChange,
+            onAdd = onAddTag,
+            onToggle = onToggleTag,
         )
 
         SaveFooter(state.isSaving, state.isAddingTag, state.submitError, onSave)
