@@ -1,5 +1,11 @@
 package com.kalogsc.feedbil.ui.articles
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -99,6 +105,9 @@ import java.time.ZoneId
 
 private const val DRAWER_WIDTH_FRACTION = 0.80f
 
+/** Duration of the tag-filter accordion's expand/collapse animation. */
+private const val ACCORDION_DURATION_MS = 250
+
 /** Standard small TopAppBar height; aligns the drawer list with the article list. */
 private val TOP_APP_BAR_HEIGHT = 64.dp
 
@@ -158,10 +167,13 @@ fun ArticleListScreen(
     val activeFilterLabel = when {
         activeFilter.feedId != null && activeFilter.unreadOnly && feedName != null ->
             stringResource(R.string.filter_active_feed_unread, feedName)
+
         activeFilter.feedId != null && activeFilter.unreadOnly ->
             stringResource(R.string.filter_active_unread)
+
         activeFilter.feedId != null && feedName != null ->
             stringResource(R.string.filter_active_label, feedName)
+
         activeFilter.feedId != null -> stringResource(R.string.filter_active_generic)
         activeFilter.unreadOnly && activeFilter.tagIds.isNotEmpty() ->
             pluralStringResource(
@@ -169,6 +181,7 @@ fun ArticleListScreen(
                 activeFilter.tagIds.size,
                 activeFilter.tagIds.size,
             )
+
         activeFilter.unreadOnly -> stringResource(R.string.filter_active_unread)
         activeFilter.tagIds.isNotEmpty() ->
             pluralStringResource(
@@ -176,6 +189,7 @@ fun ArticleListScreen(
                 activeFilter.tagIds.size,
                 activeFilter.tagIds.size,
             )
+
         else -> null
     }
     val failureMessage = when {
@@ -294,7 +308,15 @@ fun ArticleListScreen(
                             .semantics { contentDescription = refreshingLabel },
                     )
                 }
-                if (state.tagsExpanded) {
+                AnimatedVisibility(
+                    visible = state.tagsExpanded,
+                    enter = expandVertically(
+                        animationSpec = tween(durationMillis = ACCORDION_DURATION_MS),
+                    ) + fadeIn(animationSpec = tween(durationMillis = ACCORDION_DURATION_MS)),
+                    exit = shrinkVertically(
+                        animationSpec = tween(durationMillis = ACCORDION_DURATION_MS),
+                    ) + fadeOut(animationSpec = tween(durationMillis = ACCORDION_DURATION_MS)),
+                ) {
                     TagFilterPanel(
                         tags = state.tags,
                         activeFilter = activeFilter,

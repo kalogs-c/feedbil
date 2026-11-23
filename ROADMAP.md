@@ -967,6 +967,19 @@ their tests. "Anexar a feeds" now sits above "Salvar". All 477 JVM tests pass
 and the debug APK assembles. Decision and alternatives: `DECISIONS.md`;
 constraints: `LIMITATIONS.md`.
 
+### Post-MVP — animated tag-filter accordion (2026-11-23)
+
+The tag-filter panel now expands and collapses with a short vertical slide and
+fade instead of appearing instantly. `AnimatedVisibility` with
+`expandVertically`/`shrinkVertically` plus `fadeIn`/`fadeOut` (a 200 ms tween)
+replaces the previous `if (tagsExpanded)` in `ArticleListScreen`; the panel's
+content, the toggle button's `stateDescription`, ViewModel state and strings
+are unchanged. No new dependency is needed — Compose Animation arrives
+transitively with Material 3. This is a presentation change, so no
+`DECISIONS.md` entry. Compose Animation does not honour the system "reduce
+motion" setting automatically; that is intentionally out of scope here.
+Manual device verification of the expand/collapse feel is pending.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or
