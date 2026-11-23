@@ -995,6 +995,21 @@ device verification of the icon layout and alignment is pending. No
 `DECISIONS.md` entry: this is a presentation change using the existing
 dropdown pattern.
 
+### Post-MVP — feed image hero in the article detail (2026-11-23)
+
+Articles now store one validated, feed-provided `imageUrl` (schema v8 with a
+hand-written migration) and render it as a hero after the title/metadata row
+and before the AI summary. The mapping uses rssparser's per-item image field,
+which covers item-level `itunes:image`, `media:thumbnail`, image enclosures
+and the first inline image; channel-level show art is deliberately not used.
+A refresh updates the image of articles that already exist, and the first
+inline image block matching the hero is suppressed to avoid a duplicate.
+
+Deterministic parser fixtures cover the XML forms, and mapper, storage,
+migration, formatter and Compose semantics tests cover the rest. All 503 JVM
+tests pass; manual device verification of the hero layout is pending. Decision
+and alternatives: `DECISIONS.md`; known limits: `LIMITATIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or

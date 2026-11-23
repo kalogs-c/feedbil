@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -86,6 +87,44 @@ class ArticleDetailScreenA11yTest {
         composeTestRule.onNodeWithText("Título do artigo").assertIsDisplayed()
         composeTestRule.onNodeWithText("Texto do feed.").assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.action_open_original)).assertIsDisplayed()
+    }
+
+    @Test
+    fun anArticleWithoutAnImageHasNoHero() {
+        render(ArticleDetailUiState(isLoading = false, article = article()))
+
+        composeTestRule.onAllNodesWithContentDescription(appString(R.string.article_detail_image))
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun aFeedProvidedImageIsShownAsTheHero() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article().copy(imageUrl = "https://img.example.com/cover.jpg"),
+            ),
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.article_detail_image))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun aHeroMatchingAnInlineImageIsRenderedOnlyOnce() {
+        val imageUrl = "https://img.example.com/cover.jpg"
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article().copy(
+                    imageUrl = imageUrl,
+                    description = """<img src="$imageUrl"><p>Texto do feed.</p>""",
+                ),
+            ),
+        )
+
+        composeTestRule.onAllNodesWithContentDescription(appString(R.string.article_detail_image))
+            .assertCountEquals(1)
     }
 
     @Test

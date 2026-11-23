@@ -34,8 +34,17 @@ object FeedArticleMapper {
                 observedAtEpochMillis,
             ),
             audioUrl = item.audioUrlOrNull(),
+            imageUrl = item.imageUrlOrNull(),
         )
     }
+
+    /**
+     * rssparser folds the per-item image sources into [RssItem.image]:
+     * `media:thumbnail`, `media:content`, image enclosures, `<image>`/`<thumb>`,
+     * the first image URL in the description/content and item-level
+     * `itunes:image`. Channel-level art is deliberately not used as a fallback.
+     */
+    private fun RssItem.imageUrlOrNull(): String? = HttpUrlValidator.sanitize(image)
 
     /**
      * rssparser exposes audio enclosures as [RssItem.audio]; fall back to the

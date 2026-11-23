@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -65,6 +67,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import coil3.compose.AsyncImage
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.ai.SummaryError
@@ -489,8 +492,12 @@ private fun ArticleContent(
     onSummaryAction: () -> Unit,
     onTimestampClick: (Long) -> Unit,
 ) {
-    val blocks = remember(article) {
+    // Feed-provided URLs are untrusted: validate again at the point of use,
+    // just like the source URL, before loading or comparing the hero image.
+    val heroUrl = remember(article.imageUrl) { HttpUrlValidator.sanitize(article.imageUrl) }
+    val blocks = remember(article, heroUrl) {
         ArticleContentFormatter.format(article, timestampsClickable = article.audioUrl != null)
+            .withoutHeroDuplicate(heroUrl)
     }
     val uriHandler = LocalUriHandler.current
     val imageDescription = stringResource(R.string.article_detail_image)
@@ -557,6 +564,18 @@ private fun ArticleContent(
                                 )
                             }
                         }
+                    }
+                    heroUrl?.let { imageUrl ->
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = imageDescription,
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 1.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                        )
+                        Spacer(Modifier.height(16.dp))
                     }
                     SummarySection(state = state)
                     HorizontalDivider()

@@ -142,3 +142,14 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         )
     }
 }
+
+/**
+ * Articles can now carry a feed-provided image URL. Existing articles start
+ * without an image; the next refresh fills the column for entries that have
+ * one, just as it does for audio URLs.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE articles ADD COLUMN imageUrl TEXT")
+    }
+}

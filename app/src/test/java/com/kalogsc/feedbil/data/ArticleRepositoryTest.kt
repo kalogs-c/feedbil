@@ -56,6 +56,7 @@ class ArticleRepositoryTest {
         link: String,
         publishedAt: Long = now,
         lastReadAt: Long? = null,
+        imageUrl: String? = null,
     ): Article = Article(
         feedId = feedId,
         guid = null,
@@ -66,6 +67,7 @@ class ArticleRepositoryTest {
         author = null,
         publishedAt = publishedAt,
         lastReadAt = lastReadAt,
+        imageUrl = imageUrl,
     )
 
     @Test
@@ -118,6 +120,25 @@ class ArticleRepositoryTest {
         assertEquals(3, repository.store(feedId, articles))
         assertEquals(0, repository.store(feedId, articles))
         assertEquals(3, repository.countByFeed(feedId))
+    }
+
+    @Test
+    fun `storing backfills the image url for an existing article`() = runBlocking {
+        val feedId = createFeed()
+        val original = article(feedId = feedId, link = "https://example.com/post")
+        repository.store(feedId, listOf(original))
+        val articleId = articleDao.findIdLinkAndGuidByFeed(feedId).single().id
+        assertNull(articleDao.findById(articleId)?.imageUrl)
+
+        repository.store(
+            feedId,
+            listOf(original.copy(imageUrl = "https://img.example.com/cover.jpg")),
+        )
+        assertEquals("https://img.example.com/cover.jpg", articleDao.findById(articleId)?.imageUrl)
+
+        // A refresh without an image clears the previous value, like audio.
+        repository.store(feedId, listOf(original))
+        assertNull(articleDao.findById(articleId)?.imageUrl)
     }
 
     @Test

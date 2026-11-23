@@ -19,6 +19,9 @@ package com.kalogsc.feedbil.domain.model
  *   or `null` when it has never been read.
  * @property audioUrl a validated `http(s)` audio enclosure supplied by the
  *   feed, or `null` when the entry has no playable audio.
+ * @property imageUrl a validated `http(s)` image supplied by the feed for this
+ *   entry (for example `itunes:image` or `media:thumbnail`), or `null` when the
+ *   feed did not provide one.
  */
 data class Article(
     val id: Long = UNSAVED_ID,
@@ -32,6 +35,7 @@ data class Article(
     val publishedAt: Long,
     val lastReadAt: Long? = null,
     val audioUrl: String? = null,
+    val imageUrl: String? = null,
 ) {
     val isRead: Boolean
         get() = lastReadAt != null

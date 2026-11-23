@@ -15,6 +15,7 @@ fun rssItem(
     content: String? = null,
     audio: String? = null,
     enclosure: RawEnclosure? = null,
+    image: String? = null,
 ): RssItem = RssItem(
     guid = guid,
     title = title,
@@ -23,7 +24,7 @@ fun rssItem(
     pubDate = pubDate,
     description = description,
     content = content,
-    image = null,
+    image = image,
     audio = audio,
     video = null,
     sourceName = null,

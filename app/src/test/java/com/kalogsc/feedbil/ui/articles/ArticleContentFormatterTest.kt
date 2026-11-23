@@ -187,6 +187,41 @@ class ArticleContentFormatterTest {
     }
 
     @Test
+    fun `the first inline image matching the hero is removed`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<img src="https://cdn.example/hero.jpg"><p>Text</p>""" +
+                """<img src="https://cdn.example/hero.jpg">""",
+        )
+
+        val visible = blocks.withoutHeroDuplicate(" https://cdn.example/hero.jpg ")
+
+        assertEquals(
+            listOf(ArticleBlock.Image("https://cdn.example/hero.jpg")),
+            visible.filterIsInstance<ArticleBlock.Image>(),
+        )
+        assertEquals(listOf("Text"), visible.texts())
+    }
+
+    @Test
+    fun `a different or absent hero keeps every inline image`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<img src="https://cdn.example/one.jpg"><img src="https://cdn.example/two.jpg">""",
+        )
+
+        assertEquals(2, blocks.withoutHeroDuplicate(null).filterIsInstance<ArticleBlock.Image>().size)
+        assertEquals(
+            2,
+            blocks.withoutHeroDuplicate("https://cdn.example/other.jpg")
+                .filterIsInstance<ArticleBlock.Image>().size,
+        )
+        assertEquals(
+            2,
+            blocks.withoutHeroDuplicate("javascript:alert(1)")
+                .filterIsInstance<ArticleBlock.Image>().size,
+        )
+    }
+
+    @Test
     fun `decodes entities and preserves explicit line breaks`() {
         val blocks = ArticleContentFormatter.parse(
             "<p>A &amp; B<br>C &#x1F600; &lt;ok&gt; &nbsp; fim</p>",

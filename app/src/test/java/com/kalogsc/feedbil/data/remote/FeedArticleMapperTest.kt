@@ -189,6 +189,32 @@ class FeedArticleMapperTest {
         assertNull(unsafe.audioUrl)
     }
 
+    @Test
+    fun `a feed provided image becomes the article image url`() {
+        val article = mapSingle(
+            rssItem(
+                link = "https://example.com/post",
+                image = " https://img.example.com/cover.jpg ",
+            ),
+        )
+
+        assertEquals("https://img.example.com/cover.jpg", article.imageUrl)
+    }
+
+    @Test
+    fun `an unsafe image url is dropped`() {
+        val unsafe = mapSingle(rssItem(link = "https://example.com/post", image = "javascript:alert(1)"))
+        val relative = mapSingle(rssItem(link = "https://example.com/post", image = "/cover.jpg"))
+
+        assertNull(unsafe.imageUrl)
+        assertNull(relative.imageUrl)
+    }
+
+    @Test
+    fun `an entry without an image stays without one`() {
+        assertNull(mapSingle(rssItem(link = "https://example.com/post")).imageUrl)
+    }
+
     private fun mapSingle(item: RssItem) = FeedArticleMapper.map(
         feedId = feedId,
         items = listOf(item),

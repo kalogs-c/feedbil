@@ -98,6 +98,8 @@ data class ArticleEntity(
     val summary: String? = null,
     /** Validated audio enclosure URL; null for text-only entries. */
     val audioUrl: String? = null,
+    /** Validated feed-provided image URL; null when the entry has no image. */
+    val imageUrl: String? = null,
 )
 
 /** A chapter marker belonging to one article; removed with that article. */

@@ -59,9 +59,9 @@ class ArticleRepository(
     }
 
     /**
-     * Chapters and the audio URL are feed-provided metadata, so both are
-     * re-read on every refresh — including for articles already stored. An
-     * empty chapter list clears a set the publisher removed.
+     * Chapters, the audio URL and the image URL are feed-provided metadata, so
+     * all three are re-read on every refresh — including for articles already
+     * stored. An empty chapter list clears a set the publisher removed.
      */
     private suspend fun refreshArticleMetadata(
         feedId: Long,
@@ -79,6 +79,7 @@ class ArticleRepository(
                 ?: article.link?.let(idsByLink::get)
                 ?: return@forEach
             articleDao.updateAudioUrl(articleId, article.audioUrl)
+            articleDao.updateImageUrl(articleId, article.imageUrl)
             chapterDao.deleteForArticle(articleId)
             val identity = ArticleIdentity.of(article.guid, article.link) ?: return@forEach
             val drafts = chaptersByIdentity[identity].orEmpty()

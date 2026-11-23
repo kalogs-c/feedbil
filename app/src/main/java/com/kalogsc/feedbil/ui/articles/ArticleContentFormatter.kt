@@ -27,6 +27,25 @@ sealed interface ArticleBlock {
 }
 
 /**
+ * Feeds often supply the hero image through the same field that also produces
+ * the first inline `<img>` block. Drop that first duplicate so the picture is
+ * not rendered twice; later occurrences are kept because the publisher may
+ * repeat an image deliberately.
+ */
+fun List<ArticleBlock>.withoutHeroDuplicate(heroUrl: String?): List<ArticleBlock> {
+    val hero = HttpUrlValidator.sanitize(heroUrl) ?: return this
+    var removed = false
+    return filter { block ->
+        if (!removed && block is ArticleBlock.Image && block.url == hero) {
+            removed = true
+            false
+        } else {
+            true
+        }
+    }
+}
+
+/**
  * The text a block contributes to the AI prompt. Images have no feed-provided
  * text (alt text is a description, not article content), so they contribute
  * nothing; table cells are joined so their content is not lost from summaries.

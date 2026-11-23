@@ -94,9 +94,12 @@ interface ArticleDao {
     suspend fun markRead(id: Long, readAtEpochMillis: Long)
 
     /**
-     * `IS NOT` is null-safe and keeps a refresh that changed nothing from
-     * re-emitting the observed article list.
+     * Feed metadata updates use `IS NOT` so a null-safe comparison keeps a
+     * refresh that changed nothing from re-emitting the observed article list.
      */
     @Query("UPDATE articles SET audioUrl = :audioUrl WHERE id = :id AND audioUrl IS NOT :audioUrl")
     suspend fun updateAudioUrl(id: Long, audioUrl: String?)
+
+    @Query("UPDATE articles SET imageUrl = :imageUrl WHERE id = :id AND imageUrl IS NOT :imageUrl")
+    suspend fun updateImageUrl(id: Long, imageUrl: String?)
 }

@@ -5,6 +5,7 @@ import com.prof18.rssparser.RssParserBuilder
 import com.prof18.rssparser.exception.RssParsingException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,63 @@ class FeedParsingTest {
         assertEquals("Atom Example", channel.title)
         assertEquals(1, channel.items.size)
         assertEquals("https://atom.example.com/post", channel.items.first().link)
+    }
+
+    @Test
+    fun `an item level itunes image reaches the article`() = runBlocking {
+        val xml = """
+            <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+              <channel>
+                <title>Podcast</title><link>https://example.com</link><description>Podcast</description>
+                <item>
+                  <guid>ep-1</guid><title>Episode 1</title><link>https://example.com/ep-1</link>
+                  <itunes:image href="https://img.example.com/episode.jpg"/>
+                </item>
+              </channel>
+            </rss>
+        """.trimIndent()
+
+        val article = FeedArticleMapper.map(1L, parser.parse(xml).items, 0L).single()
+
+        assertEquals("https://img.example.com/episode.jpg", article.imageUrl)
+    }
+
+    @Test
+    fun `a media thumbnail reaches the article`() = runBlocking {
+        val xml = """
+            <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+              <channel>
+                <title>Blog</title><link>https://example.com</link><description>Blog</description>
+                <item>
+                  <guid>post-1</guid><title>Post</title><link>https://example.com/post-1</link>
+                  <media:thumbnail url="https://img.example.com/thumb.jpg" width="600" height="600"/>
+                </item>
+              </channel>
+            </rss>
+        """.trimIndent()
+
+        val article = FeedArticleMapper.map(1L, parser.parse(xml).items, 0L).single()
+
+        assertEquals("https://img.example.com/thumb.jpg", article.imageUrl)
+    }
+
+    @Test
+    fun `a channel image is not used as an article image`() = runBlocking {
+        val xml = """
+            <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+              <channel>
+                <title>Podcast</title><link>https://example.com</link><description>Podcast</description>
+                <itunes:image href="https://img.example.com/show.jpg"/>
+                <item>
+                  <guid>ep-1</guid><title>Episode 1</title><link>https://example.com/ep-1</link>
+                </item>
+              </channel>
+            </rss>
+        """.trimIndent()
+
+        val article = FeedArticleMapper.map(1L, parser.parse(xml).items, 0L).single()
+
+        assertNull(article.imageUrl)
     }
 
     @Test

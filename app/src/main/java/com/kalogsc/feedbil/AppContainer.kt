@@ -15,6 +15,7 @@ import com.kalogsc.feedbil.data.local.MIGRATION_3_4
 import com.kalogsc.feedbil.data.local.MIGRATION_4_5
 import com.kalogsc.feedbil.data.local.MIGRATION_5_6
 import com.kalogsc.feedbil.data.local.MIGRATION_6_7
+import com.kalogsc.feedbil.data.local.MIGRATION_7_8
 import com.kalogsc.feedbil.data.remote.FeedDownloader
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp
@@ -41,6 +42,7 @@ class AppContainer(
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
+            MIGRATION_7_8,
         )
         .build()
 

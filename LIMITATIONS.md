@@ -20,11 +20,23 @@ issues only; it is not a roadmap. Update it as milestones complete.
   stable key for them. Entries with a guid but no link are stored and readable,
   but cannot be opened in a browser or shared. Titles are never invented: a
   missing title is shown as "Sem título".
-- Article images are loaded on demand from the URLs in the feed's HTML. Text
-  remains readable offline, but images do not appear without a network
-  connection and are not cached on disk by the app beyond Coil's in-memory
-  and HTTP caches. Loading an image contacts the host named by the feed,
-  which may be a third-party tracker.
+- Article images are loaded on demand from URLs supplied by the feed. Text
+  remains readable offline, but images (including the hero image below the
+  article metadata) do not appear without a network connection and are not
+  cached on disk by the app beyond Coil's in-memory and HTTP caches. Loading
+  an image contacts the host named by the feed, which may be a third-party
+  tracker.
+- The hero image uses only per-item image fields (`itunes:image` on the item,
+  `media:thumbnail`, `media:content`, image enclosures and the first image
+  found in the description/content). Channel-level art — for example a
+  podcast's show `itunes:image` — is deliberately not used, so an episode with
+  no image of its own shows no hero. rssparser treats any `media:content` URL
+  as an image, so a non-image URL can end up as the hero (it simply fails to
+  decode), and the first image in a description can be a tracking pixel.
+  The hero fills the text column at its natural aspect ratio with no crop or
+  height cap, so tall or square art can push the article text down.
+- Only the first inline image block matching the hero URL is suppressed to
+  avoid showing the same picture twice; later repeats are kept.
 - Images embedded inside a sentence are rendered as their own block between
   paragraphs instead of flowing inline with the text.
 - HTML tables render as aligned rows and columns, but `colspan` and `rowspan`
