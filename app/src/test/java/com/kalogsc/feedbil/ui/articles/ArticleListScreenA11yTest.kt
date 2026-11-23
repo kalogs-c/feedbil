@@ -114,7 +114,21 @@ class ArticleListScreenA11yTest {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
             feeds = listOf(feed(), feed(id = 2, name = "Feed Two")),
-            activeFilter = ArticleFilter.ByFeed(2),
+            activeFilter = ArticleFilter(feedId = 2),
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
+            .performClick()
+        composeTestRule.onNodeWithText("Feed Two").assertIsSelected()
+        composeTestRule.onNodeWithText(appString(R.string.filter_all_articles)).assertIsNotSelected()
+    }
+
+    @Test
+    fun selectedFeedIsStillMarkedWhenUnreadIsAlsoActive() {
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            feeds = listOf(feed(), feed(id = 2, name = "Feed Two")),
+            activeFilter = ArticleFilter(feedId = 2, unreadOnly = true),
         )
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_filter_by_feed))
@@ -176,7 +190,7 @@ class ArticleListScreenA11yTest {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
             feeds = listOf(feed()),
-            activeFilter = ArticleFilter.ByFeed(1),
+            activeFilter = ArticleFilter(feedId = 1),
             onClearFilter = { cleared = true },
         )
 
@@ -276,7 +290,7 @@ class ArticleListScreenA11yTest {
                 articles = listOf(article(id = 1, read = false)),
             ),
             feeds = listOf(feed()),
-            activeFilter = ArticleFilter.ByFeed(1),
+            activeFilter = ArticleFilter(feedId = 1),
             onClearFilter = { cleared = true },
         )
 
@@ -297,7 +311,7 @@ class ArticleListScreenA11yTest {
                 hasFeeds = true,
                 articles = listOf(article(id = 1, read = false)),
             ),
-            activeFilter = ArticleFilter.ByFeed(99),
+            activeFilter = ArticleFilter(feedId = 99),
         )
 
         composeTestRule.onNodeWithText(appString(R.string.filter_active_generic))
@@ -316,7 +330,7 @@ class ArticleListScreenA11yTest {
                 refreshFailed = true,
             ),
             feeds = listOf(feed()),
-            activeFilter = ArticleFilter.ByFeed(1),
+            activeFilter = ArticleFilter(feedId = 1),
         )
 
         val filterBanner = composeTestRule
@@ -340,7 +354,7 @@ class ArticleListScreenA11yTest {
                 articles = emptyList(),
             ),
             feeds = listOf(feed()),
-            activeFilter = ArticleFilter.ByFeed(1),
+            activeFilter = ArticleFilter(feedId = 1),
             onClearFilter = { cleared = true },
         )
 
@@ -357,7 +371,7 @@ class ArticleListScreenA11yTest {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
             feeds = listOf(feed()),
-            activeFilter = ArticleFilter.ByFeed(1),
+            activeFilter = ArticleFilter(feedId = 1),
         )
 
         composeTestRule.onNodeWithText(appString(R.string.filter_empty_title)).assertIsDisplayed()
@@ -463,8 +477,6 @@ class ArticleListScreenA11yTest {
         feeds: List<Feed> = emptyList(),
         tags: List<Tag> = emptyList(),
         tagsExpanded: Boolean = false,
-        selectedTagIds: Set<Long> = emptySet(),
-        unreadOnly: Boolean = false,
         activeFilter: ArticleFilter = ArticleFilter.All,
         onOpenFeeds: () -> Unit = {},
         onSelectFeed: (Long) -> Unit = {},
@@ -480,8 +492,6 @@ class ArticleListScreenA11yTest {
                         feeds = feeds,
                         tags = tags,
                         tagsExpanded = tagsExpanded,
-                        selectedTagIds = selectedTagIds,
-                        unreadOnly = unreadOnly,
                         activeFilter = activeFilter,
                     ),
                     onRefresh = {},
@@ -550,7 +560,7 @@ class ArticleListScreenA11yTest {
             ArticleListUiState(isLoading = false, hasFeeds = true),
             tags = listOf(tag(), tag(2, "News")),
             tagsExpanded = true,
-            selectedTagIds = setOf(1L),
+            activeFilter = ArticleFilter(tagIds = setOf(1L)),
             onToggleTag = { toggled = it },
         )
 
@@ -568,7 +578,7 @@ class ArticleListScreenA11yTest {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
             tags = listOf(tag()),
-            activeFilter = ArticleFilter.ByTags(setOf(1L)),
+            activeFilter = ArticleFilter(tagIds = setOf(1L)),
         )
 
         composeTestRule.onNodeWithText(
@@ -607,7 +617,7 @@ class ArticleListScreenA11yTest {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
             tagsExpanded = true,
-            unreadOnly = true,
+            activeFilter = ArticleFilter(unreadOnly = true),
         )
 
         composeTestRule.onNode(
@@ -620,8 +630,7 @@ class ArticleListScreenA11yTest {
     fun unreadFilterBannerAndEmptyStateAreShown() {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
-            activeFilter = ArticleFilter.ByTags(emptySet(), unreadOnly = true),
-            unreadOnly = true,
+            activeFilter = ArticleFilter(unreadOnly = true),
         )
 
         composeTestRule.onNodeWithText(appString(R.string.filter_active_unread)).assertIsDisplayed()
@@ -630,11 +639,26 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
+    fun feedAndUnreadHaveTheirOwnBannerAndEmptyState() {
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            feeds = listOf(feed()),
+            activeFilter = ArticleFilter(feedId = 1, unreadOnly = true),
+        )
+
+        composeTestRule.onNodeWithText(
+            appString(R.string.filter_active_feed_unread, "Feed One"),
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.filter_feed_unread_empty_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("feed_unread_filter_empty_show_all").assertIsDisplayed()
+    }
+
+    @Test
     fun unreadAndTagsHaveTheirOwnEmptyState() {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
-            activeFilter = ArticleFilter.ByTags(setOf(1L), unreadOnly = true),
-            unreadOnly = true,
+            activeFilter = ArticleFilter(tagIds = setOf(1L), unreadOnly = true),
         )
 
         composeTestRule.onNodeWithText(appString(R.string.filter_unread_tags_empty_title))
@@ -646,8 +670,7 @@ class ArticleListScreenA11yTest {
     fun unreadAndTagsShareOneBannerLabel() {
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
-            activeFilter = ArticleFilter.ByTags(setOf(1L), unreadOnly = true),
-            unreadOnly = true,
+            activeFilter = ArticleFilter(tagIds = setOf(1L), unreadOnly = true),
         )
 
         composeTestRule.onNodeWithText(

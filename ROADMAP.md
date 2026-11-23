@@ -905,7 +905,7 @@ combines them with AND; the first tag press cancels a feed filter, and selecting
 a feed in the drawer clears the tag selection. The tag filter, its selection,
 and the accordion state are session-only, like the feed filter. A banner shows
 the active tag count and a tag-specific empty state is shown when nothing
-matches. All 438 JVM tests pass and both debug and release APKs assemble;
+matches. All 444 JVM tests pass and both debug and release APKs assemble;
 manual device verification of the picker, accordion, chip layout and TalkBack
 is pending. Decisions, alternatives, and limitations: `DECISIONS.md`,
 `LIMITATIONS.md`.
@@ -914,11 +914,18 @@ is pending. Decisions, alternatives, and limitations: `DECISIONS.md`,
 
 The tag accordion now starts with a fixed "Não vistos" chip (white dot, primary
 fill when active) that narrows the list to articles the user has never opened.
-It combines with the selected tags using AND, cancels a feed filter on first
-press, and is cleared when a feed is picked or the filter is cleared. It has its
-own banner labels and empty state, and remains visible even when no tags exist.
-Domain, ViewModel (including the "mark read → disappears" re-emission case), and
-Compose semantics tests were added. Decisions and alternatives: `DECISIONS.md`.
+It is the only criterion that combines with a per-feed filter: "Não vistos" can
+be paired with one feed or with any number of tags, while ordinary tags remain
+mutually exclusive with feeds. "Todos os artigos" and "Mostrar todos" clear
+everything. Each supported combination has its own banner label and empty state,
+and the chip remains visible even when no tags exist.
+
+`ArticleFilter` was refactored from sealed variants into one value object with
+independent `feedId`, `tagIds` and `unreadOnly` criteria combined with AND. The
+UI derives chip and drawer selection from that filter, and a domain guard keeps
+the invalid feed+tags combination out of the model. Domain, ViewModel (including
+the "mark read → disappears" re-emission case), and Compose semantics tests were
+added. Decisions and alternatives: `DECISIONS.md`.
 
 ## 9. Post-MVP proposals
 

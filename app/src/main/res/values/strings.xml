@@ -71,6 +71,7 @@
         <item quantity="other">Filtrando por %1$d tags</item>
     </plurals>
     <string name="filter_active_unread">Filtrando por não vistos</string>
+    <string name="filter_active_feed_unread">Filtrando por não vistos em %1$s</string>
     <plurals name="filter_active_unread_tags">
         <item quantity="one">Filtrando por não vistos e %1$d tag</item>
         <item quantity="other">Filtrando por não vistos e %1$d tags</item>
@@ -79,6 +80,8 @@
     <string name="filter_tag_empty_description">Nenhum feed com todas as tags selecionadas tem artigos dos últimos 7 dias.</string>
     <string name="filter_unread_empty_title">Nenhum artigo não visto</string>
     <string name="filter_unread_empty_description">Você já abriu todos os artigos dos últimos 7 dias.</string>
+    <string name="filter_feed_unread_empty_title">Nenhum artigo não visto deste feed</string>
+    <string name="filter_feed_unread_empty_description">Este feed não tem artigos não vistos dos últimos 7 dias.</string>
     <string name="filter_unread_tags_empty_title">Nenhum artigo não visto com essas tags</string>
     <string name="filter_unread_tags_empty_description">Nenhum feed com todas as tags selecionadas tem artigos não vistos dos últimos 7 dias.</string>
     <string name="filter_all_articles">Todos os artigos</string>

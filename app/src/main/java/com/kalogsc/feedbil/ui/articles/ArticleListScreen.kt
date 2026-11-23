@@ -148,30 +148,31 @@ fun ArticleListScreen(
 ) {
     var showFailureDetails by remember { mutableStateOf(false) }
     val refreshingLabel = stringResource(R.string.articles_refreshing)
-    val activeFeedFilter = state.activeFilter as? ArticleFilter.ByFeed
-    val activeTagFilter = state.activeFilter as? ArticleFilter.ByTags
+    val activeFilter = state.activeFilter
+    val feedName = activeFilter.feedId?.let { id ->
+        state.feeds.firstOrNull { feed -> feed.id == id }?.name
+    }
     val activeFilterLabel = when {
-        activeFeedFilter != null -> {
-            val feedName = state.feeds.firstOrNull { feed -> feed.id == activeFeedFilter.feedId }?.name
-            feedName?.let { stringResource(R.string.filter_active_label, it) }
-                ?: stringResource(R.string.filter_active_generic)
-        }
-        activeTagFilter != null -> when {
-            activeTagFilter.unreadOnly && activeTagFilter.tagIds.isNotEmpty() ->
-                pluralStringResource(
-                    R.plurals.filter_active_unread_tags,
-                    activeTagFilter.tagIds.size,
-                    activeTagFilter.tagIds.size,
-                )
-            activeTagFilter.unreadOnly -> stringResource(R.string.filter_active_unread)
-            activeTagFilter.tagIds.isNotEmpty() ->
-                pluralStringResource(
-                    R.plurals.filter_active_tags,
-                    activeTagFilter.tagIds.size,
-                    activeTagFilter.tagIds.size,
-                )
-            else -> null
-        }
+        activeFilter.feedId != null && activeFilter.unreadOnly && feedName != null ->
+            stringResource(R.string.filter_active_feed_unread, feedName)
+        activeFilter.feedId != null && activeFilter.unreadOnly ->
+            stringResource(R.string.filter_active_unread)
+        activeFilter.feedId != null && feedName != null ->
+            stringResource(R.string.filter_active_label, feedName)
+        activeFilter.feedId != null -> stringResource(R.string.filter_active_generic)
+        activeFilter.unreadOnly && activeFilter.tagIds.isNotEmpty() ->
+            pluralStringResource(
+                R.plurals.filter_active_unread_tags,
+                activeFilter.tagIds.size,
+                activeFilter.tagIds.size,
+            )
+        activeFilter.unreadOnly -> stringResource(R.string.filter_active_unread)
+        activeFilter.tagIds.isNotEmpty() ->
+            pluralStringResource(
+                R.plurals.filter_active_tags,
+                activeFilter.tagIds.size,
+                activeFilter.tagIds.size,
+            )
         else -> null
     }
     val failureMessage = when {
@@ -206,7 +207,7 @@ fun ArticleListScreen(
             FilterDrawer(
                 drawerState = drawerState,
                 feeds = state.feeds,
-                activeFilter = state.activeFilter,
+                activeFilter = activeFilter,
                 unreadCounts = unreadCounts,
                 onSelectFeed = { feedId ->
                     onSelectFeed(feedId)
@@ -290,8 +291,7 @@ fun ArticleListScreen(
                 if (state.tagsExpanded) {
                     TagFilterPanel(
                         tags = state.tags,
-                        selectedTagIds = state.selectedTagIds,
-                        unreadOnly = state.unreadOnly,
+                        activeFilter = activeFilter,
                         onToggleTag = onToggleTag,
                         onToggleUnread = onToggleUnread,
                     )
@@ -323,45 +323,54 @@ fun ArticleListScreen(
 
                     state.articles.isEmpty() && failureMessage != null -> ErrorState(onRetry = onRefresh)
 
-                    state.articles.isEmpty() && state.activeFilter is ArticleFilter.ByFeed ->
-                        FilterEmptyState(
-                            title = stringResource(R.string.filter_empty_title),
-                            description = stringResource(R.string.filter_empty_description),
-                            actionTag = "filter_empty_show_all",
-                            onShowAll = onClearFilter,
-                        )
+                    state.articles.isEmpty() -> when {
+                        activeFilter.feedId != null && activeFilter.unreadOnly ->
+                            FilterEmptyState(
+                                title = stringResource(R.string.filter_feed_unread_empty_title),
+                                description = stringResource(R.string.filter_feed_unread_empty_description),
+                                actionTag = "feed_unread_filter_empty_show_all",
+                                onShowAll = onClearFilter,
+                            )
 
-                    state.articles.isEmpty() && activeTagFilter != null &&
-                        activeTagFilter.unreadOnly && activeTagFilter.tagIds.isNotEmpty() ->
-                        FilterEmptyState(
-                            title = stringResource(R.string.filter_unread_tags_empty_title),
-                            description = stringResource(R.string.filter_unread_tags_empty_description),
-                            actionTag = "unread_tags_filter_empty_show_all",
-                            onShowAll = onClearFilter,
-                        )
+                        activeFilter.feedId != null ->
+                            FilterEmptyState(
+                                title = stringResource(R.string.filter_empty_title),
+                                description = stringResource(R.string.filter_empty_description),
+                                actionTag = "filter_empty_show_all",
+                                onShowAll = onClearFilter,
+                            )
 
-                    state.articles.isEmpty() && activeTagFilter != null && activeTagFilter.unreadOnly ->
-                        FilterEmptyState(
-                            title = stringResource(R.string.filter_unread_empty_title),
-                            description = stringResource(R.string.filter_unread_empty_description),
-                            actionTag = "unread_filter_empty_show_all",
-                            onShowAll = onClearFilter,
-                        )
+                        activeFilter.unreadOnly && activeFilter.tagIds.isNotEmpty() ->
+                            FilterEmptyState(
+                                title = stringResource(R.string.filter_unread_tags_empty_title),
+                                description = stringResource(R.string.filter_unread_tags_empty_description),
+                                actionTag = "unread_tags_filter_empty_show_all",
+                                onShowAll = onClearFilter,
+                            )
 
-                    state.articles.isEmpty() && activeTagFilter != null ->
-                        FilterEmptyState(
-                            title = stringResource(R.string.filter_tag_empty_title),
-                            description = stringResource(R.string.filter_tag_empty_description),
-                            actionTag = "tag_filter_empty_show_all",
-                            onShowAll = onClearFilter,
-                        )
+                        activeFilter.unreadOnly ->
+                            FilterEmptyState(
+                                title = stringResource(R.string.filter_unread_empty_title),
+                                description = stringResource(R.string.filter_unread_empty_description),
+                                actionTag = "unread_filter_empty_show_all",
+                                onShowAll = onClearFilter,
+                            )
 
-                    state.articles.isEmpty() -> EmptyState(
-                        title = stringResource(R.string.articles_empty_title),
-                        description = stringResource(R.string.articles_empty_description),
-                        actionLabel = stringResource(R.string.action_refresh),
-                        onAction = onRefresh,
-                    )
+                        activeFilter.tagIds.isNotEmpty() ->
+                            FilterEmptyState(
+                                title = stringResource(R.string.filter_tag_empty_title),
+                                description = stringResource(R.string.filter_tag_empty_description),
+                                actionTag = "tag_filter_empty_show_all",
+                                onShowAll = onClearFilter,
+                            )
+
+                        else -> EmptyState(
+                            title = stringResource(R.string.articles_empty_title),
+                            description = stringResource(R.string.articles_empty_description),
+                            actionLabel = stringResource(R.string.action_refresh),
+                            onAction = onRefresh,
+                        )
+                    }
 
                     else -> ArticleList(
                         articles = state.articles,
@@ -417,7 +426,7 @@ private fun FilterDrawer(
         ) {
             NavigationDrawerItem(
                 label = { Text(stringResource(R.string.filter_all_articles)) },
-                selected = activeFilter == ArticleFilter.All,
+                selected = !activeFilter.isActive,
                 onClick = onShowAll,
                 colors = itemColors,
                 badge = unreadBadge(unreadCounts.total, "unread_badge_all"),
@@ -426,8 +435,7 @@ private fun FilterDrawer(
             feeds.forEach { feed ->
                 NavigationDrawerItem(
                     label = { Text(feed.name) },
-                    selected = activeFilter is ArticleFilter.ByFeed &&
-                            activeFilter.feedId == feed.id,
+                    selected = activeFilter.feedId == feed.id,
                     onClick = { onSelectFeed(feed.id) },
                     colors = itemColors,
                     badge = unreadBadge(
@@ -460,14 +468,13 @@ private fun unreadBadge(count: Int, tag: String): (@Composable () -> Unit)? {
 @Composable
 private fun TagFilterPanel(
     tags: List<Tag>,
-    selectedTagIds: Set<Long>,
-    unreadOnly: Boolean,
+    activeFilter: ArticleFilter,
     onToggleTag: (Long) -> Unit,
     onToggleUnread: () -> Unit,
 ) {
     TagChipGrid(
         tags = tags,
-        selectedIds = selectedTagIds,
+        selectedIds = activeFilter.tagIds,
         onToggle = onToggleTag,
         modifier = Modifier
             .fillMaxWidth()
@@ -475,7 +482,11 @@ private fun TagFilterPanel(
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("tag_filter_panel"),
         leadingContent = { enabled ->
-            UnreadChip(selected = unreadOnly, onClick = onToggleUnread, enabled = enabled)
+            UnreadChip(
+                selected = activeFilter.unreadOnly,
+                onClick = onToggleUnread,
+                enabled = enabled,
+            )
         },
     )
 }

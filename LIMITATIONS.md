@@ -249,3 +249,5 @@ issues only; it is not a roadmap. Update it as milestones complete.
   filter is active removes it from the visible list immediately.
 - The unread chip is session-only, like the feed and tag filters; it is not
   remembered across app restarts.
+- Unread is the only criterion that combines with a feed filter. Ordinary tags
+  remain mutually exclusive with feeds: selecting one clears the other.

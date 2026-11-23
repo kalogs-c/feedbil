@@ -6,24 +6,50 @@ import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Tag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ArticleFilterTest {
 
-    private val firstFeedArticle = item(id = 1, feedId = 10)
-    private val secondFeedArticle = item(id = 2, feedId = 20)
+    private val tech = Tag(id = 1, name = "Tech", colorHex = "#EF767A")
+    private val news = Tag(id = 2, name = "News", colorHex = "#64B5F6")
+    private val firstFeedArticle = item(id = 1, feedId = 10, tags = listOf(tech, news))
+    private val secondFeedArticle = item(id = 2, feedId = 20, tags = listOf(tech), read = true)
     private val anotherFirstFeedArticle = item(id = 3, feedId = 10)
     private val all = listOf(firstFeedArticle, secondFeedArticle, anotherFirstFeedArticle)
 
     @Test
-    fun `All matches every item`() {
+    fun `All is the empty inactive filter that matches everything`() {
+        assertEquals(ArticleFilter(), ArticleFilter.All)
         assertTrue(all.all(ArticleFilter.All::matches))
+        assertFalse(ArticleFilter.All.isActive)
     }
 
     @Test
-    fun `ByFeed keeps only that feed's articles`() {
-        val filter = ArticleFilter.ByFeed(feedId = 10)
+    fun `feedId keeps only that feed's articles`() {
+        val filter = ArticleFilter(feedId = 10)
+
+        assertEquals(
+            listOf(firstFeedArticle, anotherFirstFeedArticle),
+            all.filter(filter::matches),
+        )
+        assertTrue(filter.isActive)
+    }
+
+    @Test
+    fun `feedId matches nothing for an unknown feed`() {
+        assertFalse(all.any(ArticleFilter(feedId = 99)::matches))
+    }
+
+    @Test
+    fun `feedId handles an empty list`() {
+        assertTrue(emptyList<ArticleListItem>().filter(ArticleFilter(feedId = 10)::matches).isEmpty())
+    }
+
+    @Test
+    fun `feedId combines with unreadOnly`() {
+        val filter = ArticleFilter(feedId = 10, unreadOnly = true)
 
         assertEquals(
             listOf(firstFeedArticle, anotherFirstFeedArticle),
@@ -32,70 +58,49 @@ class ArticleFilterTest {
     }
 
     @Test
-    fun `ByFeed matches nothing for an unknown feed`() {
-        assertFalse(all.any(ArticleFilter.ByFeed(feedId = 99)::matches))
-    }
-
-    @Test
-    fun `ByFeed handles an empty list`() {
-        assertTrue(emptyList<ArticleListItem>().filter(ArticleFilter.ByFeed(10)::matches).isEmpty())
-    }
-
-    @Test
-    fun `ByTags requires every selected tag (AND)`() {
-        val tech = Tag(id = 1, name = "Tech", colorHex = "#EF767A")
-        val news = Tag(id = 2, name = "News", colorHex = "#64B5F6")
-        val both = item(id = 1, feedId = 10, tags = listOf(tech, news))
-        val techOnly = item(id = 2, feedId = 20, tags = listOf(tech))
-        val none = item(id = 3, feedId = 30)
-        val articles = listOf(both, techOnly, none)
-
+    fun `tagIds requires every selected tag (AND)`() {
+        assertEquals(listOf(firstFeedArticle), all.filter(ArticleFilter(tagIds = setOf(1, 2))::matches))
         assertEquals(
-            listOf(both),
-            articles.filter(ArticleFilter.ByTags(setOf(1, 2))::matches),
-        )
-        assertEquals(
-            listOf(both, techOnly),
-            articles.filter(ArticleFilter.ByTags(setOf(1))::matches),
+            listOf(firstFeedArticle, secondFeedArticle),
+            all.filter(ArticleFilter(tagIds = setOf(1))::matches),
         )
     }
 
     @Test
-    fun `ByTags with an unknown tag matches nothing`() {
-        val tagged = item(id = 1, feedId = 10, tags = listOf(Tag(1, "Tech", "#EF767A")))
-        assertFalse(ArticleFilter.ByTags(setOf(99)).matches(tagged))
+    fun `tagIds with an unknown tag matches nothing`() {
+        assertFalse(ArticleFilter(tagIds = setOf(99)).matches(firstFeedArticle))
     }
 
     @Test
-    fun `ByTags with no tags matches everything`() {
-        assertTrue(all.all(ArticleFilter.ByTags(emptySet())::matches))
-    }
-
-    @Test
-    fun `ByTags without unreadOnly includes articles already opened`() {
-        assertTrue(ArticleFilter.ByTags(emptySet()).matches(item(1, 10, read = true)))
-    }
-
-    @Test
-    fun `ByTags with unreadOnly keeps only articles never opened`() {
-        val unread = item(id = 1, feedId = 10)
-        val read = item(id = 2, feedId = 20, read = true)
-        val filter = ArticleFilter.ByTags(emptySet(), unreadOnly = true)
-
-        assertEquals(listOf(unread), listOf(unread, read).filter(filter::matches))
-    }
-
-    @Test
-    fun `ByTags combines unreadOnly with tags as AND`() {
-        val tech = Tag(id = 1, name = "Tech", colorHex = "#EF767A")
-        val unreadTagged = item(id = 1, feedId = 10, tags = listOf(tech))
-        val readTagged = item(id = 2, feedId = 20, tags = listOf(tech), read = true)
-        val unreadUntagged = item(id = 3, feedId = 30)
-        val articles = listOf(unreadTagged, readTagged, unreadUntagged)
-
+    fun `unreadOnly keeps only articles never opened`() {
         assertEquals(
-            listOf(unreadTagged),
-            articles.filter(ArticleFilter.ByTags(setOf(1), unreadOnly = true)::matches),
+            listOf(firstFeedArticle, anotherFirstFeedArticle),
+            all.filter(ArticleFilter(unreadOnly = true)::matches),
+        )
+    }
+
+    @Test
+    fun `unreadOnly combines with tagIds as AND`() {
+        val filter = ArticleFilter(tagIds = setOf(1), unreadOnly = true)
+
+        assertEquals(listOf(firstFeedArticle), all.filter(filter::matches))
+    }
+
+    @Test
+    fun `a feed and tags cannot be combined`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ArticleFilter(feedId = 10, tagIds = setOf(1))
+        }
+    }
+
+    @Test
+    fun `copy enforces the same invariant and can drop the feed`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ArticleFilter(feedId = 10).copy(tagIds = setOf(1))
+        }
+        assertEquals(
+            ArticleFilter(unreadOnly = true),
+            ArticleFilter(feedId = 10, unreadOnly = true).copy(feedId = null),
         )
     }
 

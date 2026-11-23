@@ -1,38 +1,37 @@
 package com.kalogsc.feedbil.domain.model
 
 /**
- * A criterion for narrowing the combined article list.
+ * A filter for narrowing the combined article list. All fields are
+ * independent and combine with AND: [feedId] selects one feed, [tagIds]
+ * requires every listed tag, and [unreadOnly] requires articles never opened.
  *
- * Each variant owns its matching rule, so adding or extending a criterion (for
- * example, tags or unread-only) also needs its picker in the UI. The repository,
- * storage, and the ViewModel's filtering pipeline stay unchanged.
+ * Feeds and tags are mutually exclusive by product rule — picking one clears
+ * the other — so [unreadOnly] is the only criterion that can combine with
+ * either. The ViewModel owns that selection policy; the guard below keeps the
+ * invalid combination out of the model.
  */
-sealed interface ArticleFilter {
-    fun matches(item: ArticleListItem): Boolean
-
-    /** No filtering: every article is visible. */
-    data object All : ArticleFilter {
-        override fun matches(item: ArticleListItem): Boolean = true
+data class ArticleFilter(
+    val feedId: Long? = null,
+    val tagIds: Set<Long> = emptySet(),
+    val unreadOnly: Boolean = false,
+) {
+    init {
+        require(feedId == null || tagIds.isEmpty()) {
+            "A feed filter and a tag filter cannot be combined"
+        }
     }
 
-    /** Only articles belonging to the feed with [feedId]. */
-    data class ByFeed(val feedId: Long) : ArticleFilter {
-        override fun matches(item: ArticleListItem): Boolean = item.article.feedId == feedId
-    }
+    /** Whether any narrowing criterion is set. */
+    val isActive: Boolean
+        get() = feedId != null || tagIds.isNotEmpty() || unreadOnly
 
-    /**
-     * Articles from feeds carrying every selected tag (AND), optionally
-     * narrowed to articles the user has never opened. The name is historical:
-     * this variant also carries the unread criterion. Both criteria are unset
-     * by default, so the UI reuses it while toggling the last tag or unread
-     * chip off.
-     */
-    data class ByTags(
-        val tagIds: Set<Long>,
-        val unreadOnly: Boolean = false,
-    ) : ArticleFilter {
-        override fun matches(item: ArticleListItem): Boolean =
+    fun matches(item: ArticleListItem): Boolean =
+        (feedId == null || item.article.feedId == feedId) &&
             tagIds.all { id -> item.tags.any { it.id == id } } &&
-                (!unreadOnly || !item.article.isRead)
+            (!unreadOnly || !item.article.isRead)
+
+    companion object {
+        /** The unfiltered combined list. */
+        val All = ArticleFilter()
     }
 }
