@@ -88,13 +88,14 @@ class TagStorageTest {
     }
 
     @Test
-    fun `a tag can be found, renamed, recoloured and deleted by id`() = runBlocking {
-        val id = tagDao.insert(tagEntity(name = "Tech"))
+    fun `a tag can be found, renamed and deleted by id`() = runBlocking {
+        val tag = tagEntity(name = "Tech")
+        val id = tagDao.insert(tag)
 
         assertEquals("Tech", tagDao.findById(id)?.name)
-        assertEquals(1, tagDao.update(id, "News", "#123456"))
-        assertEquals(TagEntity(id, "News", "#123456"), tagDao.findById(id))
-        assertEquals(0, tagDao.update(999L, "Gone", "#123456"))
+        assertEquals(1, tagDao.update(id, "News"))
+        assertEquals(tag.copy(id = id, name = "News"), tagDao.findById(id))
+        assertEquals(0, tagDao.update(999L, "Gone"))
 
         tagDao.deleteById(id)
 

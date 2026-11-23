@@ -1,23 +1,15 @@
 package com.kalogsc.feedbil.domain
 
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TagColorsTest {
 
     @Test
-    fun `palette colours are valid and arbitrary six-digit colours are accepted`() {
-        assertTrue(TAG_COLOR_PALETTE.all { isValidTagColorHex(it) })
-        assertTrue(isValidTagColorHex("#000000"))
-        assertTrue(isValidTagColorHex("#9CD3B3"))
-        assertTrue(isValidTagColorHex("#abcdef"))
-    }
-
-    @Test
-    fun `malformed colours are rejected`() {
-        listOf("", "#FFF", "123456", "#12345G", "#1234567", "# 23456").forEach {
-            assertFalse(isValidTagColorHex(it))
-        }
+    fun `palette colours are unique valid six-digit hex codes`() {
+        assertTrue(TAG_COLOR_PALETTE.isNotEmpty())
+        assertEquals(TAG_COLOR_PALETTE.size, TAG_COLOR_PALETTE.toSet().size)
+        assertTrue(TAG_COLOR_PALETTE.all { Regex("#[0-9A-Fa-f]{6}").matches(it) })
     }
 }

@@ -945,15 +945,26 @@ No commit yet.
 The three-dots menu in the article list now has a "Tags" item under "Feeds".
 The new tags page reuses the feed form's search/add row, lists every tag with
 its colour dot, opens a confirmation dialog before the X deletes a tag, and
-navigates to an edit page on row tap. The edit page can rename a tag, set any
-colour with dependency-free HSV sliders (preview + hex value), and open a popup
-with a checkbox per feed to attach or unattach the tag; toggles are saved
-immediately. `TagRepository` gained typed rename results, delete, and
-tag-centric feed assignment methods; Room schema v6 already had the needed
-tables, so no migration was added. The article list drops a selected tag from
-its session filter when that tag is deleted. All 481 JVM tests pass and the
-debug APK assembles. Manual device verification of the new pages, slider drag
-and TalkBack is pending. Decision and alternatives: `DECISIONS.md`; updated
+navigates to an edit page on row tap. The edit page can rename a tag and open a
+popup with a checkbox per feed to attach or unattach the tag; toggles are saved
+immediately. Its original HSV colour picker (preview + hex value) has since
+been removed — see the next entry. `TagRepository` gained typed rename results,
+delete, and tag-centric feed assignment methods; Room schema v6 already had the
+needed tables, so no migration was added. The article list drops a selected tag
+from its session filter when that tag is deleted. All 481 JVM tests passed at
+the time and the debug APK assembled. Manual device verification of the new
+pages and TalkBack is pending. Decision and alternatives: `DECISIONS.md`;
+updated constraints: `LIMITATIONS.md`.
+
+### Post-MVP — tag edit: no colour picker, attach row before Save (2026-11-22)
+
+The tag edit page no longer exposes colour controls: the HSV sliders, preview
+and hex text are gone. A tag keeps the random palette colour it received at
+creation. `TagRepository.update(id, name)` is now rename-only and reuses the
+stored colour, so no UI can change it; the unreachable `INVALID_COLOR` result,
+the HSV conversion helpers and the unused colour strings were removed with
+their tests. "Anexar a feeds" now sits above "Salvar". All 477 JVM tests pass
+and the debug APK assembles. Decision and alternatives: `DECISIONS.md`;
 constraints: `LIMITATIONS.md`.
 
 ## 9. Post-MVP proposals

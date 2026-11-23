@@ -1,10 +1,12 @@
 package com.kalogsc.feedbil.ui.tags
 
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,9 +15,8 @@ import com.kalogsc.feedbil.data.TagUpdateError
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
-import com.kalogsc.feedbil.ui.theme.toHsvColor
-import com.kalogsc.feedbil.ui.theme.toTagColorHex
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,32 +32,36 @@ class TagFormScreenA11yTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun nameColourSlidersAndAttachRowAreDisplayed() {
-        render(
-            TagFormUiState(
-                isLoading = false,
-                name = "Tech",
-                hsv = Color.Red.toHsvColor(),
-            ),
-        )
+    fun nameAttachRowAndSaveAreDisplayed() {
+        render(TagFormUiState(isLoading = false, name = "Tech"))
 
         composeTestRule.onNodeWithText("Tech").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription(appString(R.string.tag_color_preview))
-            .assertIsDisplayed()
-        composeTestRule.onNodeWithText(
-            appString(R.string.tag_color_hex, Color.Red.toTagColorHex()),
-        ).assertIsDisplayed()
-        // Sliders below the fold exist in the scrollable column but are offscreen.
-        composeTestRule.onNodeWithText(appString(R.string.tag_color_hue))
-            .performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.tag_color_saturation))
-            .performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText(appString(R.string.tag_color_value))
+        composeTestRule.onNodeWithTag("tag_attach_feeds")
             .performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.action_save))
             .performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("tag_attach_feeds")
-            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun noColourSlidersAreDisplayed() {
+        render(TagFormUiState(isLoading = false, name = "Tech"))
+
+        // Sliders expose progress-bar semantics; the picker was the only one here.
+        composeTestRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo),
+        ).assertCountEquals(0)
+    }
+
+    @Test
+    fun attachRowIsAboveSave() {
+        render(TagFormUiState(isLoading = false, name = "Tech"))
+
+        val attachRow = composeTestRule.onNodeWithTag("tag_attach_feeds")
+            .performScrollTo().getBoundsInRoot()
+        val save = composeTestRule.onNodeWithText(appString(R.string.action_save))
+            .getBoundsInRoot()
+
+        assertTrue(attachRow.bottom <= save.top)
     }
 
     @Test
@@ -117,9 +122,6 @@ class TagFormScreenA11yTest {
                 TagFormScreen(
                     state = state,
                     onNameChange = {},
-                    onHueChange = {},
-                    onSaturationChange = {},
-                    onValueChange = {},
                     onSave = {},
                     onBack = {},
                     onOpenFeedPicker = onOpenFeedPicker,

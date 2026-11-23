@@ -73,12 +73,12 @@ class TagRepositoryTest {
     }
 
     @Test
-    fun `update trims the name and stores the chosen colour`() = runBlocking {
+    fun `update trims the name and keeps the assigned colour`() = runBlocking {
         val tag = repository.create("Tech")
 
-        val updated = tag.copy(name = "News", colorHex = "#123456")
+        val updated = tag.copy(name = "News")
 
-        val result = repository.update(tag.id, "  News  ", "#123456")
+        val result = repository.update(tag.id, "  News  ")
 
         assertEquals(TagUpdateResult.Success(updated), result)
         assertEquals(listOf(updated), repository.getAll())
@@ -87,10 +87,10 @@ class TagRepositoryTest {
     @Test
     fun `update rejects a duplicate name but allows a tag to keep its own`() = runBlocking {
         val tech = repository.create("Tech")
-        val news = repository.create("News")
+        repository.create("News")
 
-        val duplicate = repository.update(tech.id, "nEwS", "#123456")
-        val unchanged = repository.update(tech.id, "  tech  ", tech.colorHex)
+        val duplicate = repository.update(tech.id, "nEwS")
+        val unchanged = repository.update(tech.id, "  tech  ")
 
         assertEquals(TagUpdateResult.Failure(TagUpdateError.DUPLICATE_NAME), duplicate)
         // Keeping the tag's own name preserves the casing the user types.
@@ -98,20 +98,16 @@ class TagRepositoryTest {
     }
 
     @Test
-    fun `update rejects invalid names, colours and unknown tags`() = runBlocking {
+    fun `update rejects invalid names and unknown tags`() = runBlocking {
         val tag = repository.create("Tech")
 
         assertEquals(
             TagUpdateResult.Failure(TagUpdateError.INVALID_NAME),
-            repository.update(tag.id, "   ", "#123456"),
-        )
-        assertEquals(
-            TagUpdateResult.Failure(TagUpdateError.INVALID_COLOR),
-            repository.update(tag.id, "News", "#FFF"),
+            repository.update(tag.id, "   "),
         )
         assertEquals(
             TagUpdateResult.Failure(TagUpdateError.NOT_FOUND),
-            repository.update(999L, "News", "#123456"),
+            repository.update(999L, "News"),
         )
         assertEquals(listOf(tag), repository.getAll())
     }

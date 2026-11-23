@@ -59,14 +59,6 @@
     <string name="tag_search_no_results_description">Tente outro nome ou crie uma tag com o botão de adicionar.</string>
     <string name="tag_edit_title">Editar tag</string>
     <string name="tag_name_label">Nome da tag</string>
-    <string name="tag_color_label">Cor</string>
-    <string name="tag_color_hue">Matiz</string>
-    <string name="tag_color_saturation">Saturação</string>
-    <string name="tag_color_value">Brilho</string>
-    <string name="tag_color_preview">Prévia da cor</string>
-    <string name="tag_color_hex">Código hexadecimal: %1$s</string>
-    <string name="tag_color_degrees">%1$d°</string>
-    <string name="tag_color_percent">%1$d%%</string>
     <string name="tag_duplicate_name">Já existe uma tag com esse nome.</string>
     <string name="tag_save_failed">Não foi possível salvar a tag.</string>
     <string name="tag_not_found">Esta tag não existe mais.</string>

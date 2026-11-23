@@ -1,6 +1,5 @@
 package com.kalogsc.feedbil.ui.tags
 
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kalogsc.feedbil.data.FeedRepository
@@ -10,11 +9,6 @@ import com.kalogsc.feedbil.data.TagUpdateResult
 import com.kalogsc.feedbil.domain.TagInputError
 import com.kalogsc.feedbil.domain.TagInputValidator
 import com.kalogsc.feedbil.domain.model.Feed
-import com.kalogsc.feedbil.ui.theme.HsvColor
-import com.kalogsc.feedbil.ui.theme.hsvColor
-import com.kalogsc.feedbil.ui.theme.tagColorFromHex
-import com.kalogsc.feedbil.ui.theme.toHsvColor
-import com.kalogsc.feedbil.ui.theme.toTagColorHex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,8 +22,6 @@ data class TagFormUiState(
     val isLoading: Boolean = true,
     val notFound: Boolean = false,
     val name: String = "",
-    /** HSV is the source of truth: a grey colour has no recoverable hue. */
-    val hsv: HsvColor = HsvColor(hue = 0f, saturation = 0f, value = 1f),
     val nameError: TagInputError? = null,
     val saveError: TagUpdateError? = null,
     val isSaving: Boolean = false,
@@ -38,9 +30,7 @@ data class TagFormUiState(
     val attachedFeedIds: Set<Long> = emptySet(),
     val feedPickerOpen: Boolean = false,
     val feedError: Boolean = false,
-) {
-    val color: Color get() = hsvColor(hsv.hue, hsv.saturation, hsv.value)
-}
+)
 
 /** Loads one stored tag for editing, including the feeds it is attached to. */
 class TagFormViewModel(
@@ -63,14 +53,7 @@ class TagFormViewModel(
                     _uiState.update { it.copy(isLoading = false, notFound = true) }
                     return@launch
                 }
-                val color = tagColorFromHex(tag.colorHex) ?: Color.White
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        name = tag.name,
-                        hsv = color.toHsvColor(),
-                    )
-                }
+                _uiState.update { it.copy(isLoading = false, name = tag.name) }
                 val feeds = feedRepository.getAll()
                 val attached = tagRepository.getFeedIds(tagId)
                 _uiState.update { it.copy(feeds = feeds, attachedFeedIds = attached) }
@@ -87,31 +70,18 @@ class TagFormViewModel(
         _uiState.update { it.copy(name = value, nameError = null, saveError = null) }
     }
 
-    fun onHueChange(hue: Float) = updateHsv { it.copy(hue = hue) }
-
-    fun onSaturationChange(saturation: Float) = updateHsv { it.copy(saturation = saturation) }
-
-    fun onValueChange(value: Float) = updateHsv { it.copy(value = value) }
-
-    private fun updateHsv(transform: (HsvColor) -> HsvColor) {
-        _uiState.update { state ->
-            state.copy(hsv = transform(state.hsv), saveError = null)
-        }
-    }
-
     fun save() {
         if (_uiState.value.isSaving || _uiState.value.notFound) return
-        val error = TagInputValidator.nameError(_uiState.value.name)
+        val name = _uiState.value.name
+        val error = TagInputValidator.nameError(name)
         if (error != null) {
             _uiState.update { it.copy(nameError = error) }
             return
         }
         _uiState.update { it.copy(isSaving = true, saveError = null) }
         viewModelScope.launch {
-            // Read the latest edit: sliders stay usable until the write finishes.
-            val current = _uiState.value
             try {
-                when (val result = tagRepository.update(tagId, current.name, current.color.toTagColorHex())) {
+                when (val result = tagRepository.update(tagId, name)) {
                     is TagUpdateResult.Success -> _uiState.update {
                         it.copy(isSaving = false, saved = true, nameError = null)
                     }

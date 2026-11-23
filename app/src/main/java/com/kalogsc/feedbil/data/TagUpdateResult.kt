@@ -2,11 +2,10 @@ package com.kalogsc.feedbil.data
 
 import com.kalogsc.feedbil.domain.model.Tag
 
-/** Why a tag rename/colour change was rejected. */
+/** Why a tag rename was rejected. */
 enum class TagUpdateError {
     INVALID_NAME,
     DUPLICATE_NAME,
-    INVALID_COLOR,
     NOT_FOUND,
     STORAGE,
 }

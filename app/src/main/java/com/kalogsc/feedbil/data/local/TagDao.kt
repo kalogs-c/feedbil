@@ -28,9 +28,9 @@ interface TagDao {
     @Query("SELECT * FROM tags WHERE id = :id")
     suspend fun findById(id: Long): TagEntity?
 
-    /** Returns the rows changed, so a deleted tag is reported as zero. */
-    @Query("UPDATE tags SET name = :name, color = :color WHERE id = :id")
-    suspend fun update(id: Long, name: String, color: String): Int
+    /** Renames only; returns the rows changed, so a deleted tag is reported as zero. */
+    @Query("UPDATE tags SET name = :name WHERE id = :id")
+    suspend fun update(id: Long, name: String): Int
 
     @Query("DELETE FROM tags WHERE id = :id")
     suspend fun deleteById(id: Long)
