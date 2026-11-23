@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Article
@@ -108,6 +109,34 @@ class ArticleListScreenA11yTest {
 
         assertTrue(tagsOpened)
         tagsItem.assertIsNotDisplayed()
+    }
+
+    @Test
+    fun navigationMenuIsWide() {
+        render(ArticleListUiState(isLoading = false, hasFeeds = true))
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_open_menu))
+            .performClick()
+
+        val menuBounds = composeTestRule.onNodeWithText(appString(R.string.action_open_feeds))
+            .getBoundsInRoot()
+        val menuWidth = menuBounds.right - menuBounds.left
+
+        assertTrue("menu width=$menuWidth", menuWidth >= 220.dp)
+    }
+
+    @Test
+    fun navigationMenuEdgeGapMatchesWindowEdges() {
+        assertEquals(
+            8f,
+            navigationMenuEdgeGap(300f, 12f, 320, LayoutDirection.Ltr),
+            0.01f,
+        )
+        assertEquals(
+            12f,
+            navigationMenuEdgeGap(12f, 40f, 320, LayoutDirection.Rtl),
+            0.01f,
+        )
     }
 
     @Test

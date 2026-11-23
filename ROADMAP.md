@@ -980,6 +980,20 @@ transitively with Material 3. This is a presentation change, so no
 motion" setting automatically; that is intentionally out of scope here.
 Manual device verification of the expand/collapse feel is pending.
 
+### Post-MVP — navigation menu icons and right-edge alignment (2026-11-22)
+
+The article-list three-dots menu now shows a leading RSS icon on "Feeds" and a
+tag icon on "Tags". Both are small local vector drawables with no content
+description, so TalkBack still announces only the item labels. The popup is at
+least 220.dp wide (Material 3 still caps items at 280.dp) and now ends flush
+with the screen edge: instead of hard-coding a top-app-bar padding, the menu
+offset is derived from the measured position of the Box that anchors the popup,
+which also handles insets and RTL. `ArticleListScreenA11yTest` covers the width
+and the offset calculation. All 479 JVM tests pass and the debug APK assembles. Manual
+device verification of the icon layout and alignment is pending. No
+`DECISIONS.md` entry: this is a presentation change using the existing
+dropdown pattern.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or

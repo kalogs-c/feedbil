@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +64,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -76,6 +82,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,6 +114,10 @@ private const val DRAWER_WIDTH_FRACTION = 0.80f
 
 /** Standard small TopAppBar height; aligns the drawer list with the article list. */
 private val TOP_APP_BAR_HEIGHT = 64.dp
+
+/** Keeps the navigation menu wider than its text content. */
+private val NAVIGATION_MENU_MIN_WIDTH = 220.dp
+private val NAVIGATION_MENU_MAX_WIDTH = 280.dp
 
 @Composable
 fun ArticleListRoute(
@@ -555,39 +567,95 @@ private fun InfoBanner(message: String, actions: @Composable RowScope.() -> Unit
     }
 }
 
+/**
+ * Distance between the menu anchor's trailing edge and the window edge, in pixels. Material 3
+ * aligns a dropdown's trailing edge with its anchor, so this gap is used as the menu offset to
+ * make the menu end at the screen edge instead. Material 3 adds a positive offset in LTR and
+ * subtracts it in RTL, so returning the left-side gap as well keeps both directions aligned.
+ */
+internal fun navigationMenuEdgeGap(
+    anchorLeft: Float,
+    anchorWidth: Float,
+    windowWidth: Int,
+    layoutDirection: LayoutDirection,
+): Float =
+    if (layoutDirection == LayoutDirection.Ltr) {
+        windowWidth - anchorLeft - anchorWidth
+    } else {
+        anchorLeft
+    }
+
 @Composable
 private fun NavigationMenu(
     onOpenFeeds: () -> Unit,
     onOpenTags: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    // Zero until the anchor is laid out; a click can only happen after that.
+    var edgeGap by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val windowWidth = LocalWindowInfo.current.containerSize.width
     val menuStateLabel = stringResource(
         if (expanded) R.string.navigation_menu_expanded else R.string.navigation_menu_collapsed,
     )
-    IconButton(
-        onClick = { expanded = true },
-        modifier = Modifier.semantics { stateDescription = menuStateLabel },
+    // The popup anchors to the nearest layout node, so measure this Box, not the button.
+    Box(
+        modifier = Modifier.onGloballyPositioned { coordinates ->
+            val gap = navigationMenuEdgeGap(
+                anchorLeft = coordinates.positionInWindow().x,
+                anchorWidth = coordinates.size.width.toFloat(),
+                windowWidth = windowWidth,
+                layoutDirection = layoutDirection,
+            )
+            edgeGap = with(density) { gap.toDp() }
+        },
     ) {
-        Icon(
-            imageVector = Icons.Filled.MoreVert,
-            contentDescription = stringResource(R.string.action_open_menu),
-        )
-    }
-    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.action_open_feeds)) },
-            onClick = {
-                expanded = false
-                onOpenFeeds()
-            },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.action_open_tags)) },
-            onClick = {
-                expanded = false
-                onOpenTags()
-            },
-        )
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.semantics { stateDescription = menuStateLabel },
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.action_open_menu),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.requiredWidthIn(
+                min = NAVIGATION_MENU_MIN_WIDTH,
+                max = NAVIGATION_MENU_MAX_WIDTH,
+            ),
+            offset = DpOffset(x = edgeGap, y = 0.dp),
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_open_feeds)) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_rss_feed),
+                        contentDescription = null,
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onOpenFeeds()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_open_tags)) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_tag),
+                        contentDescription = null,
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onOpenTags()
+                },
+            )
+        }
     }
 }
 
