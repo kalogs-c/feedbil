@@ -49,8 +49,9 @@ Do not implement unless later approved:
 - Multiple AI models or model downloads/management UI beyond what is
   necessary for the chosen MVP model. The daily recommendation adds one
   small embedding model; that is the only approved exception.
-- OPML import/export, folders, search, widgets, notifications beyond the
-  daily recommendation in §8, or tablet-specific layouts.
+- OPML import/export (later approved as post-MVP work — see §8), folders,
+  search, widgets, notifications beyond the daily recommendation in §8, or
+  tablet-specific layouts.
 - Complex offline media handling.
 
 ## 1. Working agreement for AI-assisted development
@@ -1328,6 +1329,122 @@ JVM tests.
 - Update `ROADMAP.md` as each step completes, `DECISIONS.md` for every gate,
   and `LIMITATIONS.md` for known constraints. Do not duplicate their content.
 
+### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
+
+**Status:** Approved 2026-11-23; no code started. Latest recorded baseline:
+503 JVM tests passing and debug APK assembling (see the feed-image-hero entry
+above). The daily recommendation above remains planned and is separate work.
+
+**Product goal:** The feeds page gains a three-dot menu matching the article
+list's, with "Importar OPML" and "Exportar OPML". Import adds subscriptions
+from a local OPML file chosen with the Android document picker; export writes
+the current subscriptions to a local OPML file. Everything stays on the device:
+no account, backend, or network call is involved.
+
+**Scope:** one flat subscription list per operation, feed name and RSS URL only.
+OPML folders are flattened and are not mapped to Feedbil tags; articles, tags,
+read state, and history are not exported. Import does not fetch feeds: imported
+feeds are refreshed by the existing refresh flow. URLs are validated locally
+with `HttpUrlValidator`; duplicates are skipped by exact URL match against
+stored feeds and URLs already seen in the same file. An existing feed's name is
+never overwritten. Valid entries are imported even when others are invalid;
+a malformed whole file changes nothing. Input is capped (~2 MB) and DOCTYPE
+and external entities are rejected because the file is untrusted input.
+
+#### Refactors before the feature
+
+These are prerequisites, not scope expansion. Each leaves the app buildable and
+is verified by the existing JVM suite before the next one starts.
+
+- **R1 — Shared top-bar overflow menu.** `NavigationMenu`, `navigationMenuEdgeGap`,
+  the 220–280 dp width constants, and the collapsed/expanded TalkBack labels
+  currently live in `ArticleListScreen.kt`. Move them to
+  `ui/common/TopBarOverflowMenu.kt` as one composable driven by a small item
+  list (label string, icon drawable, click). Update `ArticleListScreen`,
+  `ArticleListScreenA11yTest`, and rename `navigation_menu_*` strings to
+  `overflow_menu_*`. Both pages then use one implementation instead of
+  duplicated menu and measurement code.
+- **R2 — One-shot feed-list events.** `FeedListUiState.deleteFailed` and
+  `deleteFailureShown()` push a one-shot snackbar through state and callbacks
+  threaded from NavHost to screen. Replace them with a `FeedListEvent`
+  `SharedFlow` collected by `FeedListScreen`, mirroring `TagListViewModel`/
+  `TagListScreen`. Delete failure and the new import/export messages then share
+  one event channel. No behavior change.
+- **R3 — Document I/O gateway.** Add `data/file/DocumentTextStore.kt` with
+  `suspend` read/write of a SAF `Uri` through `ContentResolver` on
+  `Dispatchers.IO`, mapping failures to typed results. Construct it from
+  `applicationContext` in `AppContainer` and pass it to `FeedListRoute`. The
+  ViewModel stays platform-free: import takes a `String`, export returns a
+  `String`. File IO becomes testable with Robolectric temp files instead of
+  living inside a Composable.
+
+**Explicitly not refactored now:** URL normalization in `HttpUrlValidator`/
+`FeedRepository.isUrlTaken` (would silently change existing add-feed duplicate
+behavior) and a bulk-insert DAO method (OPML files are small; a loop reusing
+`add` and `isUrlTaken` is sufficient).
+
+#### Decisions (approved 2026-11-23)
+
+| Gate | Decision |
+| --- | --- |
+| D1 — OPML parsing | Focused custom parser/writer (Android `XmlPullParser` plus a small pure attribute escaper). No new dependency and full control over untrusted input. A third-party OPML library was rejected: new dependency and R8 review for a format subset we do not need. `rssparser` does not parse OPML. |
+| D2 — File picking | Storage Access Framework: `OpenDocument` for import, `CreateDocument` for export, launched with `rememberLauncherForActivityResult` in `FeedListRoute`. No permissions, no `MainActivity`/NavHost changes, works at `minSdk 26`. |
+| D3 — Import rules | Local URL validation only; skip exact-URL duplicates and invalid entries; flatten folders; partial success with counts; malformed file is a no-op; 2 MB cap and no DOCTYPE. |
+| D4 — Export rules | OPML 2.0 head with title "Feedbil" and one flat `<outline type="rss" text title xmlUrl>` per feed; suggested filename `feedbil-opml-<date>.opml`, MIME `text/x-opml` (`application/xml` fallback if a picker rejects it). |
+| R1–R3 | Approved as described above. |
+
+#### Implementation steps
+
+Each step must leave the app buildable, keep existing behavior working, and add
+deterministic JVM tests. Manual device checks are run by the user.
+
+- [ ] **Step 1 — R1: shared overflow menu.** Extract the menu composable, edge
+  gap calculation, width constants and state labels; switch the article list to
+  it. **Verify:** full JVM suite and debug build pass; article-list menu a11y
+  tests unchanged in behavior.
+- [ ] **Step 2 — R2: feed-list events.** Replace `deleteFailed` with
+  `FeedListEvent` and remove the "shown" callback from Route, Screen and NavHost.
+  **Verify:** delete-failure snackbar still appears; full suite and debug build
+  pass.
+- [ ] **Step 3 — R3: document I/O gateway.** Add `DocumentTextStore`, wire it in
+  `AppContainer`. **Verify:** Robolectric tests for reading and writing a temp
+  document Uri and for typed IO failures; full suite and debug build pass.
+- [ ] **Step 4 — OPML domain and service.** Pure `OpmlParser`, `OpmlExporter`,
+  typed result models, and `OpmlService` using `FeedRepository`/
+  `HttpUrlValidator` for D3. Wire into `AppContainer`. **Verify:** parser
+  fixtures (valid, nested folders, malformed, empty, oversized, DOCTYPE),
+  missing fields, invalid URLs, duplicates within a file and against storage,
+  entity escaping in export, empty feed list.
+- [ ] **Step 5 — ViewModel.** `importOpml(content)` and `exportOpml()` actions
+  with new `FeedListEvent` outcomes. **Verify:** `FeedListViewModelTest` covers
+  success, duplicates, invalid entries, parse failure and exported text.
+- [ ] **Step 6 — UI.** Feeds top bar uses `TopBarOverflowMenu` with the two OPML
+  items and local vector icons; `FeedListRoute` launches SAF and delegates IO to
+  `DocumentTextStore`; events drive snackbar messages; pt-BR strings go in
+  `strings.xml`. **Verify:** `FeedListScreenA11yTest` covers the button name,
+  expanded/collapsed state and both menu items; full suite and debug build pass.
+- [ ] **Step 7 — Documentation and final checks.** `DECISIONS.md` entries for
+  R1–R3 and D1–D4; `LIMITATIONS.md` for flattened folders, no fetch validation,
+  exact-URL duplicates and subscriptions-only export; update this roadmap.
+  **Verify:** full JVM suite and debug APK assemble; the user runs the manual
+  device check (both pickers, import with duplicates/invalid entries, exported
+  file contents, TalkBack on the menu).
+
+#### Acceptance criteria
+
+- The feeds page has a three-dot menu that looks and behaves like the article
+  list's, including TalkBack state labels and right-edge alignment.
+- A user can import a local OPML file and see the feeds appear without adding
+  them one by one; duplicates and invalid entries are reported, not silently
+  invented.
+- A user can export all stored feeds to an OPML file another reader can import;
+  only subscription data is written.
+- Import and export never leave the device and never call a remote AI service.
+- Existing behavior (add/edit/delete feeds, refresh, reading) is unchanged after
+  the refactors.
+- Full JVM suite passes and the debug APK assembles; no check is marked passed
+  without an actual run.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. Except for entries explicitly marked
@@ -1337,6 +1454,10 @@ scheduled background run, which supersedes the "no background work" part of
 the Milestone 4 decision for that run only. The regenerate-button proposal was
 resolved by removing regeneration — see the 2026-11-21 sparkles-icon entry
 above.
+
+**Feed management**
+
+- ~~OPML import/export.~~ Approved and planned — see the 2026-11-23 entry in §8.
 
 **Reader and article list**
 
