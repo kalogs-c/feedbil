@@ -1331,9 +1331,9 @@ JVM tests.
 
 ### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
 
-**Status:** Approved 2026-11-23; no code started. Latest recorded baseline:
-503 JVM tests passing and debug APK assembling (see the feed-image-hero entry
-above). The daily recommendation above remains planned and is separate work.
+**Status:** Approved 2026-11-23. Step 1 (R1) completed 2026-11-23; steps 2–7
+planned. After step 1: 503 JVM tests passing and debug APK assembling. The daily
+recommendation above remains planned and is separate work.
 
 **Product goal:** The feeds page gains a three-dot menu matching the article
 list's, with "Importar OPML" and "Exportar OPML". Import adds subscriptions
@@ -1398,10 +1398,10 @@ behavior) and a bulk-insert DAO method (OPML files are small; a loop reusing
 Each step must leave the app buildable, keep existing behavior working, and add
 deterministic JVM tests. Manual device checks are run by the user.
 
-- [ ] **Step 1 — R1: shared overflow menu.** Extract the menu composable, edge
+- [x] **Step 1 — R1: shared overflow menu.** Extract the menu composable, edge
   gap calculation, width constants and state labels; switch the article list to
-  it. **Verify:** full JVM suite and debug build pass; article-list menu a11y
-  tests unchanged in behavior.
+  it. **Verified 2026-11-23:** 503 JVM tests pass (0 failures) and the debug APK
+  assembles; article-list menu behavior and a11y tests unchanged.
 - [ ] **Step 2 — R2: feed-list events.** Replace `deleteFailed` with
   `FeedListEvent` and remove the "shown" callback from Route, Screen and NavHost.
   **Verify:** delete-failure snackbar still appears; full suite and debug build

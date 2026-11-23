@@ -30,6 +30,7 @@ import com.kalogsc.feedbil.ui.appPluralString
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasHeading
 import com.kalogsc.feedbil.ui.hasRole
+import com.kalogsc.feedbil.ui.common.topBarMenuEdgeGap
 import com.kalogsc.feedbil.ui.hasStateDescription
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import org.junit.Assert.assertEquals
@@ -62,7 +63,7 @@ class ArticleListScreenA11yTest {
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_open_menu))
             .assertIsDisplayed()
         composeTestRule.onNode(
-            hasStateDescription(appString(R.string.navigation_menu_collapsed)),
+            hasStateDescription(appString(R.string.overflow_menu_collapsed)),
         ).assertIsDisplayed()
     }
 
@@ -78,13 +79,13 @@ class ArticleListScreenA11yTest {
             .onNodeWithContentDescription(appString(R.string.action_open_menu))
         menuButton.performClick()
 
-        menuButton.assert(hasStateDescription(appString(R.string.navigation_menu_expanded)))
+        menuButton.assert(hasStateDescription(appString(R.string.overflow_menu_expanded)))
         composeTestRule.onNodeWithText(appString(R.string.action_open_feeds))
             .assertIsDisplayed()
             .performClick()
 
         assertTrue(feedsOpened)
-        menuButton.assert(hasStateDescription(appString(R.string.navigation_menu_collapsed)))
+        menuButton.assert(hasStateDescription(appString(R.string.overflow_menu_collapsed)))
         composeTestRule.onNodeWithText(appString(R.string.action_open_feeds)).assertIsNotDisplayed()
     }
 
@@ -126,15 +127,15 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
-    fun navigationMenuEdgeGapMatchesWindowEdges() {
+    fun topBarMenuEdgeGapMatchesWindowEdges() {
         assertEquals(
             8f,
-            navigationMenuEdgeGap(300f, 12f, 320, LayoutDirection.Ltr),
+            topBarMenuEdgeGap(300f, 12f, 320, LayoutDirection.Ltr),
             0.01f,
         )
         assertEquals(
             12f,
-            navigationMenuEdgeGap(12f, 40f, 320, LayoutDirection.Rtl),
+            topBarMenuEdgeGap(12f, 40f, 320, LayoutDirection.Rtl),
             0.01f,
         )
     }

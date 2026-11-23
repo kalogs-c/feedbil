@@ -85,8 +85,8 @@
     <string name="articles_title">Artigos</string>
     <string name="action_refresh">Atualizar</string>
     <string name="action_open_menu">Mais opções</string>
-    <string name="navigation_menu_expanded">Menu de navegação expandido</string>
-    <string name="navigation_menu_collapsed">Menu de navegação recolhido</string>
+    <string name="overflow_menu_expanded">Menu de opções expandido</string>
+    <string name="overflow_menu_collapsed">Menu de opções recolhido</string>
     <string name="action_open_feeds">Feeds</string>
     <string name="action_filter_by_feed">Filtrar por feed</string>
     <string name="action_filter_by_tags">Filtrar por tags</string>

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -26,13 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,11 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -82,8 +73,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,6 +92,8 @@ import com.kalogsc.feedbil.ui.common.countUnreadArticles
 import com.kalogsc.feedbil.ui.common.groupArticlesByDate
 import com.kalogsc.feedbil.ui.common.formatDateTime
 import com.kalogsc.feedbil.ui.common.TagChipGrid
+import com.kalogsc.feedbil.ui.common.TopBarMenuItem
+import com.kalogsc.feedbil.ui.common.TopBarOverflowMenu
 import com.kalogsc.feedbil.ui.common.UnreadChip
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import kotlinx.coroutines.launch
@@ -114,10 +105,6 @@ private const val DRAWER_WIDTH_FRACTION = 0.80f
 
 /** Standard small TopAppBar height; aligns the drawer list with the article list. */
 private val TOP_APP_BAR_HEIGHT = 64.dp
-
-/** Keeps the navigation menu wider than its text content. */
-private val NAVIGATION_MENU_MIN_WIDTH = 220.dp
-private val NAVIGATION_MENU_MAX_WIDTH = 280.dp
 
 @Composable
 fun ArticleListRoute(
@@ -295,9 +282,19 @@ fun ArticleListScreen(
                                 contentDescription = stringResource(R.string.action_filter_by_tags),
                             )
                         }
-                        NavigationMenu(
-                            onOpenFeeds = onOpenFeeds,
-                            onOpenTags = onOpenTags,
+                        TopBarOverflowMenu(
+                            items = listOf(
+                                TopBarMenuItem(
+                                    labelRes = R.string.action_open_feeds,
+                                    iconRes = R.drawable.ic_rss_feed,
+                                    onClick = onOpenFeeds,
+                                ),
+                                TopBarMenuItem(
+                                    labelRes = R.string.action_open_tags,
+                                    iconRes = R.drawable.ic_tag,
+                                    onClick = onOpenTags,
+                                ),
+                            ),
                         )
                     },
                 )
@@ -564,98 +561,6 @@ private fun InfoBanner(message: String, actions: @Composable RowScope.() -> Unit
             modifier = Modifier.weight(1f),
         )
         actions()
-    }
-}
-
-/**
- * Distance between the menu anchor's trailing edge and the window edge, in pixels. Material 3
- * aligns a dropdown's trailing edge with its anchor, so this gap is used as the menu offset to
- * make the menu end at the screen edge instead. Material 3 adds a positive offset in LTR and
- * subtracts it in RTL, so returning the left-side gap as well keeps both directions aligned.
- */
-internal fun navigationMenuEdgeGap(
-    anchorLeft: Float,
-    anchorWidth: Float,
-    windowWidth: Int,
-    layoutDirection: LayoutDirection,
-): Float =
-    if (layoutDirection == LayoutDirection.Ltr) {
-        windowWidth - anchorLeft - anchorWidth
-    } else {
-        anchorLeft
-    }
-
-@Composable
-private fun NavigationMenu(
-    onOpenFeeds: () -> Unit,
-    onOpenTags: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    // Zero until the anchor is laid out; a click can only happen after that.
-    var edgeGap by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val windowWidth = LocalWindowInfo.current.containerSize.width
-    val menuStateLabel = stringResource(
-        if (expanded) R.string.navigation_menu_expanded else R.string.navigation_menu_collapsed,
-    )
-    // The popup anchors to the nearest layout node, so measure this Box, not the button.
-    Box(
-        modifier = Modifier.onGloballyPositioned { coordinates ->
-            val gap = navigationMenuEdgeGap(
-                anchorLeft = coordinates.positionInWindow().x,
-                anchorWidth = coordinates.size.width.toFloat(),
-                windowWidth = windowWidth,
-                layoutDirection = layoutDirection,
-            )
-            edgeGap = with(density) { gap.toDp() }
-        },
-    ) {
-        IconButton(
-            onClick = { expanded = true },
-            modifier = Modifier.semantics { stateDescription = menuStateLabel },
-        ) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.action_open_menu),
-            )
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.requiredWidthIn(
-                min = NAVIGATION_MENU_MIN_WIDTH,
-                max = NAVIGATION_MENU_MAX_WIDTH,
-            ),
-            offset = DpOffset(x = edgeGap, y = 0.dp),
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_open_feeds)) },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_rss_feed),
-                        contentDescription = null,
-                    )
-                },
-                onClick = {
-                    expanded = false
-                    onOpenFeeds()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_open_tags)) },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_tag),
-                        contentDescription = null,
-                    )
-                },
-                onClick = {
-                    expanded = false
-                    onOpenTags()
-                },
-            )
-        }
     }
 }
 
