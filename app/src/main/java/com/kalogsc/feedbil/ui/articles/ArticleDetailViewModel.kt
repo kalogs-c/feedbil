@@ -303,7 +303,7 @@ class ArticleDetailViewModel(
     /** Shares the title and source URL. This action never runs inference. */
     fun shareNormal() {
         val article = _uiState.value.article ?: return
-        val url = HttpUrlValidator.sanitize(article.link) ?: return
+        val url = sourceUrl(article) ?: return
         // Choosing normal share cancels a pending AI share so inference
         // finishing later cannot open a second chooser or preview.
         cancelShareGeneration()
@@ -325,7 +325,8 @@ class ArticleDetailViewModel(
      */
     fun shareWithAi() {
         val current = _uiState.value
-        if (current.article == null || HttpUrlValidator.sanitize(current.article.link) == null) return
+        val article = current.article ?: return
+        if (sourceUrl(article) == null) return
         if (shareJob?.isActive == true) return
 
         if (current.shareSummary != null) {
@@ -344,7 +345,7 @@ class ArticleDetailViewModel(
         val current = _uiState.value
         if (current.shareLoading || !current.showSharePreview) return
         val article = current.article ?: return
-        val url = HttpUrlValidator.sanitize(article.link) ?: return
+        val url = sourceUrl(article) ?: return
         // Only a finished summary is sendable; a draft always has shareLoading = true.
         val text = current.shareSummary ?: return
         _uiState.update { it.copy(showSharePreview = false) }
@@ -571,6 +572,10 @@ class ArticleDetailViewModel(
             }
         }
     }
+
+    /** A linkless article has nothing to open or share. */
+    private fun sourceUrl(article: Article): String? =
+        article.link?.let(HttpUrlValidator::sanitize)
 
     private companion object {
         /** A coarse throttle avoids per-second DB writes during playback. */

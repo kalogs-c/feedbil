@@ -7,7 +7,7 @@ import com.prof18.rssparser.model.RssChannel
 /** One feed download plus its typed parse and chapter extraction. */
 data class FetchedFeed(
     val channel: RssChannel,
-    val chaptersByLink: Map<String, List<ChapterDraft>> = emptyMap(),
+    val chaptersByIdentity: Map<String, List<ChapterDraft>> = emptyMap(),
 )
 
 /**

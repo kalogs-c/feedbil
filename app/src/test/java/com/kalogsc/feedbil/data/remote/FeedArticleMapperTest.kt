@@ -71,12 +71,27 @@ class FeedArticleMapperTest {
     }
 
     @Test
-    fun `an entry without a link is skipped`() {
+    fun `an entry with a guid but no link is stored`() {
+        val article = FeedArticleMapper.map(
+            feedId = feedId,
+            items = listOf(
+                rssItem(guid = "post-1", title = "No link"),
+                rssItem(guid = "post-2", title = "Blank link", link = "   "),
+            ),
+            observedAtEpochMillis = observedAt,
+        )
+
+        assertEquals(listOf("post-1", "post-2"), article.map { it.guid })
+        assertTrue(article.all { it.link == null })
+    }
+
+    @Test
+    fun `an entry with neither guid nor link is skipped`() {
         val articles = FeedArticleMapper.map(
             feedId = feedId,
             items = listOf(
-                rssItem(title = "No link", pubDate = "Tue, 17 Nov 2026 09:00:00 GMT"),
-                rssItem(title = "Blank link", link = "   "),
+                rssItem(title = "No identity"),
+                rssItem(link = "   "),
                 rssItem(title = "Usable", link = "https://example.com/usable"),
             ),
             observedAtEpochMillis = observedAt,

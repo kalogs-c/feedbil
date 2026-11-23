@@ -94,3 +94,51 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_feed_tags_tagId` ON `feed_tags` (`tagId`)")
     }
 }
+
+/**
+ * An article can now be identified by its guid alone, so feeds that omit item
+ * links are stored instead of dropped. SQLite cannot alter column nullability,
+ * so the table is rebuilt; the existing data, indexes and child rows are kept.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `articles_new` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`feedId` INTEGER NOT NULL, " +
+                "`guid` TEXT, " +
+                "`link` TEXT, " +
+                "`title` TEXT, " +
+                "`description` TEXT, " +
+                "`contentHtml` TEXT, " +
+                "`author` TEXT, " +
+                "`publishedAt` INTEGER NOT NULL, " +
+                "`lastReadAt` INTEGER, " +
+                "`summary` TEXT, " +
+                "`audioUrl` TEXT, " +
+                "FOREIGN KEY(`feedId`) REFERENCES `feeds`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL(
+            "INSERT INTO `articles_new` " +
+                "(`id`, `feedId`, `guid`, `link`, `title`, `description`, `contentHtml`, " +
+                "`author`, `publishedAt`, `lastReadAt`, `summary`, `audioUrl`) " +
+                "SELECT `id`, `feedId`, `guid`, `link`, `title`, `description`, `contentHtml`, " +
+                "`author`, `publishedAt`, `lastReadAt`, `summary`, `audioUrl` FROM `articles`",
+        )
+        db.execSQL("DROP TABLE `articles`")
+        db.execSQL("ALTER TABLE `articles_new` RENAME TO `articles`")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_articles_feedId_link` " +
+                "ON `articles` (`feedId`, `link`)",
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_articles_feedId_guid` " +
+                "ON `articles` (`feedId`, `guid`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_articles_feedId_publishedAt` " +
+                "ON `articles` (`feedId`, `publishedAt`)",
+        )
+    }
+}

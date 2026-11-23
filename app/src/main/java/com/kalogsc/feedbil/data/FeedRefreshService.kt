@@ -86,7 +86,7 @@ class FeedRefreshService(
                     val newArticles = articleRepository.store(
                         feedId = feed.id,
                         articles = articles,
-                        chaptersByLink = result.chaptersByLink,
+                        chaptersByIdentity = result.chaptersByIdentity,
                     )
                     markFetched(feed.id, observedAt)
                     FeedRefreshOutcome(newArticleCount = newArticles, failure = null)

@@ -10,14 +10,14 @@ import com.kalogsc.feedbil.data.local.entity.ArticleWithFeedEntity
 import kotlinx.coroutines.flow.Flow
 
 /** Small projection used to attach chapters to stored article ids. */
-data class ArticleIdLinkAndGuid(val id: Long, val link: String, val guid: String?)
+data class ArticleIdLinkAndGuid(val id: Long, val link: String?, val guid: String?)
 
 @Dao
 interface ArticleDao {
 
     /**
      * Inserts the batch, skipping rows that collide with the unique
-     * `(feedId, link)` or `(feedId, guid)` indexes. Returns the generated row
+     * `(feedId, guid)` or `(feedId, link)` indexes. Returns the generated row
      * ids, with `-1` for every skipped duplicate.
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)

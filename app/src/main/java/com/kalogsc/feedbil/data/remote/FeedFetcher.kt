@@ -36,7 +36,7 @@ class FeedFetcher(
             FeedFetchResult.Success(
                 items = fetched.channel.items,
                 title = fetched.channel.title?.trim()?.takeIf { it.isNotEmpty() },
-                chaptersByLink = fetched.chaptersByLink,
+                chaptersByIdentity = fetched.chaptersByIdentity,
             )
         } catch (cancellation: CancellationException) {
             throw cancellation

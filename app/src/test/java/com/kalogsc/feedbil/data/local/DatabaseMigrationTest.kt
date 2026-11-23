@@ -91,7 +91,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
@@ -132,7 +132,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
@@ -175,7 +175,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
@@ -245,7 +245,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
@@ -298,7 +298,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_5_6)
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
@@ -314,6 +314,88 @@ class DatabaseMigrationTest {
             // The new join table must cascade with feeds as well.
             migrated.openHelper.writableDatabase.execSQL("DELETE FROM feeds WHERE id = 1")
             assertTrue(repository.getByFeed(1).isEmpty())
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `version 6 data survives the nullable link migration`() = runBlocking {
+        val legacy = SQLiteDatabase.openOrCreateDatabase(databaseFile(), null)
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS feeds (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, " +
+                "url TEXT NOT NULL, addedAt INTEGER NOT NULL, lastFetchedAt INTEGER)",
+        )
+        legacy.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_feeds_url ON feeds (url)")
+        legacy.createArticlesSchema()
+        legacy.execSQL("ALTER TABLE articles ADD COLUMN summary TEXT")
+        legacy.execSQL("ALTER TABLE articles ADD COLUMN audioUrl TEXT")
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS chapters (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, articleId INTEGER NOT NULL, " +
+                "startMs INTEGER NOT NULL, title TEXT NOT NULL, source TEXT NOT NULL, " +
+                "FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL("CREATE INDEX IF NOT EXISTS index_chapters_articleId_startMs ON chapters (articleId, startMs)")
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS playback_positions (" +
+                "articleId INTEGER NOT NULL, positionMs INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                "PRIMARY KEY(articleId), " +
+                "FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS tags (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "name TEXT NOT NULL COLLATE NOCASE, color TEXT NOT NULL)",
+        )
+        legacy.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_tags_name ON tags (name)")
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS feed_tags (" +
+                "feedId INTEGER NOT NULL, tagId INTEGER NOT NULL, PRIMARY KEY(feedId, tagId), " +
+                "FOREIGN KEY(feedId) REFERENCES feeds(id) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(tagId) REFERENCES tags(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL("CREATE INDEX IF NOT EXISTS index_feed_tags_tagId ON feed_tags (tagId)")
+        legacy.execSQL(
+            "INSERT INTO feeds (id, name, url, addedAt, lastFetchedAt) " +
+                "VALUES (1, 'Podcast', 'https://example.com/podcast.xml', 1000, 5000)",
+        )
+        legacy.execSQL(
+            "INSERT INTO articles " +
+                "(id, feedId, guid, link, title, publishedAt, summary, audioUrl) " +
+                "VALUES (1, 1, 'guid-1', 'https://example.com/ep', 'Ep', 2000, 'Resumo', " +
+                "'https://media.example.com/ep.mp3')",
+        )
+        legacy.execSQL(
+            "INSERT INTO chapters (articleId, startMs, title, source) " +
+                "VALUES (1, 0, 'Intro', 'PODLOVE')",
+        )
+        legacy.execSQL("INSERT INTO playback_positions (articleId, positionMs, updatedAt) VALUES (1, 42, 99)")
+        legacy.version = 6
+        legacy.close()
+
+        val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
+            .addMigrations(MIGRATION_6_7)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val stored = migrated.articleDao().findById(1)
+            assertEquals("https://example.com/ep", stored?.link)
+            assertEquals("Resumo", stored?.summary)
+            assertEquals("https://media.example.com/ep.mp3", stored?.audioUrl)
+            val repository = ArticleRepository(migrated)
+            assertEquals("Intro", repository.getChapters(1).single().title)
+            assertEquals(42L, migrated.playbackPositionDao().get(1)?.positionMs)
+
+            val linklessId = migrated.articleDao().insertAll(
+                listOf(articleEntity(feedId = 1, link = null, guid = "guid-2", publishedAt = 3000)),
+            ).single()
+            assertNull(migrated.articleDao().findById(linklessId)?.link)
+
+            migrated.openHelper.writableDatabase.execSQL("DELETE FROM feeds WHERE id = 1")
+            assertTrue(repository.getChapters(1).isEmpty())
+            assertNull(migrated.playbackPositionDao().get(1))
         } finally {
             migrated.close()
         }

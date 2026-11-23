@@ -8,6 +8,7 @@ import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.entity.ChapterEntity
 import com.kalogsc.feedbil.data.local.feedEntity
 import com.kalogsc.feedbil.data.local.testContext
+import com.kalogsc.feedbil.domain.ArticleIdentity
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.Chapter
 import com.kalogsc.feedbil.domain.model.ChapterDraft
@@ -130,11 +131,11 @@ class PodcastStorageTest {
         val first = ChapterDraft(0L, "Intro", ChapterSource.PODLOVE)
         val second = ChapterDraft(5_000L, "Added later", ChapterSource.PODCAST_INDEX)
 
-        repository.store(feedId, listOf(article), mapOf(article.link to listOf(first)))
+        repository.store(feedId, listOf(article), mapOf(ArticleIdentity.of(article.guid, article.link)!! to listOf(first)))
         val articleId = database.articleDao().findIdLinkAndGuidByFeed(feedId).single().id
         assertEquals(listOf(first), repository.getChapters(articleId).map { it.toDraft() })
 
-        repository.store(feedId, listOf(article), mapOf(article.link to listOf(second)))
+        repository.store(feedId, listOf(article), mapOf(ArticleIdentity.of(article.guid, article.link)!! to listOf(second)))
         assertEquals(listOf(second), repository.getChapters(articleId).map { it.toDraft() })
 
         repository.store(feedId, listOf(article), emptyMap())
@@ -184,10 +185,55 @@ class PodcastStorageTest {
 
         val changedLink = original.copy(link = "https://example.com/new")
         val draft = ChapterDraft(5_000L, "Added later", ChapterSource.PODCAST_INDEX)
-        repository.store(feedId, listOf(changedLink), mapOf(changedLink.link to listOf(draft)))
+        repository.store(feedId, listOf(changedLink), mapOf(ArticleIdentity.of(changedLink.guid, changedLink.link)!! to listOf(draft)))
 
         assertEquals(1, database.articleDao().findIdLinkAndGuidByFeed(feedId).size)
         assertEquals(listOf(draft), repository.getChapters(articleId).map { it.toDraft() })
+    }
+
+    @Test
+    fun `store refreshes chapters for a guid-only article`() = runBlocking {
+        val feedId = database.feedDao().insert(feedEntity())
+        val article = Article(
+            feedId = feedId,
+            guid = "guid-only",
+            link = null,
+            title = "Ep",
+            description = null,
+            contentHtml = null,
+            author = null,
+            publishedAt = currentTime,
+        )
+        val draft = ChapterDraft(5_000L, "Sem link", ChapterSource.DESCRIPTION)
+
+        repository.store(feedId, listOf(article), mapOf(ArticleIdentity.of(article.guid, article.link)!! to listOf(draft)))
+        val articleId = database.articleDao().findIdLinkAndGuidByFeed(feedId).single().id
+
+        assertEquals(listOf(draft), repository.getChapters(articleId).map { it.toDraft() })
+    }
+
+    @Test
+    fun `a link supplied by a later refresh does not overwrite a null link`() = runBlocking {
+        val feedId = database.feedDao().insert(feedEntity())
+        val article = Article(
+            feedId = feedId,
+            guid = "guid-only",
+            link = null,
+            title = "Ep",
+            description = null,
+            contentHtml = null,
+            author = null,
+            publishedAt = currentTime,
+        )
+
+        repository.store(feedId, listOf(article))
+        val articleId = database.articleDao().findIdLinkAndGuidByFeed(feedId).single().id
+        assertNull(database.articleDao().findById(articleId)?.link)
+
+        repository.store(feedId, listOf(article.copy(link = "https://example.com/later")))
+
+        assertEquals(1, database.articleDao().countByFeed(feedId))
+        assertNull(database.articleDao().findById(articleId)?.link)
     }
 
     @Test

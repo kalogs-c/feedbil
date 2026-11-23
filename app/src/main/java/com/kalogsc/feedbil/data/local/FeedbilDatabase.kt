@@ -22,7 +22,7 @@ import com.kalogsc.feedbil.data.local.entity.TagEntity
         TagEntity::class,
         FeedTagEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class FeedbilDatabase : RoomDatabase() {

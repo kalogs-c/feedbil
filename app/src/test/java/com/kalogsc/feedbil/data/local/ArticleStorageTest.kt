@@ -153,6 +153,23 @@ class ArticleStorageTest {
     }
 
     @Test
+    fun `linkless articles with distinct guids coexist and duplicate guids are ignored`() = runBlocking {
+        val feedId = createFeed()
+
+        val rowIds = articleDao.insertAll(
+            listOf(
+                articleEntity(feedId = feedId, link = null, publishedAt = 10, guid = "guid-1"),
+                articleEntity(feedId = feedId, link = null, publishedAt = 20, guid = "guid-1"),
+                articleEntity(feedId = feedId, link = null, publishedAt = 30, guid = "guid-2"),
+            ),
+        )
+
+        assertEquals(listOf(true, false, true), rowIds.map { it != -1L })
+        assertEquals(2, articleDao.countByFeed(feedId))
+        assertTrue(articleDao.getByFeed(feedId).all { it.link == null })
+    }
+
+    @Test
     fun `expired articles are deleted per feed only`() = runBlocking {
         val first = createFeed("https://first.example.com/rss")
         val second = createFeed("https://second.example.com/rss")

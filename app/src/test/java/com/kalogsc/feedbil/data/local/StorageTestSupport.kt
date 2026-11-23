@@ -21,18 +21,21 @@ fun feedEntity(
 
 fun articleEntity(
     feedId: Long,
-    link: String,
+    link: String?,
     publishedAt: Long,
     guid: String? = null,
     lastReadAt: Long? = null,
-): ArticleEntity = ArticleEntity(
-    feedId = feedId,
-    guid = guid,
-    link = link,
-    title = "Title for $link",
-    description = "Description for $link",
-    contentHtml = null,
-    author = null,
-    publishedAt = publishedAt,
-    lastReadAt = lastReadAt,
-)
+): ArticleEntity {
+    val label = link ?: "guid"
+    return ArticleEntity(
+        feedId = feedId,
+        guid = guid,
+        link = link,
+        title = "Title for $label",
+        description = "Description for $label",
+        contentHtml = null,
+        author = null,
+        publishedAt = publishedAt,
+        lastReadAt = lastReadAt,
+    )
+}

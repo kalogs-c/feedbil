@@ -18,8 +18,8 @@ sealed interface FeedFetchResult {
     data class Success(
         val items: List<RssItem>,
         val title: String? = null,
-        /** Chapter drafts keyed by the item link used for duplicate detection. */
-        val chaptersByLink: Map<String, List<ChapterDraft>> = emptyMap(),
+        /** Chapter drafts keyed by `guid ?: link`, matching article identity. */
+        val chaptersByIdentity: Map<String, List<ChapterDraft>> = emptyMap(),
     ) : FeedFetchResult
 
     /** The URL is syntactically unusable; the form should reject it earlier. */

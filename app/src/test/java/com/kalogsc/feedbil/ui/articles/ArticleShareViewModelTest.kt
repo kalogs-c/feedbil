@@ -116,6 +116,25 @@ class ArticleShareViewModelTest {
     }
 
     @Test
+    fun `sharing is skipped when the article has no link`() = runBlocking {
+        val summarizer = PromptAwareSummarizer()
+        val viewModel = viewModel(
+            article = article.copy(link = null),
+            summarizer = summarizer,
+        )
+        val shares = startShareCollector(viewModel)
+        viewModel.awaitState { !it.isLoading }
+
+        viewModel.shareNormal()
+        viewModel.shareWithAi()
+        yield()
+
+        assertTrue(shares.isEmpty())
+        assertFalse(viewModel.uiState.value.showSharePreview)
+        assertEquals(0, summarizer.callCount)
+    }
+
+    @Test
     fun `ai share uses the short prompt and opens a preview instead of the chooser`() = runBlocking {
         val summarizer = PromptAwareSummarizer(shareResult = SummaryResult.Success("Resumo curto."))
         val viewModel = viewModel(summarizer = summarizer)

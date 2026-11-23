@@ -3,15 +3,15 @@ package com.kalogsc.feedbil.domain.model
 /**
  * An article as supplied by its feed.
  *
- * Fields mirror what the feed provided. Only [link] is required, because it is
- * the URL used to open the article and to build share text; entries without a
- * link are not stored.
+ * Fields mirror what the feed provided. An entry needs a [guid] or a [link] so
+ * it can be identified within its feed; entries with neither are not stored.
  *
  * @property id local row identity; [UNSAVED_ID] until the article is stored.
  * @property feedId the feed this article belongs to. Duplicate detection is
- *   scoped to a feed: the same link may exist in two different feeds.
+ *   scoped to a feed: the same guid or link may exist in two different feeds.
  * @property guid the publisher-declared entry identifier, when the feed has one.
- * @property link the article URL, used for identity, opening, and sharing.
+ * @property link the article URL, used to open and share the article. Null when
+ *   the feed did not supply one; such an article is still readable.
  * @property publishedAt epoch millis used for ordering and retention. Feeds that
  *   omit a publication date get the observation time instead; see
  *   [com.kalogsc.feedbil.domain.ArticleDates].
@@ -24,7 +24,7 @@ data class Article(
     val id: Long = UNSAVED_ID,
     val feedId: Long,
     val guid: String?,
-    val link: String,
+    val link: String?,
     val title: String?,
     val description: String?,
     val contentHtml: String?,

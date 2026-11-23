@@ -163,22 +163,26 @@ class FeedRefreshServiceTest {
     }
 
     @Test
-    fun `entries without a usable link are skipped but the feed still counts as refreshed`() =
+    fun `guid-only entries are stored while entries without identity are skipped`() =
         runBlocking {
             val feed = feedRepository.add("Example", "https://example.com/rss")
             fetchOutcome = {
                 FeedFetchResult.Success(
                     items = listOf(
-                        rssItem(title = "No link"),
+                        rssItem(guid = "post-1", title = "No link"),
+                        rssItem(title = "No identity"),
                         rssItem(title = "Blank link", link = "   "),
                     ),
                 )
             }
 
             val summary = service().refreshAll()
+            val stored = articleRepository.getByFeed(feed.id)
 
-            assertEquals(0, summary.newArticleCount)
-            assertEquals(0, articleRepository.countByFeed(feed.id))
+            assertEquals(1, summary.newArticleCount)
+            assertEquals(1, stored.size)
+            assertEquals("post-1", stored.single().guid)
+            assertNull(stored.single().link)
             assertEquals(currentTime, feedRepository.findById(feed.id)?.lastFetchedAt)
         }
 

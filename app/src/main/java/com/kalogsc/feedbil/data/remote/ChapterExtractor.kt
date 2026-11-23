@@ -1,5 +1,6 @@
 package com.kalogsc.feedbil.data.remote
 
+import com.kalogsc.feedbil.domain.ArticleIdentity
 import com.kalogsc.feedbil.domain.ChapterTimeParser
 import com.kalogsc.feedbil.domain.HttpUrlValidator
 import com.kalogsc.feedbil.domain.model.ChapterDraft
@@ -49,33 +50,34 @@ object ChapterExtractor {
         val result = LinkedHashMap<String, List<ChapterDraft>>()
 
         items.forEach { item ->
-            val link = item.link?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
-            val source = inline[link] ?: InlineChapters()
+            val identity = ArticleIdentity.of(item.guid, item.link) ?: return@forEach
+            val source = inline[identity] ?: InlineChapters()
             val chapters = source.psc.takeIf { it.isNotEmpty() }
                 ?: fromDescription(item.content, item.description)
                 ?: source.jsonUrl?.let { fetchSafely(it, fetchJson) }
                 ?: emptyList()
-            if (chapters.isNotEmpty()) result[link] = chapters
+            if (chapters.isNotEmpty()) result[identity] = chapters
         }
         return result
     }
 
     /**
      * Reads psc chapters and the Podcast Index URL per `<item>`, keyed by the
-     * item's link rather than its position. rssparser may skip a malformed item,
-     * so a positional match could attach chapters to the wrong article.
+     * item's identity rather than its position. rssparser may skip a malformed
+     * item, so a positional match could attach chapters to the wrong article.
      */
     private fun parseInline(xml: String): Map<String, InlineChapters> {
-        val byLink = LinkedHashMap<String, InlineChapters>()
+        val byIdentity = LinkedHashMap<String, InlineChapters>()
         try {
             val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
             parser.setInput(StringReader(xml))
             var inItem = false
-            var collectingLink = false
+            var collectingTag: String? = null
             var currentLink: String? = null
+            var currentGuid: String? = null
             var psc = emptyList<ChapterDraft>()
             var jsonUrl: String? = null
-            val linkText = StringBuilder()
+            val identityText = StringBuilder()
 
             var event = parser.eventType
             while (event != XmlPullParser.END_DOCUMENT) {
@@ -83,14 +85,21 @@ object ChapterExtractor {
                     XmlPullParser.START_TAG -> when (parser.name) {
                         "item" -> {
                             inItem = true
+                            collectingTag = null
                             currentLink = null
+                            currentGuid = null
                             psc = emptyList()
                             jsonUrl = null
                         }
 
                         "link" -> if (inItem && currentLink == null) {
-                            collectingLink = true
-                            linkText.setLength(0)
+                            collectingTag = "link"
+                            identityText.setLength(0)
+                        }
+
+                        "guid" -> if (inItem && currentGuid == null) {
+                            collectingTag = "guid"
+                            identityText.setLength(0)
                         }
 
                         "chapter" -> if (inItem && parser.namespace == PODLOVE_NS) {
@@ -107,16 +116,23 @@ object ChapterExtractor {
                     }
 
                     XmlPullParser.TEXT, XmlPullParser.CDSECT ->
-                        if (collectingLink) linkText.append(parser.text)
+                        if (collectingTag != null) identityText.append(parser.text)
 
                     XmlPullParser.END_TAG -> when (parser.name) {
-                        "link" -> if (collectingLink) {
-                            collectingLink = false
-                            currentLink = linkText.toString().trim().takeIf { it.isNotEmpty() }
+                        "link" -> if (collectingTag == "link") {
+                            collectingTag = null
+                            currentLink = identityText.toString().trim().takeIf { it.isNotEmpty() }
+                        }
+
+                        "guid" -> if (collectingTag == "guid") {
+                            collectingTag = null
+                            currentGuid = identityText.toString().trim().takeIf { it.isNotEmpty() }
                         }
 
                         "item" -> {
-                            currentLink?.let { byLink[it] = InlineChapters(finish(psc), jsonUrl) }
+                            ArticleIdentity.of(currentGuid, currentLink)?.let {
+                                byIdentity[it] = InlineChapters(finish(psc), jsonUrl)
+                            }
                             inItem = false
                         }
                     }
@@ -126,7 +142,7 @@ object ChapterExtractor {
         } catch (_: Exception) {
             // A malformed feed must not lose its articles; chapters are optional.
         }
-        return byLink
+        return byIdentity
     }
 
     private fun fromDescription(vararg html: String?): List<ChapterDraft>? {

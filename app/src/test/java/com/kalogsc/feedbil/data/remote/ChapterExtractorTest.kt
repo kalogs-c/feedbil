@@ -74,7 +74,7 @@ class ChapterExtractorTest {
                 ChapterDraft(0L, "Introdução", ChapterSource.PODLOVE),
                 ChapterDraft(215_000L, "Barbenheimer & friends", ChapterSource.PODLOVE),
             ),
-            result["https://example.com/ep1"],
+            result["l:https://example.com/ep1"],
         )
         assertTrue("psc should avoid the JSON fetch", "https://example.com/chapters1.json" !in requested)
     }
@@ -90,7 +90,7 @@ class ChapterExtractorTest {
 
         assertEquals(
             listOf(ChapterDraft(4_353_000L, "Spider-man: Across The Spider-verse", ChapterSource.DESCRIPTION)),
-            result["https://example.com/ep2"],
+            result["l:https://example.com/ep2"],
         )
         assertTrue("description should avoid the JSON fetch", "https://example.com/chapters2.json" !in requested)
     }
@@ -109,7 +109,7 @@ class ChapterExtractorTest {
                 ChapterDraft(0L, "Intro", ChapterSource.PODCAST_INDEX),
                 ChapterDraft(65_000L, "Tema", ChapterSource.PODCAST_INDEX),
             ),
-            result["https://example.com/ep3"],
+            result["l:https://example.com/ep3"],
         )
         assertEquals(listOf("https://example.com/chapters3.json"), requested)
     }
@@ -118,7 +118,7 @@ class ChapterExtractorTest {
     fun `a failed json fetch leaves the article without chapters`() = runBlocking {
         val result = ChapterExtractor.extract(xml, items) { throw IllegalStateException("offline") }
 
-        assertEquals(null, result["https://example.com/ep3"])
+        assertEquals(null, result["l:https://example.com/ep3"])
         assertEquals(2, result.size)
     }
 
@@ -131,13 +131,13 @@ class ChapterExtractorTest {
                 ChapterDraft(215_000L, "Barbenheimer", ChapterSource.DESCRIPTION),
                 ChapterDraft(3_497_000L, "Shin Kamen Rider", ChapterSource.DESCRIPTION),
             ),
-            result["https://example.com/ep1"],
+            result["l:https://example.com/ep1"],
         )
         assertEquals(
             listOf(ChapterDraft(4_353_000L, "Spider-man: Across The Spider-verse", ChapterSource.DESCRIPTION)),
-            result["https://example.com/ep2"],
+            result["l:https://example.com/ep2"],
         )
-        assertEquals(null, result["https://example.com/ep3"])
+        assertEquals(null, result["l:https://example.com/ep3"])
     }
 
     @Test
@@ -147,6 +147,28 @@ class ChapterExtractorTest {
         }
 
         assertTrue(result.exceptionOrNull() is CancellationException)
+    }
+
+    @Test
+    fun `chapters attach to an item that has a guid but no link`() = runBlocking {
+        val guidOnlyXml = """
+            <rss version="2.0">
+              <channel>
+                <item><guid>ep-guid-only</guid></item>
+              </channel>
+            </rss>
+        """.trimIndent()
+        val item = rssItem(guid = "ep-guid-only", description = descriptionWithBlocks)
+
+        val result = ChapterExtractor.extract(guidOnlyXml, listOf(item)) { error("no json needed") }
+
+        assertEquals(
+            listOf(
+                ChapterDraft(215_000L, "Barbenheimer", ChapterSource.DESCRIPTION),
+                ChapterDraft(3_497_000L, "Shin Kamen Rider", ChapterSource.DESCRIPTION),
+            ),
+            result["g:ep-guid-only"],
+        )
     }
 
     @Test

@@ -8,8 +8,8 @@ import com.prof18.rssparser.model.RssItem
 
 /**
  * Maps parsed feed items to articles. Only fields actually supplied by the feed
- * are kept: blanks become `null`, entries without a link are skipped, and a
- * missing or unparseable date uses the observation time (see `DECISIONS.md`).
+ * are kept: blanks become `null`, entries with neither guid nor link are skipped,
+ * and a missing or unparseable date uses the observation time (see `DECISIONS.md`).
  */
 object FeedArticleMapper {
 
@@ -18,10 +18,12 @@ object FeedArticleMapper {
         items: List<RssItem>,
         observedAtEpochMillis: Long,
     ): List<Article> = items.mapNotNull { item ->
-        val link = item.link.trimmedOrNull() ?: return@mapNotNull null
+        val guid = item.guid.trimmedOrNull()
+        val link = item.link.trimmedOrNull()
+        if (guid == null && link == null) return@mapNotNull null
         Article(
             feedId = feedId,
-            guid = item.guid.trimmedOrNull(),
+            guid = guid,
             link = link,
             title = item.title.trimmedOrNull(),
             description = item.description.trimmedOrNull(),

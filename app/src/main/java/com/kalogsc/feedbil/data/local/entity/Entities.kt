@@ -61,10 +61,11 @@ data class FeedEntity(
 )
 
 /**
- * Stored article. Duplicate detection is enforced by two unique indexes:
- * `(feedId, link)` and `(feedId, guid)`. SQLite treats `NULL` values as distinct
- * in unique indexes, so any number of articles without a guid can coexist within
- * the same feed.
+ * Stored article. Duplicate detection is enforced per feed by the unique
+ * `(feedId, guid)` and `(feedId, link)` indexes. An entry is identified by its
+ * guid, or by its link when the feed omits the guid. SQLite treats `NULL` values
+ * as distinct in unique indexes, so linkless articles with distinct guids can
+ * coexist within the same feed.
  */
 @Entity(
     tableName = "articles",
@@ -86,7 +87,7 @@ data class ArticleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val feedId: Long,
     val guid: String?,
-    val link: String,
+    val link: String?,
     val title: String?,
     val description: String?,
     val contentHtml: String?,
