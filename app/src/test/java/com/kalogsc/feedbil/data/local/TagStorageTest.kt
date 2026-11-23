@@ -88,6 +88,35 @@ class TagStorageTest {
     }
 
     @Test
+    fun `a tag can be found, renamed, recoloured and deleted by id`() = runBlocking {
+        val id = tagDao.insert(tagEntity(name = "Tech"))
+
+        assertEquals("Tech", tagDao.findById(id)?.name)
+        assertEquals(1, tagDao.update(id, "News", "#123456"))
+        assertEquals(TagEntity(id, "News", "#123456"), tagDao.findById(id))
+        assertEquals(0, tagDao.update(999L, "Gone", "#123456"))
+
+        tagDao.deleteById(id)
+
+        assertEquals(null, tagDao.findById(id))
+    }
+
+    @Test
+    fun `feed ids for a tag reflect its current assignments`() = runBlocking {
+        val first = feedDao.insert(feedEntity(url = "https://one.example.com/rss"))
+        val second = feedDao.insert(feedEntity(url = "https://two.example.com/rss"))
+        val tech = tagDao.insert(tagEntity(name = "Tech"))
+        tagDao.insertFeedTags(listOf(FeedTagEntity(first, tech)))
+
+        assertEquals(listOf(first), tagDao.getFeedIdsForTag(tech))
+
+        tagDao.deleteTagFeeds(tech)
+        tagDao.insertFeedTags(listOf(FeedTagEntity(second, tech)))
+
+        assertEquals(listOf(second), tagDao.getFeedIdsForTag(tech))
+    }
+
+    @Test
     fun `deleting a tag removes its assignments`() = runBlocking {
         val feed = feedDao.insert(feedEntity())
         val tech = tagDao.insert(tagEntity(name = "Tech"))

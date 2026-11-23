@@ -15,3 +15,8 @@ val TAG_COLOR_PALETTE: List<String> = listOf(
     "#F06292", // pink
     "#A1887F", // brown
 )
+
+/** Stored tag colours are always six hex digits with a leading `#`. */
+private val COLOR_HEX = Regex("#[0-9A-Fa-f]{6}")
+
+fun isValidTagColorHex(hex: String): Boolean = COLOR_HEX.matches(hex)
