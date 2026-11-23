@@ -41,6 +41,40 @@
     <string name="tag_not_selected">Não selecionada</string>
     <string name="unread_filter_chip_label">Não vistos</string>
 
+    <!-- Tags page -->
+    <string name="tags_title">Tags</string>
+    <string name="action_open_tags">Tags</string>
+    <string name="tag_delete">Remover tag</string>
+    <string name="action_edit_tag">Editar tag</string>
+    <string name="tag_delete_title">Remover “%1$s”?</string>
+    <string name="tag_delete_message">A tag será removida dos feeds aos quais está anexada.</string>
+    <string name="tag_delete_failed">Não foi possível remover a tag.</string>
+    <string name="tag_add_failed">Não foi possível adicionar a tag.</string>
+    <string name="tag_loading">Carregando tags…</string>
+    <string name="tag_list_empty_title">Nenhuma tag ainda</string>
+    <string name="tag_list_empty_description">Crie uma tag com o campo acima ou no formulário de um feed.</string>
+    <string name="tag_list_error_title">Não foi possível carregar suas tags</string>
+    <string name="tag_list_error_description">Tente novamente em instantes.</string>
+    <string name="tag_search_no_results_title">Nenhuma tag encontrada</string>
+    <string name="tag_search_no_results_description">Tente outro nome ou crie uma tag com o botão de adicionar.</string>
+    <string name="tag_edit_title">Editar tag</string>
+    <string name="tag_name_label">Nome da tag</string>
+    <string name="tag_color_label">Cor</string>
+    <string name="tag_color_hue">Matiz</string>
+    <string name="tag_color_saturation">Saturação</string>
+    <string name="tag_color_value">Brilho</string>
+    <string name="tag_color_preview">Prévia da cor</string>
+    <string name="tag_color_hex">Código hexadecimal: %1$s</string>
+    <string name="tag_color_degrees">%1$d°</string>
+    <string name="tag_color_percent">%1$d%%</string>
+    <string name="tag_duplicate_name">Já existe uma tag com esse nome.</string>
+    <string name="tag_save_failed">Não foi possível salvar a tag.</string>
+    <string name="tag_not_found">Esta tag não existe mais.</string>
+    <string name="action_attach_feeds">Anexar a feeds</string>
+    <string name="tag_feeds_title">Feeds com esta tag</string>
+    <string name="tag_feeds_empty">Nenhum feed salvo ainda.</string>
+    <string name="tag_feed_error">Não foi possível atualizar os feeds desta tag.</string>
+
     <!-- Validation and network errors -->
     <string name="error_name_blank">Informe um nome para o feed.</string>
     <string name="error_name_too_long">Use no máximo %1$d caracteres.</string>

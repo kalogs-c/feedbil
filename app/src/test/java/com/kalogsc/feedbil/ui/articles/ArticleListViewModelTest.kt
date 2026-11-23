@@ -320,7 +320,13 @@ class ArticleListViewModelTest {
 
         feedRepository.delete(first.id)
 
-        val state = viewModel.awaitState { it.activeFilter.unreadOnly && it.activeFilter.feedId == null }
+        // combine() can emit old articles with the new feed list for one frame;
+        // wait for a consistent snapshot before asserting the row count.
+        val state = viewModel.awaitState {
+            it.activeFilter == ArticleFilter(unreadOnly = true) &&
+                it.feeds.size == 1 &&
+                it.articles.size == 1
+        }
         assertEquals(ArticleFilter(unreadOnly = true), state.activeFilter)
         assertEquals(second.id, state.articles.single().article.feedId)
     }
@@ -472,6 +478,21 @@ class ArticleListViewModelTest {
             listOf(tech),
             filtered.allArticles.first { it.article.feedId == tagged.id }.tags,
         )
+    }
+
+    @Test
+    fun `deleting a selected tag drops it from the active filter`() = runBlocking {
+        val feed = feedRepository.add("Tagged", "https://tagged.example.com/rss")
+        val tech = tagRepository.create("Tech")
+        tagRepository.setFeedTags(feed.id, setOf(tech.id))
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && it.tags.size == 1 }
+        viewModel.toggleTag(tech.id)
+        viewModel.awaitState { it.activeFilter.tagIds == setOf(tech.id) }
+
+        tagRepository.delete(tech.id)
+
+        assertTrue(viewModel.awaitState { it.selectedTagIds.isEmpty() }.selectedTagIds.isEmpty())
     }
 
     @Test

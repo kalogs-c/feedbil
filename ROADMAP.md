@@ -940,6 +940,22 @@ verification of the layout and keyboard flow is pending. No `DECISIONS.md`
 entry: this is a presentation change that keeps the approved two-step flow.
 No commit yet.
 
+### Post-MVP — tag management pages (2026-11-22)
+
+The three-dots menu in the article list now has a "Tags" item under "Feeds".
+The new tags page reuses the feed form's search/add row, lists every tag with
+its colour dot, opens a confirmation dialog before the X deletes a tag, and
+navigates to an edit page on row tap. The edit page can rename a tag, set any
+colour with dependency-free HSV sliders (preview + hex value), and open a popup
+with a checkbox per feed to attach or unattach the tag; toggles are saved
+immediately. `TagRepository` gained typed rename results, delete, and
+tag-centric feed assignment methods; Room schema v6 already had the needed
+tables, so no migration was added. The article list drops a selected tag from
+its session filter when that tag is deleted. All 480 JVM tests pass and the
+debug APK assembles. Manual device verification of the new pages, slider drag
+and TalkBack is pending. Decision and alternatives: `DECISIONS.md`; updated
+constraints: `LIMITATIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. They are **not approved or

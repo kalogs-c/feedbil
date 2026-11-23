@@ -10,6 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kalogsc.feedbil.AppContainer
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.articles.ArticleDetailRoute
 import com.kalogsc.feedbil.ui.articles.ArticleDetailViewModel
 import com.kalogsc.feedbil.ui.articles.ArticleListRoute
@@ -18,6 +19,10 @@ import com.kalogsc.feedbil.ui.feeds.FeedFormRoute
 import com.kalogsc.feedbil.ui.feeds.FeedFormViewModel
 import com.kalogsc.feedbil.ui.feeds.FeedListRoute
 import com.kalogsc.feedbil.ui.feeds.FeedListViewModel
+import com.kalogsc.feedbil.ui.tags.TagFormRoute
+import com.kalogsc.feedbil.ui.tags.TagFormViewModel
+import com.kalogsc.feedbil.ui.tags.TagListRoute
+import com.kalogsc.feedbil.ui.tags.TagListViewModel
 
 /**
  * Plain string routes (see `DECISIONS.md`). The combined article list is the
@@ -32,11 +37,16 @@ object FeedRoutes {
     const val FEED_FORM = "feedForm?$FEED_ID_ARG={$FEED_ID_ARG}"
     const val ARTICLE_ID_ARG = "articleId"
     const val ARTICLE_DETAIL = "articleDetail?$ARTICLE_ID_ARG={$ARTICLE_ID_ARG}"
+    const val TAG_LIST = "tags"
+    const val TAG_ID_ARG = "tagId"
+    const val TAG_FORM = "tagForm?$TAG_ID_ARG={$TAG_ID_ARG}"
 
     fun feedForm(feedId: Long? = null): String =
         if (feedId == null) "feedForm" else "feedForm?$FEED_ID_ARG=$feedId"
 
     fun articleDetail(articleId: Long): String = "articleDetail?$ARTICLE_ID_ARG=$articleId"
+
+    fun tagForm(tagId: Long): String = "tagForm?$TAG_ID_ARG=$tagId"
 }
 
 @Composable
@@ -64,6 +74,11 @@ fun FeedbilNavHost(
                 viewModel = viewModel,
                 onOpenFeeds = {
                     navController.navigate(FeedRoutes.FEED_LIST) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenTags = {
+                    navController.navigate(FeedRoutes.TAG_LIST) {
                         launchSingleTop = true
                     }
                 },
@@ -135,6 +150,41 @@ fun FeedbilNavHost(
                 )
             }
             FeedFormRoute(
+                viewModel = viewModel,
+                onSaved = { navController.popBackStack() },
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(FeedRoutes.TAG_LIST) {
+            val viewModel: TagListViewModel = viewModel {
+                TagListViewModel(container.tagRepository)
+            }
+            TagListRoute(
+                viewModel = viewModel,
+                onOpenTag = { tagId -> navController.navigate(FeedRoutes.tagForm(tagId)) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(
+            route = FeedRoutes.TAG_FORM,
+            arguments = listOf(
+                navArgument(FeedRoutes.TAG_ID_ARG) {
+                    type = NavType.LongType
+                    defaultValue = Tag.UNSAVED_ID
+                },
+            ),
+        ) { entry ->
+            val tagId = entry.arguments?.getLong(FeedRoutes.TAG_ID_ARG) ?: Tag.UNSAVED_ID
+            val viewModel: TagFormViewModel = viewModel {
+                TagFormViewModel(
+                    tagRepository = container.tagRepository,
+                    feedRepository = container.feedRepository,
+                    tagId = tagId,
+                )
+            }
+            TagFormRoute(
                 viewModel = viewModel,
                 onSaved = { navController.popBackStack() },
                 onBack = { navController.popBackStack() },

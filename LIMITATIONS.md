@@ -233,11 +233,12 @@ issues only; it is not a roadmap. Update it as milestones complete.
   must carry every selected tag. There is no OR mode and no way to combine a
   tag with a feed filter.
 - Creating a tag writes it to the global registry immediately, so abandoning
-  the feed form leaves an unused tag that still appears in the picker. There is
-  no screen to rename, recolour, or delete tags yet.
-- Tag colours are picked randomly from a fixed eight-colour palette. Colours
-  are reused once every palette entry is taken, so two tags can share a dot
-  colour; the colour cannot be chosen or changed by the user.
+  the feed form leaves an unused tag that still appears in the picker and on
+  the tags page. Tags can now be renamed, recoloured, deleted and attached to
+  feeds from that page.
+- New tags still get a random colour from the fixed eight-colour palette until
+  it runs out, so two tags can share a dot colour. The edit page's HSV sliders
+  can set any colour, but the picker itself has no quick palette shortcuts.
 - If storing a feed's tag assignments fails during save, the failure is
   silent: the feed is saved without its tags rather than reporting an error.
   The selection can be edited and saved again later.
@@ -251,3 +252,6 @@ issues only; it is not a roadmap. Update it as milestones complete.
   remembered across app restarts.
 - Unread is the only criterion that combines with a feed filter. Ordinary tags
   remain mutually exclusive with feeds: selecting one clears the other.
+- The tags page and tag edit page are covered by ViewModel and Robolectric
+  Compose tests, but slider dragging, popup layout and TalkBack traversal
+  still need a manual device check by the user.

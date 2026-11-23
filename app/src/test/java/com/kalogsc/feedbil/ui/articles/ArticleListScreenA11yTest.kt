@@ -88,6 +88,29 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
+    fun navigationMenuOpensTagsPageBelowFeeds() {
+        var tagsOpened = false
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            onOpenTags = { tagsOpened = true },
+        )
+
+        val menuButton = composeTestRule
+            .onNodeWithContentDescription(appString(R.string.action_open_menu))
+        menuButton.performClick()
+
+        val feedsItem = composeTestRule.onNodeWithText(appString(R.string.action_open_feeds))
+        val tagsItem = composeTestRule.onNodeWithText(appString(R.string.action_open_tags))
+        tagsItem.assertIsDisplayed()
+        assertTrue(tagsItem.getBoundsInRoot().top >= feedsItem.getBoundsInRoot().bottom)
+
+        tagsItem.performClick()
+
+        assertTrue(tagsOpened)
+        tagsItem.assertIsNotDisplayed()
+    }
+
+    @Test
     fun drawerListsFeedsAndSelectsOne() {
         var selectedFeedId: Long? = null
         render(
@@ -479,6 +502,7 @@ class ArticleListScreenA11yTest {
         tagsExpanded: Boolean = false,
         activeFilter: ArticleFilter = ArticleFilter.All,
         onOpenFeeds: () -> Unit = {},
+        onOpenTags: () -> Unit = {},
         onSelectFeed: (Long) -> Unit = {},
         onClearFilter: () -> Unit = {},
         onToggleTagsExpanded: () -> Unit = {},
@@ -498,6 +522,7 @@ class ArticleListScreenA11yTest {
                     onDismissFailure = {},
                     onRetryLoad = {},
                     onOpenFeeds = onOpenFeeds,
+                    onOpenTags = onOpenTags,
                     onAddFeed = {},
                     onOpenArticle = {},
                     onSelectFeed = onSelectFeed,

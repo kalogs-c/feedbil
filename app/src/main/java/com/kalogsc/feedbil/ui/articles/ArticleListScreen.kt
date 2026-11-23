@@ -106,6 +106,7 @@ private val TOP_APP_BAR_HEIGHT = 64.dp
 fun ArticleListRoute(
     viewModel: ArticleListViewModel,
     onOpenFeeds: () -> Unit,
+    onOpenTags: () -> Unit,
     onAddFeed: () -> Unit,
     onOpenArticle: (Long) -> Unit,
 ) {
@@ -117,6 +118,7 @@ fun ArticleListRoute(
         onDismissFailure = viewModel::dismissRefreshFailure,
         onRetryLoad = viewModel::retryLoad,
         onOpenFeeds = onOpenFeeds,
+        onOpenTags = onOpenTags,
         onAddFeed = onAddFeed,
         onOpenArticle = onOpenArticle,
         onSelectFeed = viewModel::selectFeed,
@@ -135,6 +137,7 @@ fun ArticleListScreen(
     onDismissFailure: () -> Unit,
     onRetryLoad: () -> Unit,
     onOpenFeeds: () -> Unit,
+    onOpenTags: () -> Unit = {},
     onAddFeed: () -> Unit,
     onOpenArticle: (Long) -> Unit,
     onSelectFeed: (Long) -> Unit,
@@ -270,7 +273,10 @@ fun ArticleListScreen(
                                 contentDescription = stringResource(R.string.action_filter_by_tags),
                             )
                         }
-                        NavigationMenu(onOpenFeeds = onOpenFeeds)
+                        NavigationMenu(
+                            onOpenFeeds = onOpenFeeds,
+                            onOpenTags = onOpenTags,
+                        )
                     },
                 )
             },
@@ -536,7 +542,10 @@ private fun InfoBanner(message: String, actions: @Composable RowScope.() -> Unit
 }
 
 @Composable
-private fun NavigationMenu(onOpenFeeds: () -> Unit) {
+private fun NavigationMenu(
+    onOpenFeeds: () -> Unit,
+    onOpenTags: () -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     val menuStateLabel = stringResource(
         if (expanded) R.string.navigation_menu_expanded else R.string.navigation_menu_collapsed,
@@ -556,6 +565,13 @@ private fun NavigationMenu(onOpenFeeds: () -> Unit) {
             onClick = {
                 expanded = false
                 onOpenFeeds()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_open_tags)) },
+            onClick = {
+                expanded = false
+                onOpenTags()
             },
         )
     }

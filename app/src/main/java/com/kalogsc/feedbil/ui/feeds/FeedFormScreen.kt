@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,9 +52,9 @@ import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.FeedInputError
 import com.kalogsc.feedbil.domain.FeedInputValidator
 import com.kalogsc.feedbil.domain.TagInputError
-import com.kalogsc.feedbil.domain.TagInputValidator
 import com.kalogsc.feedbil.domain.model.Tag
 import com.kalogsc.feedbil.ui.common.TagChipGrid
+import com.kalogsc.feedbil.ui.common.TagSearchField
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 
 @Composable
@@ -381,36 +380,13 @@ private fun TagPicker(
     )
     Spacer(Modifier.height(8.dp))
 
-    val errorText = tagErrorText(error)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = search,
-            onValueChange = onSearchChange,
-            modifier = Modifier.weight(1f),
-            label = { Text(stringResource(R.string.tag_search_label)) },
-            singleLine = true,
-            enabled = enabled,
-            isError = error != null,
-            supportingText = errorText?.let { { Text(it) } },
-        )
-        Spacer(Modifier.width(8.dp))
-        val addLabel = stringResource(R.string.tag_add)
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onAdd)
-                .semantics { contentDescription = addLabel },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
-    }
+    TagSearchField(
+        value = search,
+        error = error,
+        enabled = enabled,
+        onValueChange = onSearchChange,
+        onAdd = onAdd,
+    )
 
     val query = search.trim()
     val visible = tags.filter { it.name.contains(query, ignoreCase = true) }
@@ -493,14 +469,6 @@ private fun ProgressRow(label: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-@Composable
-private fun tagErrorText(error: TagInputError?): String? = when (error) {
-    TagInputError.BLANK_NAME -> stringResource(R.string.tag_name_blank)
-    TagInputError.NAME_TOO_LONG ->
-        stringResource(R.string.tag_name_too_long, TagInputValidator.MAX_NAME_LENGTH)
-    null -> null
 }
 
 @Composable

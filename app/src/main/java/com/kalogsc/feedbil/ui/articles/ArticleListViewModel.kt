@@ -170,13 +170,17 @@ class ArticleListViewModel(
                         // empty filter the user can no longer see in the menu.
                         // Dropping only the feed criterion keeps unread intact.
                         val activeFilter = state.activeFilter
-                        val effectiveFilter = if (
+                        val effectiveFilter = when {
                             activeFilter.feedId != null &&
-                            feeds.none { feed -> feed.id == activeFilter.feedId }
-                        ) {
-                            activeFilter.copy(feedId = null)
-                        } else {
-                            activeFilter
+                                feeds.none { feed -> feed.id == activeFilter.feedId } ->
+                                activeFilter.copy(feedId = null)
+                            activeFilter.tagIds.isNotEmpty() -> {
+                                val existingTagIds = tags.map { it.id }.toSet()
+                                activeFilter.copy(
+                                    tagIds = activeFilter.tagIds intersect existingTagIds,
+                                )
+                            }
+                            else -> activeFilter
                         }
                         state.copy(
                             isLoading = false,
