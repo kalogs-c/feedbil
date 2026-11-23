@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.ui.feeds
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,6 +12,7 @@ import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasRole
+import com.kalogsc.feedbil.ui.hasStateDescription
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
@@ -61,7 +63,49 @@ class FeedListScreenA11yTest {
         assertEquals(listOf(1L), edited)
     }
 
-    private fun render(state: FeedListUiState, onEditFeed: (Long) -> Unit = {}) {
+    @Test
+    fun overflowMenuHasAccessibleNameAndState() {
+        render(FeedListUiState(isLoading = false))
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_open_menu))
+            .assertIsDisplayed()
+            .assert(hasStateDescription(appString(R.string.overflow_menu_collapsed)))
+    }
+
+    @Test
+    fun overflowMenuOffersImportAndExport() {
+        var imports = 0
+        var exports = 0
+        render(
+            FeedListUiState(isLoading = false),
+            onImportOpml = { imports++ },
+            onExportOpml = { exports++ },
+        )
+        val menuButton = composeTestRule
+            .onNodeWithContentDescription(appString(R.string.action_open_menu))
+
+        menuButton.performClick()
+
+        menuButton.assert(hasStateDescription(appString(R.string.overflow_menu_expanded)))
+        composeTestRule.onNodeWithText(appString(R.string.action_import_opml))
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, imports)
+        menuButton.assert(hasStateDescription(appString(R.string.overflow_menu_collapsed)))
+
+        menuButton.performClick()
+        composeTestRule.onNodeWithText(appString(R.string.action_export_opml))
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, exports)
+    }
+
+    private fun render(
+        state: FeedListUiState,
+        onEditFeed: (Long) -> Unit = {},
+        onImportOpml: () -> Unit = {},
+        onExportOpml: () -> Unit = {},
+    ) {
         composeTestRule.setContent {
             FeedbilTheme {
                 FeedListScreen(
@@ -69,6 +113,8 @@ class FeedListScreenA11yTest {
                     onAddFeed = {},
                     onEditFeed = onEditFeed,
                     onBack = {},
+                    onImportOpml = onImportOpml,
+                    onExportOpml = onExportOpml,
                     onDeleteFeed = {},
                     onRetry = {},
                     events = MutableSharedFlow(),

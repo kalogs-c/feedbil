@@ -9,6 +9,8 @@
     <string name="feed_list_error_description">Tente novamente em instantes.</string>
     <string name="action_retry">Tentar novamente</string>
     <string name="action_add_feed">Adicionar feed</string>
+    <string name="action_import_opml">Importar OPML</string>
+    <string name="action_export_opml">Exportar OPML</string>
     <string name="action_edit_feed">Editar feed</string>
     <string name="action_delete_feed">Remover feed</string>
     <string name="delete_feed_title">Remover “%1$s”?</string>

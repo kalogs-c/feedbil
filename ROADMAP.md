@@ -1331,10 +1331,10 @@ JVM tests.
 
 ### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
 
-**Status:** Approved 2026-11-23. Steps 1–5 (R1–R3, OPML domain/service,
-ViewModel) completed 2026-11-23; steps 6–7 planned. After step 5: 530 JVM tests
-passing and debug APK assembling. The daily recommendation above remains
-planned and is separate work.
+**Status:** Approved 2026-11-23. Steps 1–6 (R1–R3, OPML domain/service,
+ViewModel, UI) completed 2026-11-23; step 7 (documentation) planned. After step
+6: 532 JVM tests passing and debug APK assembling. The daily recommendation
+above remains planned and is separate work.
 
 **Product goal:** The feeds page gains a three-dot menu matching the article
 list's, with "Importar OPML" and "Exportar OPML". Import adds subscriptions
@@ -1429,11 +1429,13 @@ deterministic JVM tests. Manual device checks are run by the user.
   and the app buildable; Step 6 only adds the menu and SAF launchers.
   **Verified 2026-11-23:** 3 new tests cover imported counts, invalid documents
   and exported text; 530 JVM tests pass (0 failures) and the debug APK assembles.
-- [ ] **Step 6 — UI.** Feeds top bar uses `TopBarOverflowMenu` with the two OPML
-  items and local vector icons; `FeedListRoute` launches SAF and delegates IO to
-  `DocumentTextStore`; events drive snackbar messages; pt-BR strings go in
-  `strings.xml`. **Verify:** `FeedListScreenA11yTest` covers the button name,
-  expanded/collapsed state and both menu items; full suite and debug build pass.
+- [x] **Step 6 — UI.** Feeds top bar uses `TopBarOverflowMenu` with the two OPML
+  items and local vector icons; `FeedListRoute` launches `OpenDocument`/
+  `CreateDocument` and delegates IO to `DocumentTextStore` on `Dispatchers.IO`;
+  events drive snackbar messages. **Verified 2026-11-23:**
+  `FeedListScreenA11yTest` covers the button name, expanded/collapsed state and
+  both menu items; 532 JVM tests pass (0 failures) and the debug APK assembles.
+  Manual device check of the real pickers and TalkBack remains with the user.
 - [ ] **Step 7 — Documentation and final checks.** `DECISIONS.md` entries for
   R1–R3 and D1–D4; `LIMITATIONS.md` for flattened folders, no fetch validation,
   exact-URL duplicates and subscriptions-only export; update this roadmap.

@@ -1,5 +1,7 @@
 package com.kalogsc.feedbil.ui.feeds
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,26 +54,69 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
+import com.kalogsc.feedbil.data.file.DocumentReadResult
+import com.kalogsc.feedbil.data.file.DocumentTextStore
+import com.kalogsc.feedbil.data.file.DocumentWriteResult
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.ui.common.TopBarMenuItem
+import com.kalogsc.feedbil.ui.common.TopBarOverflowMenu
 import com.kalogsc.feedbil.ui.common.formatDateTime
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+private val OPML_MIME_TYPES = arrayOf("text/x-opml", "application/xml", "text/xml", "*/*")
+private const val OPML_MIME_TYPE = "text/x-opml"
+
+private fun opmlFileName(): String = "feedbil-opml-${LocalDate.now()}.opml"
 
 @Composable
 fun FeedListRoute(
     viewModel: FeedListViewModel,
+    documentStore: DocumentTextStore,
     onAddFeed: () -> Unit,
     onEditFeed: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            when (val result = documentStore.read(uri)) {
+                is DocumentReadResult.Success -> viewModel.importOpml(result.text)
+                is DocumentReadResult.Failure -> viewModel.importFailed()
+            }
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(OPML_MIME_TYPE),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val xml = viewModel.exportText()
+                when (documentStore.write(uri, xml)) {
+                    DocumentWriteResult.Success -> viewModel.exportSucceeded()
+                    is DocumentWriteResult.Failure -> viewModel.exportFailed()
+                }
+            } catch (_: Exception) {
+                viewModel.exportFailed()
+            }
+        }
+    }
 
     FeedListScreen(
         state = state,
         onAddFeed = onAddFeed,
         onEditFeed = onEditFeed,
         onBack = onBack,
+        onImportOpml = { importLauncher.launch(OPML_MIME_TYPES) },
+        onExportOpml = { exportLauncher.launch(opmlFileName()) },
         onDeleteFeed = viewModel::delete,
         onRetry = viewModel::retry,
         events = viewModel.events,
@@ -84,6 +130,8 @@ fun FeedListScreen(
     onAddFeed: () -> Unit,
     onEditFeed: (Long) -> Unit,
     onBack: () -> Unit,
+    onImportOpml: () -> Unit,
+    onExportOpml: () -> Unit,
     onDeleteFeed: (Long) -> Unit,
     onRetry: () -> Unit,
     events: SharedFlow<FeedListEvent>,
@@ -129,6 +177,22 @@ fun FeedListScreen(
                             contentDescription = stringResource(R.string.action_back),
                         )
                     }
+                },
+                actions = {
+                    TopBarOverflowMenu(
+                        items = listOf(
+                            TopBarMenuItem(
+                                labelRes = R.string.action_import_opml,
+                                iconRes = R.drawable.ic_import,
+                                onClick = onImportOpml,
+                            ),
+                            TopBarMenuItem(
+                                labelRes = R.string.action_export_opml,
+                                iconRes = R.drawable.ic_export,
+                                onClick = onExportOpml,
+                            ),
+                        ),
+                    )
                 },
             )
         },
@@ -342,6 +406,8 @@ private fun FeedListScreenPreview() {
             onAddFeed = {},
             onEditFeed = {},
             onBack = {},
+            onImportOpml = {},
+            onExportOpml = {},
             onDeleteFeed = {},
             onRetry = {},
             events = remember { MutableSharedFlow() },

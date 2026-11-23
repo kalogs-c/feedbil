@@ -123,6 +123,7 @@ fun FeedbilNavHost(
             }
             FeedListRoute(
                 viewModel = viewModel,
+                documentStore = container.documentTextStore,
                 onAddFeed = { navController.navigate(FeedRoutes.feedForm()) },
                 onEditFeed = { feedId -> navController.navigate(FeedRoutes.feedForm(feedId)) },
                 onBack = { navController.popBackStack() },
