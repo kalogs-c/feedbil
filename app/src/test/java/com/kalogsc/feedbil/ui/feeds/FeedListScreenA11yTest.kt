@@ -12,6 +12,7 @@ import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasRole
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -70,7 +71,7 @@ class FeedListScreenA11yTest {
                     onBack = {},
                     onDeleteFeed = {},
                     onRetry = {},
-                    onDeleteFailureShown = {},
+                    events = MutableSharedFlow(),
                 )
             }
         }

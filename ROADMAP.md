@@ -1331,9 +1331,9 @@ JVM tests.
 
 ### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
 
-**Status:** Approved 2026-11-23. Step 1 (R1) completed 2026-11-23; steps 2–7
-planned. After step 1: 503 JVM tests passing and debug APK assembling. The daily
-recommendation above remains planned and is separate work.
+**Status:** Approved 2026-11-23. Steps 1–2 (R1, R2) completed 2026-11-23; steps
+3–7 planned. After step 2: 505 JVM tests passing and debug APK assembling. The
+daily recommendation above remains planned and is separate work.
 
 **Product goal:** The feeds page gains a three-dot menu matching the article
 list's, with "Importar OPML" and "Exportar OPML". Import adds subscriptions
@@ -1402,10 +1402,11 @@ deterministic JVM tests. Manual device checks are run by the user.
   gap calculation, width constants and state labels; switch the article list to
   it. **Verified 2026-11-23:** 503 JVM tests pass (0 failures) and the debug APK
   assembles; article-list menu behavior and a11y tests unchanged.
-- [ ] **Step 2 — R2: feed-list events.** Replace `deleteFailed` with
-  `FeedListEvent` and remove the "shown" callback from Route, Screen and NavHost.
-  **Verify:** delete-failure snackbar still appears; full suite and debug build
-  pass.
+- [x] **Step 2 — R2: feed-list events.** Replace `deleteFailed` with
+  `FeedListEvent` and remove the "shown" callback from Route and Screen (NavHost
+  never passed it). **Verified 2026-11-23:** delete failures emit one-shot
+  events, including repeated failures; 505 JVM tests pass (0 failures) and the
+  debug APK assembles.
 - [ ] **Step 3 — R3: document I/O gateway.** Add `DocumentTextStore`, wire it in
   `AppContainer`. **Verify:** Robolectric tests for reading and writing a temp
   document Uri and for typed IO failures; full suite and debug build pass.

@@ -2,12 +2,18 @@ package com.kalogsc.feedbil.ui.feeds
 
 import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.data.FeedRepository
+import com.kalogsc.feedbil.data.local.FeedDao
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.testContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,6 +68,42 @@ class FeedListViewModelTest {
         val state = viewModel.awaitState { it.feeds.isEmpty() }
         assertTrue(state.feeds.isEmpty())
         assertEquals(0, repository.count())
+    }
+
+    @Test
+    fun `a delete failure is emitted as an event`() = runBlocking {
+        val viewModel = FeedListViewModel(failingRepository())
+        // Collect on the test's Main dispatcher, the one viewModelScope uses. A collector on
+        // runBlocking's single thread would deadlock the unconfined emit.
+        val received = async(Dispatchers.Main) { viewModel.events.first() }
+
+        viewModel.delete(1L)
+
+        assertEquals(FeedListEvent.DeleteFailed, withTimeout(AWAIT_TIMEOUT_MS) { received.await() })
+    }
+
+    @Test
+    fun `repeated delete failures emit repeated events`() = runBlocking {
+        val viewModel = FeedListViewModel(failingRepository())
+        val received = async(Dispatchers.Main) { viewModel.events.take(2).toList() }
+
+        viewModel.delete(1L)
+        viewModel.delete(2L)
+
+        assertEquals(
+            listOf(FeedListEvent.DeleteFailed, FeedListEvent.DeleteFailed),
+            withTimeout(AWAIT_TIMEOUT_MS) { received.await() },
+        )
+    }
+
+    private fun failingRepository(): FeedRepository =
+        FeedRepository(ThrowingDeleteDao(database.feedDao())) { ADDED_AT }
+
+    /** Delegates everything except deletion, which fails deterministically. */
+    private class ThrowingDeleteDao(private val delegate: FeedDao) : FeedDao by delegate {
+        override suspend fun deleteById(id: Long) {
+            throw IOException("delete failed")
+        }
     }
 
     private suspend fun FeedListViewModel.awaitState(

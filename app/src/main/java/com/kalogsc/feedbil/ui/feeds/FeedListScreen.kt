@@ -53,6 +53,8 @@ import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.common.formatDateTime
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 
 @Composable
 fun FeedListRoute(
@@ -70,7 +72,7 @@ fun FeedListRoute(
         onBack = onBack,
         onDeleteFeed = viewModel::delete,
         onRetry = viewModel::retry,
-        onDeleteFailureShown = viewModel::deleteFailureShown,
+        events = viewModel.events,
     )
 }
 
@@ -83,17 +85,18 @@ fun FeedListScreen(
     onBack: () -> Unit,
     onDeleteFeed: (Long) -> Unit,
     onRetry: () -> Unit,
-    onDeleteFailureShown: () -> Unit,
+    events: SharedFlow<FeedListEvent>,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val deleteFailedMessage = stringResource(R.string.delete_feed_failed)
     var feedPendingDeletion by remember { mutableStateOf<Feed?>(null) }
 
-    LaunchedEffect(state.deleteFailed) {
-        if (state.deleteFailed) {
-            snackbarHostState.showSnackbar(deleteFailedMessage)
-            onDeleteFailureShown()
+    LaunchedEffect(events) {
+        events.collect { event ->
+            when (event) {
+                FeedListEvent.DeleteFailed -> snackbarHostState.showSnackbar(deleteFailedMessage)
+            }
         }
     }
 
@@ -324,7 +327,7 @@ private fun FeedListScreenPreview() {
             onBack = {},
             onDeleteFeed = {},
             onRetry = {},
-            onDeleteFailureShown = {},
+            events = remember { MutableSharedFlow() },
         )
     }
 }
