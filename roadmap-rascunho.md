@@ -2,23 +2,14 @@ Ao inves de mostrar "Artigo" em cima no TopAppBar, mostrar o nome do feed
 Na pagina de artigos, mostrar "Feedbil" no lugar de "Artigos" no TopAppBar
 Quando chegar no final, mostrar que terminou as noticias
 O botão de recarregar pode sumir. Faz ele recarregar os artigos ao puxar a tela pra baixo.
-Deixar selecionar texto do artigo
-Ignorar comentarios do html
 
 --------
-
-Implementar tags
-    - Criar e adicionar tags a feeds
-    - ter um botao de filtro (onde hoje é o botão de refresh) que abre (tipo um accordion) pra filtrar por tags (uma ou mais)
-    - A criaçao de tags é apenas o nome, ao adicionar o feed aparece logo abaixo pra selecionar e adicionar tags, se a tag nao existia ela é criada
 
 Fazer sync dos feeds em background a cada X minutos ou horas ou dias
 
 Talvez usar o embedding gemma 2 pra essas duas tarefas:
     - Enviar todos os dias em um horario determinado uma noticia relevante ainda não lida, usar um sistema de recomendaçao pra isso
     - Mostrar no final do artigo alguns artigos não lidos que tem relação com o artigo atual
-
-Poder filtrar por feed em especifico
 
 Poder pesquisar os posts
 
