@@ -1331,9 +1331,10 @@ JVM tests.
 
 ### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
 
-**Status:** Approved 2026-11-23. Steps 1–3 (R1–R3) completed 2026-11-23; steps
-4–7 planned. After step 3: 510 JVM tests passing and debug APK assembling. The
-daily recommendation above remains planned and is separate work.
+**Status:** Approved 2026-11-23. Steps 1–4 (R1–R3, OPML domain/service)
+completed 2026-11-23; steps 5–7 planned. After step 4: 527 JVM tests passing
+and debug APK assembling. The daily recommendation above remains planned and is
+separate work.
 
 **Product goal:** The feeds page gains a three-dot menu matching the article
 list's, with "Importar OPML" and "Exportar OPML". Import adds subscriptions
@@ -1413,12 +1414,14 @@ deterministic JVM tests. Manual device checks are run by the user.
   document and a directory write; 510 JVM tests pass (0 failures) and the debug
   APK assembles. Robolectric's `file:` Uris do not emulate SAF truncation, so the
   write test checks content, not replacement of an existing document.
-- [ ] **Step 4 — OPML domain and service.** Pure `OpmlParser`, `OpmlExporter`,
+- [x] **Step 4 — OPML domain and service.** `OpmlParser` (nested folders,
+  DOCTYPE rejection, 2 MB cap, explicit root-close check because Android's pull
+  parser tolerates an unclosed root), `OpmlExporter` (escaping, control chars),
   typed result models, and `OpmlService` using `FeedRepository`/
-  `HttpUrlValidator` for D3. Wire into `AppContainer`. **Verify:** parser
-  fixtures (valid, nested folders, malformed, empty, oversized, DOCTYPE),
-  missing fields, invalid URLs, duplicates within a file and against storage,
-  entity escaping in export, empty feed list.
+  `HttpUrlValidator` for D3. Wired into `AppContainer`. **Verified 2026-11-23:**
+  17 new JVM tests cover parser fixtures, invalid URLs, duplicates within a file
+  and against storage, missing names (URL host fallback), exported text and
+  empty lists; 527 JVM tests pass (0 failures) and the debug APK assembles.
 - [ ] **Step 5 — ViewModel.** `importOpml(content)` and `exportOpml()` actions
   with new `FeedListEvent` outcomes. **Verify:** `FeedListViewModelTest` covers
   success, duplicates, invalid entries, parse failure and exported text.

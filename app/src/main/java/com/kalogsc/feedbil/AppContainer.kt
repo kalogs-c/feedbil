@@ -10,6 +10,7 @@ import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.file.DocumentTextStore
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
+import com.kalogsc.feedbil.data.opml.OpmlService
 import com.kalogsc.feedbil.data.local.MIGRATION_1_2
 import com.kalogsc.feedbil.data.local.MIGRATION_2_3
 import com.kalogsc.feedbil.data.local.MIGRATION_3_4
@@ -55,6 +56,8 @@ class AppContainer(
 
     /** Used by the feeds page to read and write OPML documents via SAF. */
     val documentTextStore = DocumentTextStore(context.applicationContext.contentResolver)
+
+    val opmlService = OpmlService(feedRepository)
 
     private val httpClient = FeedHttp.newClient()
 
