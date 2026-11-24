@@ -25,7 +25,7 @@ class OpmlServiceTest {
     }
 
     @Test
-    fun `imports valid feeds and reports skipped entries`() = runBlocking {
+    fun `prepare classifies new, duplicate and invalid entries without storing`() = runBlocking {
         repository.add("Existing", "https://existing.example.com/rss")
         val xml = """
             <opml version="2.0"><body>
@@ -36,14 +36,24 @@ class OpmlServiceTest {
         """.trimIndent()
 
         assertEquals(
-            OpmlImportResult.Success(imported = 1, duplicates = 1, invalid = 1),
-            service.import(xml),
+            OpmlPrepareResult.Candidates(
+                listOf(
+                    OpmlImportCandidate("New Feed", "https://new.example.com/rss", OpmlImportStatus.NEW),
+                    OpmlImportCandidate(
+                        "Duplicate",
+                        "https://existing.example.com/rss",
+                        OpmlImportStatus.DUPLICATE_IN_STORAGE,
+                    ),
+                    OpmlImportCandidate("Bad url", "ftp://example.com/rss", OpmlImportStatus.INVALID_URL),
+                ),
+            ),
+            service.prepare(xml),
         )
-        assertEquals(listOf("Existing", "New Feed"), repository.getAll().map { it.name })
+        assertEquals(listOf("Existing"), repository.getAll().map { it.name })
     }
 
     @Test
-    fun `a url repeated inside the file is imported once`() = runBlocking {
+    fun `a url repeated inside the file is a duplicate after the first`() = runBlocking {
         val xml = """
             <opml version="2.0"><body>
               <outline title="First" xmlUrl="https://example.com/rss"/>
@@ -52,10 +62,36 @@ class OpmlServiceTest {
         """.trimIndent()
 
         assertEquals(
-            OpmlImportResult.Success(imported = 1, duplicates = 1, invalid = 0),
-            service.import(xml),
+            OpmlPrepareResult.Candidates(
+                listOf(
+                    OpmlImportCandidate("First", "https://example.com/rss", OpmlImportStatus.NEW),
+                    OpmlImportCandidate(
+                        "Second",
+                        "https://example.com/rss",
+                        OpmlImportStatus.DUPLICATE_IN_FILE,
+                    ),
+                ),
+            ),
+            service.prepare(xml),
         )
-        assertEquals(1, repository.count())
+        assertEquals(0, repository.count())
+    }
+
+    @Test
+    fun `importSelected stores only the selected importable rows`() = runBlocking {
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="First" xmlUrl="https://first.example.com/rss"/>
+              <outline title="Second" xmlUrl="https://second.example.com/rss"/>
+              <outline title="Duplicate" xmlUrl="https://first.example.com/rss"/>
+            </body></opml>
+        """.trimIndent()
+        val candidates = candidatesFor(xml)
+
+        val imported = service.importSelected(listOf(candidates[0], candidates[2]))
+
+        assertEquals(1, imported)
+        assertEquals(listOf("First"), repository.getAll().map { it.name })
     }
 
     @Test
@@ -66,7 +102,10 @@ class OpmlServiceTest {
             </body></opml>
         """.trimIndent()
 
-        assertEquals(OpmlImportResult.Success(1, 0, 0), service.import(xml))
+        val candidates = candidatesFor(xml)
+
+        assertEquals("blog.example.com", candidates.single().name)
+        service.importSelected(candidates)
         assertEquals("blog.example.com", repository.getAll().single().name)
     }
 
@@ -78,12 +117,15 @@ class OpmlServiceTest {
             </body></opml>
         """.trimIndent()
 
-        assertEquals(OpmlImportResult.Success(1, 0, 0), service.import(xml))
+        val candidates = candidatesFor(xml)
+
+        assertEquals("blog.example.com", candidates.single().name)
+        service.importSelected(candidates)
         assertEquals("blog.example.com", repository.getAll().single().name)
     }
 
     @Test
-    fun `an over-long fallback host is counted as invalid`() = runBlocking {
+    fun `an over-long fallback host is an invalid name`() = runBlocking {
         val host = "a".repeat(81)
         val xml = """
             <opml version="2.0"><body>
@@ -91,16 +133,22 @@ class OpmlServiceTest {
             </body></opml>
         """.trimIndent()
 
-        assertEquals(OpmlImportResult.Success(0, 0, 1), service.import(xml))
+        val candidates = candidatesFor(xml)
+
+        assertEquals(OpmlImportStatus.INVALID_NAME, candidates.single().status)
+        assertEquals(0, service.importSelected(candidates))
         assertEquals(0, repository.count())
     }
 
     @Test
-    fun `a malformed document changes nothing`() = runBlocking {
-        assertEquals(OpmlImportResult.InvalidDocument, service.import("<opml><body>"))
+    fun `a malformed document cannot be previewed or stored`() = runBlocking {
+        assertEquals(OpmlPrepareResult.InvalidDocument, service.prepare("<opml><body>"))
 
         assertEquals(0, repository.count())
     }
+
+    private suspend fun candidatesFor(xml: String): List<OpmlImportCandidate> =
+        (service.prepare(xml) as OpmlPrepareResult.Candidates).items
 
     @Test
     fun `export contains every stored feed`() = runBlocking {

@@ -15,13 +15,36 @@ sealed interface OpmlParseResult {
     data object InvalidDocument : OpmlParseResult
 }
 
-/** Outcome of importing one document; counts make partial success explicit. */
-sealed interface OpmlImportResult {
-    data class Success(
-        val imported: Int,
-        val duplicates: Int,
-        val invalid: Int,
-    ) : OpmlImportResult
+/** Why a row in the import preview cannot be imported. */
+enum class OpmlImportStatus {
+    /** Valid and not already stored; the user may exclude it. */
+    NEW,
+    /** Its URL already belongs to a stored feed. */
+    DUPLICATE_IN_STORAGE,
+    /** The same URL appeared earlier in this document. */
+    DUPLICATE_IN_FILE,
+    /** The URL is not an absolute http(s) URL. */
+    INVALID_URL,
+    /** No usable name could be derived from the outline or the URL host. */
+    INVALID_NAME,
+}
 
-    data object InvalidDocument : OpmlImportResult
+/**
+ * One row of the import preview. [name] comes from the document, falling back
+ * to its URL only for rows that cannot be imported.
+ */
+data class OpmlImportCandidate(
+    val name: String,
+    val url: String,
+    val status: OpmlImportStatus,
+) {
+    val isImportable: Boolean get() = status == OpmlImportStatus.NEW
+}
+
+/** Parsed document ready for the user to review before anything is stored. */
+sealed interface OpmlPrepareResult {
+    data class Candidates(val items: List<OpmlImportCandidate>) : OpmlPrepareResult
+
+    /** Not an OPML document, malformed XML, or too large to read safely. */
+    data object InvalidDocument : OpmlPrepareResult
 }

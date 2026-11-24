@@ -10,6 +10,7 @@
     <string name="action_retry">Tentar novamente</string>
     <string name="action_add_feed">Adicionar feed</string>
     <string name="action_import_opml">Importar OPML</string>
+    <string name="action_import">Importar</string>
     <string name="action_export_opml">Exportar OPML</string>
     <string name="action_edit_feed">Editar feed</string>
     <string name="action_delete_feed">Remover feed</string>
@@ -19,7 +20,13 @@
     <string name="action_cancel">Cancelar</string>
     <string name="delete_feed_failed">Não foi possível remover o feed.</string>
     <string name="feeds_loading">Carregando feeds…</string>
-    <string name="opml_import_success">Importados: %1$d. Duplicados: %2$d. Inválidos: %3$d.</string>
+    <string name="opml_import_preview_title">Importar feeds</string>
+    <string name="opml_import_duplicate_stored">Já está na sua lista</string>
+    <string name="opml_import_duplicate_file">Duplicado neste arquivo</string>
+    <string name="opml_import_invalid_url">Endereço inválido</string>
+    <string name="opml_import_invalid_name">Nome inválido</string>
+    <string name="opml_import_success">Importados: %1$d. Não importados: %2$d.</string>
+    <string name="opml_import_empty">Nenhum feed encontrado no arquivo.</string>
     <string name="opml_import_failed">Não foi possível importar o OPML. Verifique o arquivo e tente novamente.</string>
     <string name="opml_export_success">Feeds exportados.</string>
     <string name="opml_export_failed">Não foi possível exportar os feeds.</string>

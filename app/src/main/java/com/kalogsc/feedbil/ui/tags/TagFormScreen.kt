@@ -17,7 +17,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,11 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.data.TagUpdateError
+import com.kalogsc.feedbil.ui.common.CheckableRow
 import com.kalogsc.feedbil.ui.common.tagErrorText
 
 @Composable
@@ -214,22 +213,12 @@ private fun FeedPickerDialog(
                     Text(stringResource(R.string.tag_feeds_empty))
                 }
                 state.feeds.forEach { feed ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = feed.id in state.attachedFeedIds,
-                            onCheckedChange = { onToggleFeed(feed.id) },
-                            modifier = Modifier.testTag("tag_feed_checkbox_${feed.id}"),
-                        )
-                        Text(
-                            text = feed.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    CheckableRow(
+                        checked = feed.id in state.attachedFeedIds,
+                        onCheckedChange = { onToggleFeed(feed.id) },
+                        label = feed.name,
+                        testTag = "tag_feed_checkbox_${feed.id}",
+                    )
                 }
                 if (state.feedError) {
                     Spacer(Modifier.height(8.dp))

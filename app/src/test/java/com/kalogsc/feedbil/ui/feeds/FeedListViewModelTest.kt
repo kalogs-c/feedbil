@@ -5,7 +5,10 @@ import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.local.FeedDao
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
+import com.kalogsc.feedbil.data.local.entity.FeedEntity
 import com.kalogsc.feedbil.data.local.testContext
+import com.kalogsc.feedbil.data.opml.OpmlImportCandidate
+import com.kalogsc.feedbil.data.opml.OpmlImportStatus
 import com.kalogsc.feedbil.data.opml.OpmlService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -98,22 +101,74 @@ class FeedListViewModelTest {
     }
 
     @Test
-    fun `importing OPML emits counts and stores feeds`() = runBlocking {
+    fun `a prepared preview selects new rows by default`() = runBlocking {
+        repository.add("Existing", "https://existing.example.com/rss")
+        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+
+        viewModel.prepareImport(importXml())
+
+        val state = viewModel.awaitState { it.importCandidates.isNotEmpty() }
+        assertTrue(state.isImportPreviewOpen)
+        assertEquals(
+            listOf(
+                OpmlImportCandidate("First", "https://first.example.com/rss", OpmlImportStatus.NEW),
+                OpmlImportCandidate("Second", "https://second.example.com/rss", OpmlImportStatus.NEW),
+                OpmlImportCandidate(
+                    "Existing",
+                    "https://existing.example.com/rss",
+                    OpmlImportStatus.DUPLICATE_IN_STORAGE,
+                ),
+                OpmlImportCandidate("Bad url", "ftp://example.com/rss", OpmlImportStatus.INVALID_URL),
+            ),
+            state.importCandidates,
+        )
+        assertEquals(setOf(0, 1), state.selectedImportIndices)
+        assertEquals(listOf("Existing"), repository.getAll().map { it.name })
+    }
+
+    @Test
+    fun `confirming stores only kept rows and reports skipped ones`() = runBlocking {
+        repository.add("Existing", "https://existing.example.com/rss")
         val viewModel = FeedListViewModel(repository, OpmlService(repository))
         val received = async(Dispatchers.Main) { viewModel.events.first() }
-        val xml = """
-            <opml version="2.0"><body>
-              <outline title="Imported" xmlUrl="https://imported.example.com/rss"/>
-            </body></opml>
-        """.trimIndent()
+        viewModel.prepareImport(importXml())
+        viewModel.awaitState { it.importCandidates.isNotEmpty() }
 
-        viewModel.importOpml(xml)
+        viewModel.toggleImport(1)
+        viewModel.toggleImport(2) // A disabled row must stay excluded.
+        viewModel.confirmImport()
 
         assertEquals(
-            FeedListEvent.ImportSucceeded(imported = 1, duplicates = 0, invalid = 0),
+            FeedListEvent.ImportSucceeded(imported = 1, skipped = 3),
             withTimeout(AWAIT_TIMEOUT_MS) { received.await() },
         )
-        assertEquals(1, repository.count())
+        assertEquals(listOf("Existing", "First"), repository.getAll().map { it.name })
+        assertEquals(emptySet<Int>(), viewModel.uiState.value.selectedImportIndices)
+        assertFalse(viewModel.uiState.value.isImportPreviewOpen)
+    }
+
+    @Test
+    fun `cancelling the preview stores nothing`() = runBlocking {
+        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        viewModel.prepareImport(importXml())
+        viewModel.awaitState { it.importCandidates.isNotEmpty() }
+
+        viewModel.cancelImport()
+
+        assertFalse(viewModel.uiState.value.isImportPreviewOpen)
+        assertEquals(0, repository.count())
+    }
+
+    @Test
+    fun `an empty OPML document emits an empty event`() = runBlocking {
+        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val received = async(Dispatchers.Main) { viewModel.events.first() }
+
+        viewModel.prepareImport("<opml version=\"2.0\"><body/></opml>")
+
+        assertEquals(FeedListEvent.ImportEmpty, withTimeout(AWAIT_TIMEOUT_MS) { received.await() })
+        assertFalse(viewModel.uiState.value.isImportPreviewOpen)
+        assertEquals(0, repository.count())
     }
 
     @Test
@@ -121,11 +176,40 @@ class FeedListViewModelTest {
         val viewModel = FeedListViewModel(repository, OpmlService(repository))
         val received = async(Dispatchers.Main) { viewModel.events.first() }
 
-        viewModel.importOpml("<opml><body>")
+        viewModel.prepareImport("<opml><body>")
 
         assertEquals(FeedListEvent.ImportFailed, withTimeout(AWAIT_TIMEOUT_MS) { received.await() })
         assertEquals(0, repository.count())
     }
+
+    @Test
+    fun `repeated confirmations import the selection only once`() = runBlocking {
+        val insertDao = CountingInsertDao(database.feedDao())
+        val countingRepository = FeedRepository(insertDao) { ADDED_AT }
+        val viewModel = FeedListViewModel(countingRepository, OpmlService(countingRepository))
+        val received = async(Dispatchers.Main) { viewModel.events.first() }
+        viewModel.prepareImport(importXml())
+        viewModel.awaitState { it.importCandidates.isNotEmpty() }
+
+        viewModel.confirmImport()
+        viewModel.confirmImport()
+
+        assertEquals(
+            FeedListEvent.ImportSucceeded(imported = 3, skipped = 1),
+            withTimeout(AWAIT_TIMEOUT_MS) { received.await() },
+        )
+        assertEquals(3, insertDao.calls)
+        assertEquals(3, countingRepository.count())
+    }
+
+    private fun importXml(): String = """
+        <opml version="2.0"><body>
+          <outline title="First" xmlUrl="https://first.example.com/rss"/>
+          <outline title="Second" xmlUrl="https://second.example.com/rss"/>
+          <outline title="Existing" xmlUrl="https://existing.example.com/rss"/>
+          <outline title="Bad url" xmlUrl="ftp://example.com/rss"/>
+        </body></opml>
+    """.trimIndent()
 
     @Test
     fun `export text contains the stored feeds`() = runBlocking {
@@ -150,6 +234,17 @@ class FeedListViewModelTest {
     private class ThrowingDeleteDao(private val delegate: FeedDao) : FeedDao by delegate {
         override suspend fun deleteById(id: Long) {
             throw IOException("delete failed")
+        }
+    }
+
+    /** Counts writes so a repeated confirmation cannot pass unnoticed. */
+    private class CountingInsertDao(private val delegate: FeedDao) : FeedDao by delegate {
+        var calls = 0
+            private set
+
+        override suspend fun insert(feed: FeedEntity): Long {
+            calls++
+            return delegate.insert(feed)
         }
     }
 

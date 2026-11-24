@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -57,7 +58,10 @@ import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.data.file.DocumentReadResult
 import com.kalogsc.feedbil.data.file.DocumentTextStore
 import com.kalogsc.feedbil.data.file.DocumentWriteResult
+import com.kalogsc.feedbil.data.opml.OpmlImportCandidate
+import com.kalogsc.feedbil.data.opml.OpmlImportStatus
 import com.kalogsc.feedbil.domain.model.Feed
+import com.kalogsc.feedbil.ui.common.CheckableRow
 import com.kalogsc.feedbil.ui.common.TopBarMenuItem
 import com.kalogsc.feedbil.ui.common.TopBarOverflowMenu
 import com.kalogsc.feedbil.ui.common.formatDateTime
@@ -87,7 +91,7 @@ fun FeedListRoute(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             when (val result = documentStore.read(uri)) {
-                is DocumentReadResult.Success -> viewModel.importOpml(result.text)
+                is DocumentReadResult.Success -> viewModel.prepareImport(result.text)
                 is DocumentReadResult.Failure -> viewModel.importFailed()
             }
         }
@@ -119,6 +123,9 @@ fun FeedListRoute(
         onExportOpml = { exportLauncher.launch(opmlFileName()) },
         onDeleteFeed = viewModel::delete,
         onRetry = viewModel::retry,
+        onToggleImport = viewModel::toggleImport,
+        onConfirmImport = viewModel::confirmImport,
+        onCancelImport = viewModel::cancelImport,
         events = viewModel.events,
     )
 }
@@ -134,6 +141,9 @@ fun FeedListScreen(
     onExportOpml: () -> Unit,
     onDeleteFeed: (Long) -> Unit,
     onRetry: () -> Unit,
+    onToggleImport: (Int) -> Unit,
+    onConfirmImport: () -> Unit,
+    onCancelImport: () -> Unit,
     events: SharedFlow<FeedListEvent>,
     modifier: Modifier = Modifier,
 ) {
@@ -143,6 +153,7 @@ fun FeedListScreen(
 
     val context = LocalContext.current
     val importFailedMessage = stringResource(R.string.opml_import_failed)
+    val importEmptyMessage = stringResource(R.string.opml_import_empty)
     val exportSucceededMessage = stringResource(R.string.opml_export_success)
     val exportFailedMessage = stringResource(R.string.opml_export_failed)
 
@@ -153,10 +164,10 @@ fun FeedListScreen(
                 is FeedListEvent.ImportSucceeded -> context.getString(
                     R.string.opml_import_success,
                     event.imported,
-                    event.duplicates,
-                    event.invalid,
+                    event.skipped,
                 )
 
+                FeedListEvent.ImportEmpty -> importEmptyMessage
                 FeedListEvent.ImportFailed -> importFailedMessage
                 FeedListEvent.ExportSucceeded -> exportSucceededMessage
                 FeedListEvent.ExportFailed -> exportFailedMessage
@@ -242,6 +253,75 @@ fun FeedListScreen(
             },
         )
     }
+
+    if (state.isImportPreviewOpen) {
+        ImportPreviewDialog(
+            candidates = state.importCandidates,
+            selectedIndices = state.selectedImportIndices,
+            onToggle = onToggleImport,
+            onConfirm = onConfirmImport,
+            onDismiss = onCancelImport,
+        )
+    }
+}
+
+@Composable
+private fun ImportPreviewDialog(
+    candidates: List<OpmlImportCandidate>,
+    selectedIndices: Set<Int>,
+    onToggle: (Int) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.opml_import_preview_title)) },
+        text = {
+            // Lazy so a 2 MB file with thousands of outlines is not all composed at once.
+            LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                itemsIndexed(candidates, key = { index, _ -> index }) { index, candidate ->
+                    val reason = when (candidate.status) {
+                        OpmlImportStatus.NEW -> null
+                        OpmlImportStatus.DUPLICATE_IN_STORAGE ->
+                            stringResource(R.string.opml_import_duplicate_stored)
+
+                        OpmlImportStatus.DUPLICATE_IN_FILE ->
+                            stringResource(R.string.opml_import_duplicate_file)
+
+                        OpmlImportStatus.INVALID_URL ->
+                            stringResource(R.string.opml_import_invalid_url)
+
+                        OpmlImportStatus.INVALID_NAME ->
+                            stringResource(R.string.opml_import_invalid_name)
+                    }
+                    CheckableRow(
+                        checked = index in selectedIndices,
+                        enabled = candidate.isImportable,
+                        onCheckedChange = { onToggle(index) },
+                        label = candidate.name,
+                        supportingText = reason ?: candidate.url,
+                        supportingTextIsError = reason != null,
+                        testTag = "opml_import_checkbox_$index",
+                        checkboxContentDescription = listOfNotNull(candidate.name, reason)
+                            .joinToString(", "),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            val hasSelection = candidates.indices.any {
+                it in selectedIndices && candidates[it].isImportable
+            }
+            TextButton(onClick = onConfirm, enabled = hasSelection) {
+                Text(stringResource(R.string.action_import))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -410,6 +490,9 @@ private fun FeedListScreenPreview() {
             onExportOpml = {},
             onDeleteFeed = {},
             onRetry = {},
+            onToggleImport = {},
+            onConfirmImport = {},
+            onCancelImport = {},
             events = remember { MutableSharedFlow() },
         )
     }

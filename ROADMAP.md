@@ -1461,6 +1461,23 @@ deterministic JVM tests. Manual device checks are run by the user.
 - Full JVM suite passes and the debug APK assembles; no check is marked passed
   without an actual run.
 
+### Post-MVP — OPML import preview (2026-11-24)
+
+Importing an OPML file now opens a preview dialog on the Feeds page before any
+feed is stored. Each outline is shown with its name and URL: new feeds start
+selected and can be excluded, while duplicates (already stored or repeated in
+the file) and invalid entries are disabled with a short reason. Confirming stores
+only the kept rows and reports imported plus skipped counts; cancelling leaves
+storage untouched. A malformed document still reports a failure and changes
+nothing; a valid document with no feeds reports that nothing was found. The
+dialog follows the tag page's "Anexar a feeds" picker; only the checkbox row was
+extracted, into `ui/common/CheckableRow.kt`, and both dialogs use it. No schema,
+dependency, picker or navigation change was needed.
+
+All 546 JVM tests pass (0 failures) and the debug APK assembles. Manual device
+verification of the dialog layout and TalkBack is pending. Decision and
+alternatives: `DECISIONS.md`; behavior limits: `LIMITATIONS.md`.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. Except for entries explicitly marked

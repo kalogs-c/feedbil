@@ -278,15 +278,23 @@ issues only; it is not a roadmap. Update it as milestones complete.
   no folder is mapped to a Feedbil tag. A feed's name comes from the outline's
   `title` or `text`; when both are missing, the URL host is used.
 - Import does not fetch or verify any feed. Local URL validation accepts only
-  absolute `http(s)` URLs; other entries are counted as invalid and skipped.
-  Existing feeds are never renamed or overwritten.
+  absolute `http(s)` URLs; other entries are shown disabled in the preview and
+  are never stored. Existing feeds are never renamed or overwritten.
+- Import is reviewed before writing: new rows start selected, and the user can
+  exclude them. Rows whose URL is already stored, repeated later in the file, or
+  invalid (URL or name) are disabled with a reason. The snackbar reports only
+  imported and skipped counts; it does not break skipped entries down by reason.
 - Duplicate detection during import compares URLs exactly as stored. A URL that
   differs only by scheme, trailing slash or case is treated as a different feed,
   matching the rest of the app's duplicate rule.
 - An imported document is capped at 2 MB, `DOCTYPE` declarations are rejected,
-  and a malformed document makes no changes at all. Valid entries in a partly
-  broken document are still imported; the snackbar reports imported, duplicate
-  and invalid counts.
+  and a malformed document makes no changes at all: it fails before the preview
+  opens. A valid document with no feeds reports "Nenhum feed encontrado no
+  arquivo." instead of opening an empty dialog. Valid entries in a partly
+  broken document can still be imported.
+- The preview selection is session-only; leaving the Feeds page or cancelling
+  discards it. The dialog and its disabled rows have Robolectric semantics tests,
+  but their layout and TalkBack behavior still need a device check.
 - The document pickers are system SAF screens: their layout and behavior depend
   on the device's installed document provider. Only the menu callbacks, file IO
   and accessible labels are covered by JVM/Robolectric tests; both pickers and

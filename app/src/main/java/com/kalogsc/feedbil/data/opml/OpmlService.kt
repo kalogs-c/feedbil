@@ -8,46 +8,78 @@ import java.net.URI
 /**
  * Coordinates OPML import and export with local storage.
  *
- * Import is offline and conservative: it validates URLs locally, never
- * overwrites an existing feed, and reports how many entries were skipped.
+ * Import is a two-step, offline operation: [prepare] classifies every outline
+ * without writing anything, and [importSelected] stores only the rows the user
+ * confirmed. Names come from the untrusted document and are checked with the
+ * same rule as the feed form; nothing is invented.
  */
 class OpmlService(
     private val feedRepository: FeedRepository,
 ) {
 
-    suspend fun import(xml: String): OpmlImportResult {
+    suspend fun prepare(xml: String): OpmlPrepareResult {
         val outlines = when (val parsed = OpmlParser.parse(xml)) {
-            OpmlParseResult.InvalidDocument -> return OpmlImportResult.InvalidDocument
+            OpmlParseResult.InvalidDocument -> return OpmlPrepareResult.InvalidDocument
             is OpmlParseResult.Success -> parsed.outlines
         }
 
-        var imported = 0
-        var duplicates = 0
-        var invalid = 0
+        val candidates = mutableListOf<OpmlImportCandidate>()
         val seen = HashSet<String>()
-
         for (outline in outlines) {
+            val rawUrl = outline.url.trim()
             val url = HttpUrlValidator.sanitize(outline.url)
             if (url == null) {
-                invalid++
+                candidates += OpmlImportCandidate(
+                    name = outline.name?.takeIf { it.isNotEmpty() } ?: rawUrl,
+                    url = rawUrl,
+                    status = OpmlImportStatus.INVALID_URL,
+                )
                 continue
             }
-            if (!seen.add(url) || feedRepository.isUrlTaken(url)) {
-                duplicates++
+            val name = resolvedName(outline, url)
+            if (name == null) {
+                candidates += OpmlImportCandidate(
+                    name = outline.name?.takeIf { it.isNotEmpty() }
+                        ?: urlHost(url)
+                        ?: url,
+                    url = url,
+                    status = OpmlImportStatus.INVALID_NAME,
+                )
                 continue
             }
-            // An OPML title is untrusted: apply the same name rule as the feed form.
-            val name = outline.name?.takeIf { FeedInputValidator.nameError(it) == null }
-                ?: URI(url).host
-            if (FeedInputValidator.nameError(name) != null) {
-                invalid++
-                continue
+            val status = when {
+                feedRepository.isUrlTaken(url) -> OpmlImportStatus.DUPLICATE_IN_STORAGE
+                !seen.add(url) -> OpmlImportStatus.DUPLICATE_IN_FILE
+                else -> OpmlImportStatus.NEW
             }
-            feedRepository.add(name.trim(), url)
+            candidates += OpmlImportCandidate(name = name, url = url, status = status)
+        }
+        return OpmlPrepareResult.Candidates(candidates)
+    }
+
+    /** Stores only selected, importable rows and returns how many were stored. */
+    suspend fun importSelected(selected: List<OpmlImportCandidate>): Int {
+        var imported = 0
+        for (candidate in selected) {
+            if (!candidate.isImportable) continue
+            feedRepository.add(candidate.name, candidate.url)
             imported++
         }
-        return OpmlImportResult.Success(imported = imported, duplicates = duplicates, invalid = invalid)
+        return imported
     }
 
     suspend fun export(): String = OpmlExporter.export(feedRepository.getAll())
+
+    /**
+     * An outline name is untrusted: prefer it only when it passes the feed-form
+     * name rule, then fall back to the URL host under the same rule.
+     */
+    private fun resolvedName(outline: OpmlOutline, url: String): String? {
+        val preferred = outline.name?.takeIf { FeedInputValidator.nameError(it) == null }
+        return (preferred ?: urlHost(url))
+            ?.trim()
+            ?.takeIf { FeedInputValidator.nameError(it) == null }
+    }
+
+    private fun urlHost(url: String): String? = runCatching { URI(url).host }.getOrNull()
 }
