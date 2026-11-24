@@ -41,14 +41,15 @@ object OpmlParser {
                         if (parser.name == OUTLINE_TAG) {
                             val url = parser.attributeValue(URL_ATTRIBUTE)?.trim()
                             if (!url.isNullOrEmpty()) {
-                                val name = parser.attributeValue(TITLE_ATTRIBUTE)
-                                    ?: parser.attributeValue(TEXT_ATTRIBUTE)
-                                outlines += OpmlOutline(name = name?.trim()?.takeIf { it.isNotEmpty() }, url = url)
+                                val name = listOf(TITLE_ATTRIBUTE, TEXT_ATTRIBUTE)
+                                    .firstNotNullOfOrNull { attribute ->
+                                        parser.attributeValue(attribute)?.trim()?.takeIf { it.isNotEmpty() }
+                                    }
+                                outlines += OpmlOutline(name = name, url = url)
                             }
                         }
                     }
                     XmlPullParser.END_TAG -> if (parser.name == ROOT_TAG) rootClosed = true
-                    else -> Unit
                 }
             }
             // Android's pull parser accepts an unclosed root at EOF; reject it ourselves.
@@ -67,6 +68,7 @@ object OpmlParser {
     private const val URL_ATTRIBUTE = "xmlUrl"
     private const val TITLE_ATTRIBUTE = "title"
     private const val TEXT_ATTRIBUTE = "text"
+    // Mirrors DocumentTextStore's byte cap for callers that parse text directly.
     private const val MAX_CHARS = 2 * 1024 * 1024
     private val DOCTYPE = Regex("""<!DOCTYPE""", RegexOption.IGNORE_CASE)
 }

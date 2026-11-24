@@ -48,6 +48,20 @@ class OpmlParserTest {
     }
 
     @Test
+    fun `blank title falls back to text`() {
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="   " text="Fallback Name" xmlUrl="https://example.com/rss"/>
+            </body></opml>
+        """.trimIndent()
+
+        assertEquals(
+            OpmlParseResult.Success(listOf(OpmlOutline("Fallback Name", "https://example.com/rss"))),
+            OpmlParser.parse(xml),
+        )
+    }
+
+    @Test
     fun `skips outlines without a usable url`() {
         val xml = """
             <opml version="2.0"><body>
@@ -88,6 +102,17 @@ class OpmlParserTest {
     @Test
     fun `malformed XML is rejected`() {
         assertEquals(OpmlParseResult.InvalidDocument, OpmlParser.parse("<opml><body><outline></opml>"))
+    }
+
+    @Test
+    fun `an unclosed root is rejected`() {
+        val xml = """
+            <opml version="2.0"><body>
+              <outline xmlUrl="https://example.com/rss"/>
+            </body>
+        """.trimIndent()
+
+        assertEquals(OpmlParseResult.InvalidDocument, OpmlParser.parse(xml))
     }
 
     @Test

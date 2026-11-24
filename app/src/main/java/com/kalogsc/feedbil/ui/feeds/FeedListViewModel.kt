@@ -81,17 +81,16 @@ class FeedListViewModel(
     fun importOpml(content: String) {
         viewModelScope.launch {
             try {
-                when (val result = opmlService.import(content)) {
-                    is OpmlImportResult.Success -> _events.emit(
-                        FeedListEvent.ImportSucceeded(
-                            imported = result.imported,
-                            duplicates = result.duplicates,
-                            invalid = result.invalid,
-                        ),
+                val event = when (val result = opmlService.import(content)) {
+                    is OpmlImportResult.Success -> FeedListEvent.ImportSucceeded(
+                        imported = result.imported,
+                        duplicates = result.duplicates,
+                        invalid = result.invalid,
                     )
 
-                    OpmlImportResult.InvalidDocument -> _events.emit(FeedListEvent.ImportFailed)
+                    OpmlImportResult.InvalidDocument -> FeedListEvent.ImportFailed
                 }
+                _events.emit(event)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -101,19 +100,17 @@ class FeedListViewModel(
     }
 
     /** Called when the document picker or file reader could not provide content. */
-    fun importFailed() {
-        viewModelScope.launch { _events.emit(FeedListEvent.ImportFailed) }
-    }
+    fun importFailed() = postEvent(FeedListEvent.ImportFailed)
 
     /** Builds the document to hand to the picker's output stream. */
     suspend fun exportText(): String = opmlService.export()
 
-    fun exportSucceeded() {
-        viewModelScope.launch { _events.emit(FeedListEvent.ExportSucceeded) }
-    }
+    fun exportSucceeded() = postEvent(FeedListEvent.ExportSucceeded)
 
-    fun exportFailed() {
-        viewModelScope.launch { _events.emit(FeedListEvent.ExportFailed) }
+    fun exportFailed() = postEvent(FeedListEvent.ExportFailed)
+
+    private fun postEvent(event: FeedListEvent) {
+        viewModelScope.launch { _events.emit(event) }
     }
 
     private fun observeFeeds() {

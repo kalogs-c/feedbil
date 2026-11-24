@@ -71,6 +71,31 @@ class OpmlServiceTest {
     }
 
     @Test
+    fun `an over-long name falls back to the url host`() = runBlocking {
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="${"x".repeat(81)}" xmlUrl="https://blog.example.com/rss"/>
+            </body></opml>
+        """.trimIndent()
+
+        assertEquals(OpmlImportResult.Success(1, 0, 0), service.import(xml))
+        assertEquals("blog.example.com", repository.getAll().single().name)
+    }
+
+    @Test
+    fun `an over-long fallback host is counted as invalid`() = runBlocking {
+        val host = "a".repeat(81)
+        val xml = """
+            <opml version="2.0"><body>
+              <outline xmlUrl="https://$host.com/rss"/>
+            </body></opml>
+        """.trimIndent()
+
+        assertEquals(OpmlImportResult.Success(0, 0, 1), service.import(xml))
+        assertEquals(0, repository.count())
+    }
+
+    @Test
     fun `a malformed document changes nothing`() = runBlocking {
         assertEquals(OpmlImportResult.InvalidDocument, service.import("<opml><body>"))
 

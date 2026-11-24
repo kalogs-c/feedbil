@@ -2263,5 +2263,10 @@ should stay platform-free, hence the document gateway.
 **Consequences:** No schema or dependency change. The 2 MB cap and DOCTYPE
 rejection make imported documents safe to parse; an unclosed root is rejected
 explicitly because Android's pull parser tolerates it. Real SAF pickers and
-TalkBack still need a device check. All 532 JVM tests pass and the debug APK
-assembles at the end of the feature.
+TalkBack still need a device check. All 536 JVM tests pass and the debug APK
+assembles at the end of the feature. A follow-up review refined D4 by dropping
+the planned `application/xml` MIME fallback: SAF cannot distinguish a rejected
+type from a cancelled picker, so retrying would re-prompt after every
+cancellation; export uses `text/x-opml` with a `.opml` suggested name. The same
+review tightened blank-title fallback, applied the feed-form name rule to
+imported names, and fixed two tests that did not exercise their stated behavior.

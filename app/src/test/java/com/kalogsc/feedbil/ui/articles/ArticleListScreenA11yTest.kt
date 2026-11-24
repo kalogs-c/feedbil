@@ -68,7 +68,7 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
-    fun navigationMenuOpensFeedsPage() {
+    fun topBarMenuOpensFeedsPage() {
         var feedsOpened = false
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
@@ -90,7 +90,7 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
-    fun navigationMenuOpensTagsPageBelowFeeds() {
+    fun topBarMenuOpensTagsPageBelowFeeds() {
         var tagsOpened = false
         render(
             ArticleListUiState(isLoading = false, hasFeeds = true),
@@ -113,7 +113,7 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
-    fun navigationMenuIsWide() {
+    fun topBarMenuIsWide() {
         render(ArticleListUiState(isLoading = false, hasFeeds = true))
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_open_menu))

@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.data.opml
 
 import com.kalogsc.feedbil.data.FeedRepository
+import com.kalogsc.feedbil.domain.FeedInputValidator
 import com.kalogsc.feedbil.domain.HttpUrlValidator
 import java.net.URI
 
@@ -35,8 +36,14 @@ class OpmlService(
                 duplicates++
                 continue
             }
-            val name = outline.name ?: URI(url).host
-            feedRepository.add(name, url)
+            // An OPML title is untrusted: apply the same name rule as the feed form.
+            val name = outline.name?.takeIf { FeedInputValidator.nameError(it) == null }
+                ?: URI(url).host
+            if (FeedInputValidator.nameError(name) != null) {
+                invalid++
+                continue
+            }
+            feedRepository.add(name.trim(), url)
             imported++
         }
         return OpmlImportResult.Success(imported = imported, duplicates = duplicates, invalid = invalid)

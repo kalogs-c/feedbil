@@ -291,3 +291,7 @@ issues only; it is not a roadmap. Update it as milestones complete.
   on the device's installed document provider. Only the menu callbacks, file IO
   and accessible labels are covered by JVM/Robolectric tests; both pickers and
   TalkBack still need a manual device check.
+- OPML export uses `text/x-opml` with a `.opml` suggested filename. There is no
+  automatic `application/xml` fallback: SAF does not distinguish a provider
+  rejecting the MIME type from the user cancelling, so retrying would re-prompt
+  after every cancellation (see `DECISIONS.md`).

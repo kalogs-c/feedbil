@@ -1331,10 +1331,13 @@ JVM tests.
 
 ### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
 
-**Status:** All steps completed 2026-11-23. Final verification: 532 JVM tests
-passing (0 failures) and debug APK assembling. Manual device checks (both
-pickers, imported/exported file contents, TalkBack on the menu) remain with the
-user. The daily recommendation above remains planned and is separate work.
+**Status:** All steps completed 2026-11-23. A post-implementation review fixed
+blank-title fallback, applied the feed-form name rule to imported names,
+strengthened two tests, and clarified D4's MIME choice. Final verification:
+536 JVM tests passing (0 failures) and debug APK assembling. Manual device
+checks (both pickers, imported/exported file contents, TalkBack on the menu)
+remain with the user. The daily recommendation above remains planned and is
+separate work.
 
 **Product goal:** The feeds page gains a three-dot menu matching the article
 list's, with "Importar OPML" and "Exportar OPML". Import adds subscriptions
@@ -1391,7 +1394,7 @@ behavior) and a bulk-insert DAO method (OPML files are small; a loop reusing
 | D1 — OPML parsing | Focused custom parser/writer (Android `XmlPullParser` plus a small pure attribute escaper). No new dependency and full control over untrusted input. A third-party OPML library was rejected: new dependency and R8 review for a format subset we do not need. `rssparser` does not parse OPML. |
 | D2 — File picking | Storage Access Framework: `OpenDocument` for import, `CreateDocument` for export, launched with `rememberLauncherForActivityResult` in `FeedListRoute`. No permissions, no `MainActivity`/NavHost changes, works at `minSdk 26`. |
 | D3 — Import rules | Local URL validation only; skip exact-URL duplicates and invalid entries; flatten folders; partial success with counts; malformed file is a no-op; 2 MB cap and no DOCTYPE. |
-| D4 — Export rules | OPML 2.0 head with title "Feedbil" and one flat `<outline type="rss" text title xmlUrl>` per feed; suggested filename `feedbil-opml-<date>.opml`, MIME `text/x-opml` (`application/xml` fallback if a picker rejects it). |
+| D4 — Export rules | OPML 2.0 head with title "Feedbil" and one flat `<outline type="rss" text title xmlUrl>` per feed; suggested filename `feedbil-opml-<date>.opml`, MIME `text/x-opml`. No MIME fallback: SAF cannot distinguish a rejected type from a cancelled picker, so retrying with `application/xml` would re-prompt after every cancellation (refined 2026-11-23 during review). |
 | R1–R3 | Approved as described above. |
 
 #### Implementation steps
@@ -1434,13 +1437,13 @@ deterministic JVM tests. Manual device checks are run by the user.
   `CreateDocument` and delegates IO to `DocumentTextStore` on `Dispatchers.IO`;
   events drive snackbar messages. **Verified 2026-11-23:**
   `FeedListScreenA11yTest` covers the button name, expanded/collapsed state and
-  both menu items; 532 JVM tests pass (0 failures) and the debug APK assembles.
+  both menu items; 536 JVM tests pass (0 failures) and the debug APK assembles.
   Manual device check of the real pickers and TalkBack remains with the user.
 - [x] **Step 7 — Documentation and final checks.** `DECISIONS.md` records R1–R3
   and D1–D4 with alternatives and rationale; `LIMITATIONS.md` records flattened
   folders, no fetch validation, exact-URL duplicates, subscriptions-only export,
   the 2 MB cap and the SAF/device caveat; this roadmap is updated.
-  **Verified 2026-11-23:** full JVM suite (532 tests, 0 failures) and debug APK
+  **Verified 2026-11-23:** full JVM suite (536 tests, 0 failures) and debug APK
   assemble. The user still needs to run the manual device check listed above.
 
 #### Acceptance criteria

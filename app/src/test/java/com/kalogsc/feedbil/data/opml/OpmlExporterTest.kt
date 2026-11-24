@@ -33,7 +33,7 @@ class OpmlExporterTest {
             listOf(
                 Feed(
                     id = 1,
-                    name = "A & B \"quoted\" <tag> 'x' \\u0000bad",
+                    name = "A & B \"quoted\" <tag> 'x' ${Char(0)}bad",
                     url = "https://example.com/rss?a=1&b=2",
                     addedAt = 0,
                 ),
@@ -42,7 +42,8 @@ class OpmlExporterTest {
 
         assertTrue(xml.contains("A &amp; B &quot;quoted&quot; &lt;tag&gt; &apos;x&apos;"))
         assertTrue(xml.contains("xmlUrl=\"https://example.com/rss?a=1&amp;b=2\""))
-        assertTrue(!xml.contains("\u0000"))
+        assertTrue(xml.contains("&apos;x&apos; bad"))
+        assertTrue(!xml.contains(Char(0).toString()))
     }
 
     @Test
