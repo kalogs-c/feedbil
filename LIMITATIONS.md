@@ -271,3 +271,23 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - The tags page and tag edit page are covered by ViewModel and Robolectric
   Compose tests, but popup layout and TalkBack traversal still need a manual
   device check by the user.
+- OPML export writes only each feed's name and URL. Tags, articles, read state,
+  playback positions and summary caches are not included, so exporting and
+  re-importing does not restore the full app state.
+- OPML folders are flattened: a nested outline becomes a plain subscription and
+  no folder is mapped to a Feedbil tag. A feed's name comes from the outline's
+  `title` or `text`; when both are missing, the URL host is used.
+- Import does not fetch or verify any feed. Local URL validation accepts only
+  absolute `http(s)` URLs; other entries are counted as invalid and skipped.
+  Existing feeds are never renamed or overwritten.
+- Duplicate detection during import compares URLs exactly as stored. A URL that
+  differs only by scheme, trailing slash or case is treated as a different feed,
+  matching the rest of the app's duplicate rule.
+- An imported document is capped at 2 MB, `DOCTYPE` declarations are rejected,
+  and a malformed document makes no changes at all. Valid entries in a partly
+  broken document are still imported; the snackbar reports imported, duplicate
+  and invalid counts.
+- The document pickers are system SAF screens: their layout and behavior depend
+  on the device's installed document provider. Only the menu callbacks, file IO
+  and accessible labels are covered by JVM/Robolectric tests; both pickers and
+  TalkBack still need a manual device check.

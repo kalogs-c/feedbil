@@ -1331,10 +1331,10 @@ JVM tests.
 
 ### Post-MVP — OPML import/export and supporting refactors (approved, planned 2026-11-23)
 
-**Status:** Approved 2026-11-23. Steps 1–6 (R1–R3, OPML domain/service,
-ViewModel, UI) completed 2026-11-23; step 7 (documentation) planned. After step
-6: 532 JVM tests passing and debug APK assembling. The daily recommendation
-above remains planned and is separate work.
+**Status:** All steps completed 2026-11-23. Final verification: 532 JVM tests
+passing (0 failures) and debug APK assembling. Manual device checks (both
+pickers, imported/exported file contents, TalkBack on the menu) remain with the
+user. The daily recommendation above remains planned and is separate work.
 
 **Product goal:** The feeds page gains a three-dot menu matching the article
 list's, with "Importar OPML" and "Exportar OPML". Import adds subscriptions
@@ -1436,12 +1436,12 @@ deterministic JVM tests. Manual device checks are run by the user.
   `FeedListScreenA11yTest` covers the button name, expanded/collapsed state and
   both menu items; 532 JVM tests pass (0 failures) and the debug APK assembles.
   Manual device check of the real pickers and TalkBack remains with the user.
-- [ ] **Step 7 — Documentation and final checks.** `DECISIONS.md` entries for
-  R1–R3 and D1–D4; `LIMITATIONS.md` for flattened folders, no fetch validation,
-  exact-URL duplicates and subscriptions-only export; update this roadmap.
-  **Verify:** full JVM suite and debug APK assemble; the user runs the manual
-  device check (both pickers, import with duplicates/invalid entries, exported
-  file contents, TalkBack on the menu).
+- [x] **Step 7 — Documentation and final checks.** `DECISIONS.md` records R1–R3
+  and D1–D4 with alternatives and rationale; `LIMITATIONS.md` records flattened
+  folders, no fetch validation, exact-URL duplicates, subscriptions-only export,
+  the 2 MB cap and the SAF/device caveat; this roadmap is updated.
+  **Verified 2026-11-23:** full JVM suite (532 tests, 0 failures) and debug APK
+  assemble. The user still needs to run the manual device check listed above.
 
 #### Acceptance criteria
 
