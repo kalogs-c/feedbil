@@ -187,6 +187,9 @@ fun ArticleDetailScreen(
     val sourceUrl = remember(state.article) {
         state.article?.link?.let(HttpUrlValidator::sanitize)
     }
+    // Removing a finished download is destructive and sits next to the AI icon;
+    // require a confirmation before calling the ViewModel, like feed deletion.
+    var confirmRemoveEpisode by remember { mutableStateOf(false) }
     val loadingLabel = stringResource(R.string.article_detail_loading)
     Scaffold(
         modifier = modifier,
@@ -279,7 +282,7 @@ fun ArticleDetailScreen(
                         onTimestampClick = onTimestampClick,
                         onRequestEpisodeDownload = onRequestEpisodeDownload,
                         onCancelEpisodeDownload = onCancelEpisodeDownload,
-                        onRemoveEpisodeDownload = onRemoveEpisodeDownload,
+                        onRemoveEpisodeDownload = { confirmRemoveEpisode = true },
                     )
                 }
             }
@@ -308,6 +311,29 @@ fun ArticleDetailScreen(
                 onCancel = onCancelModelDownload,
                 onDismiss = onDismissModelDownload,
                 onKeepReading = onKeepReadingModelDownload,
+            )
+        }
+
+        if (confirmRemoveEpisode) {
+            AlertDialog(
+                onDismissRequest = { confirmRemoveEpisode = false },
+                title = { Text(stringResource(R.string.download_episode_remove_title)) },
+                text = { Text(stringResource(R.string.download_episode_remove_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onRemoveEpisodeDownload()
+                            confirmRemoveEpisode = false
+                        },
+                    ) {
+                        Text(stringResource(R.string.action_remove))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmRemoveEpisode = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
             )
         }
 

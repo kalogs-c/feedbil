@@ -1522,6 +1522,20 @@ device verification of the icon alignment, progress ring and TalkBack is
 pending. No `DECISIONS.md` entry: this is a presentation change using existing
 patterns.
 
+### Post-MVP — confirm episode download removal (2026-11-24)
+
+Tapping the completed-download icon now opens a confirmation dialog before the
+file is deleted, mirroring the feed-delete dialog ("Remover download?" with an
+explanation, "Remover" and "Cancelar"). This protects against a mis-tap on the
+icon placed immediately left of the AI summary button. The flag is UI-local to
+`ArticleDetailScreen`, like `feedPendingDeletion`; cancelling or dismissing
+leaves the download intact, and only confirming calls the existing ViewModel
+callback. Cancelling an in-flight download stays immediate because it is
+reversible. Compose tests cover the dialog text, no removal before confirmation,
+confirm, cancel and the initial hidden state. All 590 JVM tests pass (0 failures).
+Manual device verification of the dialog and TalkBack is pending. No
+`DECISIONS.md` entry: this reuses the approved AlertDialog pattern.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. Except for entries explicitly marked

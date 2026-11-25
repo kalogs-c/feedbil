@@ -735,22 +735,53 @@ class ArticleDetailScreenA11yTest {
     }
 
     @Test
-    fun completedIconRemovesTheDownload() {
+    fun completedIconAsksBeforeRemovingTheDownload() {
         var removes = 0
-        render(
-            ArticleDetailUiState(
-                isLoading = false,
-                article = podcastArticle(),
-                downloadState = DownloadState.Completed("/downloads/episode.bin"),
-            ),
-            onRemoveEpisodeDownload = { removes++ },
-        )
+        render(completedDownloadState(), onRemoveEpisodeDownload = { removes++ })
 
         composeTestRule.onNodeWithContentDescription(
             appString(R.string.download_episode_remove),
         ).performClick()
 
+        composeTestRule.onNodeWithText(appString(R.string.download_episode_remove_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.download_episode_remove_message))
+            .assertIsDisplayed()
+        assertEquals(0, removes)
+    }
+
+    @Test
+    fun confirmingRemovalDeletesTheDownload() {
+        var removes = 0
+        render(completedDownloadState(), onRemoveEpisodeDownload = { removes++ })
+
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.download_episode_remove),
+        ).performClick()
+        composeTestRule.onNodeWithText(appString(R.string.action_remove)).performClick()
+
         assertEquals(1, removes)
+    }
+
+    @Test
+    fun cancellingRemovalKeepsTheDownload() {
+        var removes = 0
+        render(completedDownloadState(), onRemoveEpisodeDownload = { removes++ })
+
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.download_episode_remove),
+        ).performClick()
+        composeTestRule.onNodeWithText(appString(R.string.action_cancel)).performClick()
+
+        assertEquals(0, removes)
+        assertAbsentText(appString(R.string.download_episode_remove_title))
+    }
+
+    @Test
+    fun removalDialogIsNotShownInitially() {
+        render(completedDownloadState())
+
+        assertAbsentText(appString(R.string.download_episode_remove_title))
     }
 
     @Test
@@ -798,6 +829,12 @@ class ArticleDetailScreenA11yTest {
 
         assertAbsentText(appString(R.string.download_notification_denied))
     }
+
+    private fun completedDownloadState() = ArticleDetailUiState(
+        isLoading = false,
+        article = podcastArticle(),
+        downloadState = DownloadState.Completed("/downloads/episode.bin"),
+    )
 
     private fun podcastArticle() = article().copy(audioUrl = "https://media.example.com/ep.mp3")
 
