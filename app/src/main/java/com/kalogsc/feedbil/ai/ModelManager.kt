@@ -1,17 +1,19 @@
 package com.kalogsc.feedbil.ai
 
-import kotlinx.coroutines.CancellationException
+import com.kalogsc.feedbil.data.download.DownloadSpec
+import com.kalogsc.feedbil.data.download.DownloadRepository
+import com.kalogsc.feedbil.data.download.EpisodeDownloadStore
+import com.kalogsc.feedbil.data.local.entity.DownloadEntity
+import com.kalogsc.feedbil.domain.model.DownloadKind
+import com.kalogsc.feedbil.domain.model.DownloadState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import java.io.File
-import java.io.IOException
 
 /** Observable state of the on-device model file. */
 sealed interface ModelState {
@@ -22,89 +24,65 @@ sealed interface ModelState {
 }
 
 /**
- * Downloads the model from the public Hugging Face file into app storage.
- *
- * The file is large, so this uses a dedicated long-timeout client (the feed
- * client's 20 s call timeout would abort it). Nothing is stored in assets or
- * the APK. The expected size is checked before the path is handed to the
- * engine, and a partial file is never left behind.
+ * Owns the model file's identity and validation. The transfer itself is a
+ * normal background download, so leaving the app never cancels it and the
+ * state survives a process restart through the download repository.
  */
 open class ModelManager(
     filesDir: File,
-    private val httpClient: OkHttpClient,
-    private val modelUrl: String = MODEL_URL,
+    private val downloads: EpisodeDownloadStore,
     private val expectedBytes: Long = EXPECTED_BYTES,
 ) {
-    val modelFile = File(filesDir, MODEL_FILE_NAME)
+    val modelFile = File(filesDir, DownloadRepository.MODEL_FILE_NAME)
     val modelPath: String get() = modelFile.path
 
-    private val _state = MutableStateFlow(if (isAvailable()) ModelState.Ready else ModelState.NotDownloaded)
-    open val state: StateFlow<ModelState> = _state.asStateFlow()
+    open val state: StateFlow<ModelState> = downloads.observe(DownloadEntity.MODEL_ID)
+        .map { downloadState ->
+            when (downloadState) {
+                DownloadState.Queued -> ModelState.Downloading(0L, expectedBytes)
+                is DownloadState.Downloading -> ModelState.Downloading(
+                    downloadState.bytes,
+                    downloadState.total ?: expectedBytes,
+                )
+                is DownloadState.Completed ->
+                    if (isAvailable()) ModelState.Ready else ModelState.NotDownloaded
+                is DownloadState.Failed -> ModelState.Failed
+                DownloadState.NotDownloaded ->
+                    if (isAvailable()) ModelState.Ready else ModelState.NotDownloaded
+            }
+        }
+        .stateIn(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            started = SharingStarted.Eagerly,
+            initialValue = if (isAvailable()) ModelState.Ready else ModelState.NotDownloaded,
+        )
+
+    /** A truncated or replaced file must never be given to the engine. */
+    fun isAvailable(): Boolean = modelFile.isFile && modelFile.length() == expectedBytes
 
     init {
-        // A truncated or replaced file must never be given to the engine.
         if (modelFile.exists() && !isAvailable()) modelFile.delete()
     }
 
-    fun isAvailable(): Boolean = modelFile.isFile && modelFile.length() == expectedBytes
-
+    /** Enqueues the model download; the worker reports progress and completion. */
     open suspend fun download() {
-        if (_state.value is ModelState.Downloading) return
-        if (isAvailable()) {
-            _state.value = ModelState.Ready
-            return
-        }
-        _state.value = ModelState.Downloading(0, expectedBytes)
-        val partial = File(modelFile.parentFile, "$MODEL_FILE_NAME.part")
-
-        withContext(Dispatchers.IO) {
-            try {
-                partial.delete()
-                val request = Request.Builder().url(modelUrl).get().build()
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    val body = response.body ?: throw IOException("Empty response")
-                    val total = body.contentLength().takeIf { it > 0 } ?: expectedBytes
-                    partial.outputStream().use { output ->
-                        body.byteStream().use { input ->
-                            val buffer = ByteArray(BUFFER_SIZE)
-                            var bytes = 0L
-                            while (true) {
-                                // Blocking socket reads do not observe coroutine
-                                // cancellation on their own; check between chunks.
-                                currentCoroutineContext().ensureActive()
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                output.write(buffer, 0, read)
-                                bytes += read
-                                _state.value = ModelState.Downloading(bytes, total)
-                            }
-                        }
-                    }
-                }
-                if (partial.length() != expectedBytes) {
-                    throw IOException("Expected $expectedBytes bytes, got ${partial.length()}")
-                }
-                if (modelFile.exists()) modelFile.delete()
-                if (!partial.renameTo(modelFile)) throw IOException("Could not store the model file")
-                _state.value = ModelState.Ready
-            } catch (cancellation: CancellationException) {
-                _state.value = ModelState.NotDownloaded
-                throw cancellation
-            } catch (error: Exception) {
-                _state.value = ModelState.Failed
-            } finally {
-                partial.delete()
-            }
-        }
+        if (isAvailable()) return
+        downloads.enqueue(
+            DownloadSpec(
+                id = DownloadEntity.MODEL_ID,
+                kind = DownloadKind.MODEL,
+                articleId = null,
+                url = MODEL_URL,
+                title = "",
+                expectedBytes = expectedBytes,
+            ),
+        )
     }
 
     private companion object {
-        const val MODEL_FILE_NAME = "gemma-4-E2B-it.litertlm"
         const val MODEL_URL =
             "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/" +
                 "resolve/main/gemma-4-E2B-it.litertlm"
         const val EXPECTED_BYTES = 2_588_147_712L
-        const val BUFFER_SIZE = 64 * 1024
     }
 }

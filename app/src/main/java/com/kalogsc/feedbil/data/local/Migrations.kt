@@ -153,3 +153,33 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         db.execSQL("ALTER TABLE articles ADD COLUMN imageUrl TEXT")
     }
 }
+
+/**
+ * Background downloads are tracked per article (or by a fixed id for the
+ * single model file). Episode rows cascade with their article, so retention
+ * cannot leave a download row pointing at content that no longer exists.
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `downloads` (" +
+                "`id` INTEGER PRIMARY KEY NOT NULL, " +
+                "`kind` TEXT NOT NULL, " +
+                "`articleId` INTEGER, " +
+                "`url` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`relativePath` TEXT NOT NULL, " +
+                "`expectedBytes` INTEGER, " +
+                "`status` TEXT NOT NULL, " +
+                "`bytes` INTEGER NOT NULL, " +
+                "`total` INTEGER, " +
+                "`failure` TEXT, " +
+                "`failureDetail` INTEGER, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`articleId`) REFERENCES `articles`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_downloads_articleId` ON `downloads` (`articleId`)")
+    }
+}

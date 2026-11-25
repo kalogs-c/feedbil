@@ -2,12 +2,14 @@ package com.kalogsc.feedbil
 
 import android.app.Application
 import android.util.Log
+import androidx.work.Configuration
+import com.kalogsc.feedbil.data.download.FeedbilWorkerFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class FeedbilApplication : Application() {
+class FeedbilApplication : Application(), Configuration.Provider {
 
     lateinit var container: AppContainer
         private set
@@ -15,12 +17,26 @@ class FeedbilApplication : Application() {
     /** Lives as long as the process; nothing needs to cancel it. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * WorkManager reads this during AndroidX Startup, before onCreate. The
+     * factory therefore resolves the container lazily when a worker is made.
+     */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(FeedbilWorkerFactory(this))
+            .build()
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         applicationScope.launch {
-            runCatching { container.articleRepository.pruneAll() }
-                .onFailure { Log.e(TAG, "Startup retention failed", it) }
+            runCatching {
+                container.articleRepository.pruneAll()
+                container.downloadRepository.pruneOrphanedFiles { id ->
+                    container.articleRepository.getById(id) != null
+                }
+                container.downloadRepository.resumeInterrupted()
+            }.onFailure { Log.e(TAG, "Startup retention failed", it) }
         }
     }
 

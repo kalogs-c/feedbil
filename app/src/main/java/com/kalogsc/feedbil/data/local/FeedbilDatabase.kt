@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.kalogsc.feedbil.data.local.entity.ArticleEntity
 import com.kalogsc.feedbil.data.local.entity.ChapterEntity
+import com.kalogsc.feedbil.data.local.entity.DownloadEntity
 import com.kalogsc.feedbil.data.local.entity.FeedEntity
 import com.kalogsc.feedbil.data.local.entity.FeedTagEntity
 import com.kalogsc.feedbil.data.local.entity.PlaybackPositionEntity
@@ -21,8 +22,9 @@ import com.kalogsc.feedbil.data.local.entity.TagEntity
         PlaybackPositionEntity::class,
         TagEntity::class,
         FeedTagEntity::class,
+        DownloadEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class FeedbilDatabase : RoomDatabase() {
@@ -35,4 +37,6 @@ abstract class FeedbilDatabase : RoomDatabase() {
     abstract fun playbackPositionDao(): PlaybackPositionDao
 
     abstract fun tagDao(): TagDao
+
+    abstract fun downloadDao(): DownloadDao
 }

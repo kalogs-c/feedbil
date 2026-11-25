@@ -93,10 +93,6 @@ issues only; it is not a roadmap. Update it as milestones complete.
   1.7 GB peak RAM on CPU. A supported 64-bit Android device with enough free
   storage and memory is required; smaller/older devices may fail to load it.
   The APK does not include the model.
-- Model download runs in the foreground with a progress bar. Cancellation is
-  checked between downloaded chunks, so leaving the app or screen discards the
-  partial file, but the current network read may still finish first. A
-  background download with a notification is deferred.
 - A single model is hard-coded. There is no model selection screen or download
   of alternative models in the MVP, even though the app is structurally ready
   for one.
@@ -224,9 +220,10 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - `POST_NOTIFICATIONS` is not requested. Media foreground-service notifications
   are expected to be exempt from that runtime permission, but this assumption
   still needs a device check.
-- Audio uses ExoPlayer's default `HttpURLConnection` data source (with the
-  Feedbil User-Agent and feed timeouts), not the shared OkHttp client. Streams
-  are not cached by the app, so playback always needs a network connection.
+- Streamed audio uses ExoPlayer's default `HttpURLConnection` data source (with
+  the Feedbil User-Agent and feed timeouts), not the shared OkHttp client.
+  Streams are not cached by the app, so streaming playback needs a network
+  connection; only episodes the user explicitly downloads play offline.
 - The article-list feed filter is session-only: it is not saved, so it resets
   when the article-list ViewModel is recreated. Only one criterion can be
   active at a time: tag and feed filters replace each other rather than
@@ -303,3 +300,29 @@ issues only; it is not a roadmap. Update it as milestones complete.
   automatic `application/xml` fallback: SAF does not distinguish a provider
   rejecting the MIME type from the user cancelling, so retrying would re-prompt
   after every cancellation (see `DECISIONS.md`).
+- Background downloads use a data-sync foreground service. On recent Android
+  versions such services are time-capped (about 6 hours in 24 while the app is
+  backgrounded) and Doze/battery optimizations can delay work, so the ~2.59 GB
+  model download may be interrupted on a slow connection. Transfers resume
+  from the last `.part` offset on the next launch; there is no checksum, only
+  an expected byte count for the model and a non-empty result for episodes.
+- `POST_NOTIFICATIONS` is requested once, after a rationale popup. If the user
+  denies it, downloads still run but no completion notification appears, and
+  the app never asks again. The rationale is global: the first download of
+  either kind consumes it.
+- Completed podcast episodes are stored in internal app storage and played from
+  a local file; there is no user-visible download manager, no quota on total
+  downloaded bytes, and no way to open the files outside the app. Downloaded
+  files are deleted with their article by retention or by an explicit remove
+  action, and are lost when the app is uninstalled because backup is disabled.
+- The episode completion notification opens the article through an activity
+  extra. The extra is cleared after use, but a process death between posting
+  the notification and handling the tap can still lose the navigation.
+- Downloads add WorkManager, which brings its own `ACCESS_NETWORK_STATE`,
+  `WAKE_LOCK` and `RECEIVE_BOOT_COMPLETED` declarations through its library
+  manifest. Feedbil itself still does not observe connectivity and has no
+  offline banner.
+- The download worker and its foreground-notification behavior are covered by
+  JVM/Robolectric tests for the downloader, repository, notifications and
+  mapping, but real background execution, notification taps, offline playback
+  and TalkBack need a manual device check by the user.

@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.data
 
 import android.database.sqlite.SQLiteException
+import android.util.Log
 import com.kalogsc.feedbil.data.remote.FeedArticleMapper
 import com.kalogsc.feedbil.data.remote.FeedFetchResult
 import com.kalogsc.feedbil.domain.model.Feed
@@ -58,6 +59,7 @@ class FeedRefreshService(
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val maxConcurrentFetches: Int = 4,
+    private val afterRetention: suspend () -> Unit = {},
 ) {
     private val refreshMutex = Mutex()
 
@@ -69,6 +71,11 @@ class FeedRefreshService(
                 async { semaphore.withPermit { refreshOne(feed) } }
             }.awaitAll()
         }
+
+        // Cleanup is best-effort: a failed file deletion must not turn a
+        // successful refresh into an error.
+        runCatching { afterRetention() }
+            .onFailure { Log.e(TAG, "Download cleanup failed", it) }
 
         RefreshSummary(
             feedCount = feeds.size,
@@ -123,4 +130,8 @@ class FeedRefreshService(
 
     private fun storageOrUnknown(error: Exception): FeedRefreshError =
         if (error is SQLiteException) FeedRefreshError.Storage else FeedRefreshError.Unknown
+
+    private companion object {
+        const val TAG = "FeedRefreshService"
+    }
 }

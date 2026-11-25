@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -51,9 +52,22 @@ object FeedRoutes {
 @Composable
 fun FeedbilNavHost(
     container: AppContainer,
+    initialArticleId: Long? = null,
+    onInitialArticleHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+
+    // A completed-download notification can arrive cold or while the app is
+    // open; either way it opens the article exactly once.
+    LaunchedEffect(initialArticleId) {
+        if (initialArticleId != null) {
+            navController.navigate(FeedRoutes.articleDetail(initialArticleId)) {
+                launchSingleTop = true
+            }
+            onInitialArticleHandled()
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -109,6 +123,8 @@ fun FeedbilNavHost(
                         container.articleRepository.getPlaybackPosition(id)?.positionMs
                     },
                     savePlaybackPosition = container.articleRepository::savePlaybackPosition,
+                    downloads = container.downloadRepository,
+                    downloadPreferences = container.downloadPreferences,
                 )
             }
             ArticleDetailRoute(

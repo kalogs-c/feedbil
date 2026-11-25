@@ -2,12 +2,18 @@ package com.kalogsc.feedbil
 
 import android.content.Context
 import androidx.room.Room
+import androidx.work.WorkManager
 import com.kalogsc.feedbil.ai.LiteRtArticleSummarizer
 import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.FeedRefreshService
 import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.TagRepository
+import com.kalogsc.feedbil.data.download.BackgroundFileDownloader
+import com.kalogsc.feedbil.data.download.DownloadNotifier
+import com.kalogsc.feedbil.data.download.DownloadPreferences
+import com.kalogsc.feedbil.data.download.DownloadRepository
+import com.kalogsc.feedbil.data.download.WorkManagerDownloadScheduler
 import com.kalogsc.feedbil.data.file.DocumentTextStore
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.opml.OpmlService
@@ -18,6 +24,7 @@ import com.kalogsc.feedbil.data.local.MIGRATION_4_5
 import com.kalogsc.feedbil.data.local.MIGRATION_5_6
 import com.kalogsc.feedbil.data.local.MIGRATION_6_7
 import com.kalogsc.feedbil.data.local.MIGRATION_7_8
+import com.kalogsc.feedbil.data.local.MIGRATION_8_9
 import com.kalogsc.feedbil.data.remote.FeedDownloader
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp
@@ -45,6 +52,7 @@ class AppContainer(
             MIGRATION_5_6,
             MIGRATION_6_7,
             MIGRATION_7_8,
+            MIGRATION_8_9,
         )
         .build()
 
@@ -81,6 +89,9 @@ class AppContainer(
         articleRepository = articleRepository,
         fetchFeed = feedFetcher::fetch,
         clock = clock,
+        afterRetention = {
+            downloadRepository.pruneOrphanedFiles { id -> articleRepository.getById(id) != null }
+        },
     )
 
     /**
@@ -100,7 +111,24 @@ class AppContainer(
         }
         .build()
 
-    val modelManager = ModelManager(context.applicationContext.filesDir, modelHttpClient)
+    /** Same long-timeout client serves media files and the on-device model. */
+    val backgroundFileDownloader = BackgroundFileDownloader(modelHttpClient)
+
+    val downloadNotifier = DownloadNotifier(context.applicationContext)
+
+    val downloadPreferences = DownloadPreferences(context.applicationContext)
+
+    private val downloadScheduler = WorkManagerDownloadScheduler {
+        WorkManager.getInstance(context.applicationContext)
+    }
+
+    val downloadRepository = DownloadRepository(
+        dao = database.downloadDao(),
+        filesDir = context.applicationContext.filesDir,
+        scheduler = downloadScheduler,
+    )
+
+    val modelManager = ModelManager(context.applicationContext.filesDir, downloadRepository)
 
     val articleSummarizer = LiteRtArticleSummarizer(modelManager.modelPath)
 

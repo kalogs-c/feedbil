@@ -9,7 +9,13 @@ import com.kalogsc.feedbil.ai.SummaryError
 import com.kalogsc.feedbil.ai.SummaryInputBuilder
 import com.kalogsc.feedbil.ai.SummaryPromptBuilder
 import com.kalogsc.feedbil.ai.SummaryResult
+import com.kalogsc.feedbil.data.download.DownloadPreferenceStore
+import com.kalogsc.feedbil.data.download.DownloadSpec
+import com.kalogsc.feedbil.data.download.EpisodeDownloadStore
+import com.kalogsc.feedbil.data.local.entity.DownloadEntity
 import com.kalogsc.feedbil.domain.HttpUrlValidator
+import com.kalogsc.feedbil.domain.model.DownloadKind
+import com.kalogsc.feedbil.domain.model.DownloadState
 import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.Chapter
@@ -30,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 
 data class ArticleDetailUiState(
     val isLoading: Boolean = true,
@@ -58,10 +65,21 @@ data class ArticleDetailUiState(
     /** Last stored offset; used when this episode must be prepared from scratch. */
     val savedPositionMs: Long? = null,
     val player: PlaybackSnapshot = PlaybackSnapshot(),
+    val downloadState: DownloadState = DownloadState.NotDownloaded,
+    val showDownloadRationale: Boolean = false,
+    val downloadPermissionDenied: Boolean = false,
 ) {
     /** The chapter currently being heard, by playback order. */
     val currentChapter: Chapter?
         get() = chapters.lastOrNull { it.startMs <= player.positionMs }
+
+    /** A finished download is played from disk; otherwise the feed URL streams. */
+    val audioLocation: String?
+        get() {
+            val article = article ?: return null
+            val path = (downloadState as? DownloadState.Completed)?.path
+            return path?.let { File(it).toURI().toString() } ?: article.audioUrl
+        }
 }
 
 /**
@@ -82,6 +100,8 @@ class ArticleDetailViewModel(
     private val loadChapters: suspend (Long) -> List<Chapter> = { emptyList() },
     private val loadPlaybackPosition: suspend (Long) -> Long? = { null },
     private val savePlaybackPosition: suspend (Long, Long) -> Unit = { _, _ -> },
+    private val downloads: EpisodeDownloadStore? = null,
+    private val downloadPreferences: DownloadPreferenceStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -97,6 +117,16 @@ class ArticleDetailViewModel(
     private val _shareContent = MutableSharedFlow<ShareContent>(extraBufferCapacity = 1)
     val shareContent: SharedFlow<ShareContent> = _shareContent.asSharedFlow()
 
+    /** One-shot request for the platform notification permission dialog. */
+    private val _requestNotificationPermission = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val requestNotificationPermission: SharedFlow<Unit> = _requestNotificationPermission.asSharedFlow()
+
+    /** Kept across the rationale and permission dialogs before enqueueing. */
+    private var pendingDownloadAction: (suspend () -> Unit)? = null
+
+    /** Only wraps the short enqueue action; the transfer itself is WorkManager work. */
+    private var downloadJob: Job? = null
+
     /** Held so cancelling the preview can abort an in-flight share generation. */
     private var shareJob: Job? = null
 
@@ -107,9 +137,6 @@ class ArticleDetailViewModel(
      */
     private var shareGeneration = 0
 
-    /** Held so the download popup's Cancel action can abort an in-flight download. */
-    private var downloadJob: Job? = null
-
     /** Last time this episode's offset was written; a wall-clock throttle. */
     private var lastPositionSaveAtMs = 0L
 
@@ -118,10 +145,20 @@ class ArticleDetailViewModel(
 
     init {
         load()
+        downloads?.let { store ->
+            viewModelScope.launch {
+                store.observe(articleId).collect { state ->
+                    _uiState.update { it.copy(downloadState = state) }
+                }
+            }
+        }
         modelManager?.let { manager ->
             viewModelScope.launch {
                 manager.state.collect { state ->
                     _uiState.update { it.copy(modelState = state) }
+                    if (state is ModelState.Ready && _uiState.value.showModelDownloadDialog) {
+                        dismissModelDownloadDialog()
+                    }
                 }
             }
         }
@@ -175,7 +212,7 @@ class ArticleDetailViewModel(
     fun onPlayPause() {
         val current = _uiState.value
         val article = current.article ?: return
-        val url = article.audioUrl ?: return
+        val url = current.audioLocation ?: return
         val player = playbackController ?: return
         val loadedThisArticle = current.player.mediaId == article.id.toString()
         val playingThisArticle = current.player.isPlaying && loadedThisArticle
@@ -206,7 +243,7 @@ class ArticleDetailViewModel(
         val player = playbackController ?: return
         val current = _uiState.value
         val article = current.article ?: return
-        val url = article.audioUrl ?: return
+        val url = current.audioLocation ?: return
         viewModelScope.launch {
             runCatching {
                 if (current.player.mediaId == article.id.toString()) {
@@ -236,7 +273,7 @@ class ArticleDetailViewModel(
     /** Called when the screen stops, so leaving the article keeps the offset. */
     fun savePositionOnExit() {
         val current = _uiState.value
-        if (current.article?.audioUrl == null) return
+        if (current.audioLocation == null) return
         if (current.player.mediaId != current.article?.id?.toString()) return
         // A finished episode resets its offset to 0; never overwrite that with
         // the final position when the user navigates away afterwards.
@@ -253,6 +290,64 @@ class ArticleDetailViewModel(
                 runCatching { savePlaybackPosition(articleId, positionMs.coerceAtLeast(0L)) }
             }
         }
+    }
+
+    /** Starts the rationale → permission → enqueue flow for this episode. */
+    fun requestEpisodeDownload() {
+        val article = _uiState.value.article ?: return
+        val url = article.audioUrl ?: return
+        if (_uiState.value.downloadState is DownloadState.Completed) return
+        val spec = DownloadSpec(
+            id = article.id,
+            kind = DownloadKind.EPISODE,
+            articleId = article.id,
+            url = url,
+            title = article.title.orEmpty(),
+        )
+        beginDownload { downloads?.enqueue(spec) }
+    }
+
+    private fun beginDownload(action: suspend () -> Unit) {
+        if (downloadPreferences == null) {
+            // Tests without the permission UI keep direct, deterministic actions.
+            downloadJob = viewModelScope.launch { runCatching { action() } }
+            return
+        }
+        pendingDownloadAction = action
+        if (downloadPreferences.shouldShowNotificationRationale()) {
+            _uiState.update { it.copy(showDownloadRationale = true) }
+        } else {
+            _requestNotificationPermission.tryEmit(Unit)
+        }
+    }
+
+    fun onDownloadRationaleAllowed() {
+        downloadPreferences?.markNotificationRationaleShown()
+        _uiState.update { it.copy(showDownloadRationale = false) }
+        _requestNotificationPermission.tryEmit(Unit)
+    }
+
+    fun dismissDownloadRationale() {
+        pendingDownloadAction = null
+        _uiState.update { it.copy(showDownloadRationale = false) }
+    }
+
+    /** The download is started even when the user declines notifications. */
+    fun onNotificationPermissionResult(granted: Boolean) {
+        _uiState.update { it.copy(downloadPermissionDenied = !granted) }
+        val action = pendingDownloadAction ?: return
+        pendingDownloadAction = null
+        downloadJob = viewModelScope.launch { runCatching { action() } }
+    }
+
+    fun cancelEpisodeDownload() {
+        val id = _uiState.value.article?.id ?: return
+        viewModelScope.launch { runCatching { downloads?.cancel(id) } }
+    }
+
+    fun removeEpisodeDownload() {
+        val id = _uiState.value.article?.id ?: return
+        viewModelScope.launch { runCatching { downloads?.removeCompleted(id) } }
     }
 
     /**
@@ -275,19 +370,19 @@ class ArticleDetailViewModel(
 
     fun downloadModel() {
         val manager = modelManager ?: return
+        if (manager.state.value is ModelState.Downloading) {
+            _uiState.update { it.copy(showModelDownloadDialog = true) }
+            return
+        }
         _uiState.update {
             it.copy(showAiShareFallback = false, showModelDownloadDialog = true)
         }
-        // Guard here too: a second tap must not replace the live job reference,
-        // or Cancel would abort nothing while the real download kept running.
-        if (downloadJob?.isActive == true) return
-        downloadJob = viewModelScope.launch {
-            manager.download()
-            downloadJob = null
-            if (manager.state.value is ModelState.Ready) {
-                _uiState.update { it.copy(showModelDownloadDialog = false) }
-            }
-        }
+        beginDownload { manager.download() }
+    }
+
+    /** Dismisses the popup while the background transfer keeps running. */
+    fun keepReadingDuringModelDownload() {
+        dismissModelDownloadDialog()
     }
 
     fun dismissModelDownloadDialog() {
@@ -295,8 +390,11 @@ class ArticleDetailViewModel(
     }
 
     fun cancelModelDownload() {
+        pendingDownloadAction = null
+        _uiState.update { it.copy(showDownloadRationale = false) }
         downloadJob?.cancel()
         downloadJob = null
+        viewModelScope.launch { runCatching { downloads?.cancel(DownloadEntity.MODEL_ID) } }
         dismissModelDownloadDialog()
     }
 
@@ -542,7 +640,12 @@ class ArticleDetailViewModel(
                 val mediaId = article.id.toString()
                 val liveSnapshot = player?.state?.value?.takeIf { it.mediaId == mediaId }
                 if (liveSnapshot == null) {
-                    article.audioUrl?.let { url ->
+                    // Resolve the source synchronously: the observed download
+                    // state may not have reached the UI flow yet on a cold open.
+                    val offlinePath = downloads?.completedPath(articleId)
+                    val source = offlinePath?.let { File(it).toURI().toString() }
+                        ?: article.audioUrl
+                    source?.let { url ->
                         runCatching {
                             player?.load(
                                 audioUrl = url,

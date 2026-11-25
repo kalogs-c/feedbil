@@ -1,13 +1,28 @@
 package com.kalogsc.feedbil.ai
 
+import com.kalogsc.feedbil.data.download.DownloadSpec
+import com.kalogsc.feedbil.data.download.EpisodeDownloadStore
+import com.kalogsc.feedbil.domain.model.DownloadState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
-import okhttp3.OkHttpClient
 import java.io.File
+
+/** Download store fake shared by the AI tests. */
+internal class FakeDownloadStore : EpisodeDownloadStore {
+    val state = MutableStateFlow<DownloadState>(DownloadState.NotDownloaded)
+    val enqueued = mutableListOf<DownloadSpec>()
+    override fun observe(id: Long): Flow<DownloadState> = state
+    override suspend fun enqueue(spec: DownloadSpec) {
+        enqueued.add(spec)
+    }
+    override suspend fun cancel(id: Long) = Unit
+    override suspend fun removeCompleted(id: Long) = Unit
+    override suspend fun completedPath(id: Long): String? = null
+}
 
 /** Controlled summarizer: no native engine and no real inference in tests. */
 internal class FakeSummarizer(
@@ -64,7 +79,7 @@ internal class PromptAwareSummarizer(
 /** Model manager whose state is driven directly by the test. */
 internal class FakeModelManager(initial: ModelState) : ModelManager(
     filesDir = File("."),
-    httpClient = OkHttpClient.Builder().build(),
+    downloads = FakeDownloadStore(),
 ) {
     private val flow = MutableStateFlow(initial)
     override val state: StateFlow<ModelState> = flow.asStateFlow()

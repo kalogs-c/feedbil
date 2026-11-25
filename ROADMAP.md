@@ -1478,6 +1478,28 @@ All 546 JVM tests pass (0 failures) and the debug APK assembles. Manual device
 verification of the dialog layout and TalkBack is pending. Decision and
 alternatives: `DECISIONS.md`; behavior limits: `LIMITATIONS.md`.
 
+### Post-MVP — background downloads for episodes and the AI model (2026-11-24)
+
+A new download subsystem lets the user download a podcast episode from the
+mini-player and keeps the AI model transfer running after leaving the article
+screen. Both use WorkManager with a data-sync foreground service, one resumable
+OkHttp downloader and Room schema v9 (`downloads` table). Progress and
+completion notifications use a dedicated channel; a one-time rationale popup
+precedes the `POST_NOTIFICATIONS` request, and denying it does not stop the
+download. Completed episodes play from the local file with streaming as
+fallback. The model popup gains "Continue lendo" so closing it no longer
+cancels the transfer; "Cancelar download" still aborts it.
+
+Work was split into five buildable steps: (1) downloader, notifications and
+dependency/permission pins; (2) schema v9, repository, worker and cleanup;
+(3) episode UI, permission flow, offline playback and notification deep link;
+(4) model moved onto the same subsystem; (5) documentation and device review.
+`DECISIONS.md` records the alternatives and the superseded decisions;
+`LIMITATIONS.md` records the platform and storage constraints. Verified
+2026-11-24: all 575 JVM tests pass (0 failures) and both debug and release
+APKs assemble. Manual checks of background behavior, notifications, offline
+playback and TalkBack remain with the user.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. Except for entries explicitly marked

@@ -254,10 +254,11 @@ class ArticleDetailScreenA11yTest {
             ),
         )
 
-        composeTestRule.onNodeWithText(appString(R.string.ai_summary_downloading, 50))
+        composeTestRule.onNodeWithText(appString(R.string.download_progress, 50))
             .assertIsDisplayed()
         assertAbsentText(appString(R.string.ai_summary_download_button))
         composeTestRule.onNodeWithText(appString(R.string.action_cancel)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.download_keep_reading)).assertIsDisplayed()
     }
 
     @Test
@@ -335,11 +336,17 @@ class ArticleDetailScreenA11yTest {
                     onDownloadModel = {},
                     onCancelModelDownload = {},
                     onDismissModelDownload = {},
+                    onKeepReadingModelDownload = {},
                     onShareNormal = {},
                     onShareAi = {},
                     onConfirmShare = {},
                     onCancelSharePreview = {},
                     onDismissAiShareFallback = {},
+                    onRequestEpisodeDownload = {},
+                    onCancelEpisodeDownload = {},
+                    onRemoveEpisodeDownload = {},
+                    onDownloadRationaleAllowed = {},
+                    onDismissDownloadRationale = {},
                     onPlayPause = {},
                     onChapterClick = {},
                     onTimestampClick = {},
@@ -459,11 +466,17 @@ class ArticleDetailScreenA11yTest {
                     onDownloadModel = {},
                     onCancelModelDownload = {},
                     onDismissModelDownload = {},
+                    onKeepReadingModelDownload = {},
                     onShareNormal = {},
                     onShareAi = {},
                     onConfirmShare = onConfirmShare,
                     onCancelSharePreview = onCancelSharePreview,
                     onDismissAiShareFallback = {},
+                    onRequestEpisodeDownload = {},
+                    onCancelEpisodeDownload = {},
+                    onRemoveEpisodeDownload = {},
+                    onDownloadRationaleAllowed = {},
+                    onDismissDownloadRationale = {},
                     onPlayPause = onPlayPause,
                     onChapterClick = onChapterClick,
                     onTimestampClick = onTimestampClick,

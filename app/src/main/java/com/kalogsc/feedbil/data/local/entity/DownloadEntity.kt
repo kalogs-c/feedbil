@@ -1,0 +1,44 @@
+package com.kalogsc.feedbil.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * One background transfer. Episode rows use their article id as the primary
+ * key; the single model row uses [DownloadEntity.MODEL_ID]. Keeping the key
+ * deterministic prevents duplicate downloads without a partial unique index.
+ */
+@Entity(
+    tableName = "downloads",
+    foreignKeys = [
+        ForeignKey(
+            entity = ArticleEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["articleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["articleId"])],
+)
+data class DownloadEntity(
+    @PrimaryKey val id: Long,
+    val kind: String,
+    val articleId: Long?,
+    val url: String,
+    val title: String,
+    val relativePath: String,
+    val expectedBytes: Long?,
+    val status: String,
+    val bytes: Long = 0L,
+    val total: Long? = null,
+    val failure: String? = null,
+    val failureDetail: Long? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+) {
+    companion object {
+        const val MODEL_ID = -1L
+    }
+}

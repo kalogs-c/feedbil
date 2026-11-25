@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.ui.articles
 import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.ai.ArticleSummarizer
 import com.kalogsc.feedbil.ai.DeferredSummarizer
+import com.kalogsc.feedbil.ai.FakeDownloadStore
 import com.kalogsc.feedbil.ai.FakeModelManager
 import com.kalogsc.feedbil.ai.FakeSummarizer
 import com.kalogsc.feedbil.ai.ModelManager
@@ -331,7 +332,7 @@ class ArticleSummaryViewModelTest {
 
     /** Download that stays in progress until its coroutine is cancelled. */
     private class GatedModelManager :
-        ModelManager(File("."), OkHttpClient.Builder().build()) {
+        ModelManager(File("."), FakeDownloadStore()) {
 
         private val flow = MutableStateFlow<ModelState>(ModelState.NotDownloaded)
         override val state: StateFlow<ModelState> = flow.asStateFlow()
@@ -349,7 +350,7 @@ class ArticleSummaryViewModelTest {
     }
 
     private class FailingModelManager :
-        ModelManager(File("."), OkHttpClient.Builder().build()) {
+        ModelManager(File("."), FakeDownloadStore()) {
 
         private val flow = MutableStateFlow<ModelState>(ModelState.NotDownloaded)
         override val state: StateFlow<ModelState> = flow.asStateFlow()

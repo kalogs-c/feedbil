@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.TaskStackBuilder
 import androidx.media3.common.AudioAttributes
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -29,10 +30,13 @@ class PodcastPlaybackService : MediaSessionService() {
 
         // ExoPlayer's own HTTP stack avoids coupling to the OkHttp version used
         // for feeds, but still identifies the app and uses the feed timeouts.
-        val dataSourceFactory = DefaultHttpDataSource.Factory()
+        val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(FeedHttp.USER_AGENT)
             .setConnectTimeoutMs(FeedHttp.CONNECT_TIMEOUT_MS)
             .setReadTimeoutMs(FeedHttp.READ_TIMEOUT_MS)
+        // DefaultDataSource also reads file:// URIs, so downloaded episodes
+        // play offline while streamed episodes still use the HTTP stack.
+        val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(ProgressiveMediaSource.Factory(dataSourceFactory))
             .setAudioAttributes(AudioAttributes.DEFAULT, true)

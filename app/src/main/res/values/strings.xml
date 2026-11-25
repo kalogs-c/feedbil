@@ -192,7 +192,6 @@
     <string name="ai_summary_download_button">Baixar modelo</string>
     <string name="ai_summary_download_title">Modelo de IA</string>
     <string name="ai_summary_download_description">O resumo é gerado no seu aparelho. O modelo (cerca de 2,6 GB) é baixado uma única vez; depois disso, o resumo funciona sem internet.</string>
-    <string name="ai_summary_downloading">Baixando modelo… %1$d%%</string>
     <string name="ai_summary_download_failed">Não foi possível baixar o modelo. Verifique sua conexão e tente novamente.</string>
     <string name="ai_summary_loading">Gerando resumo</string>
     <string name="ai_summary_label">Resumo gerado por IA</string>
@@ -212,6 +211,28 @@
     <string name="player_loading">Carregando áudio</string>
     <string name="player_progress">%1$s de %2$s</string>
     <string name="player_chapter_row">Ir para %1$s — %2$s</string>
+
+    <!-- Background downloads -->
+    <string name="download_channel_name">Downloads</string>
+    <string name="download_action_cancel">Cancelar download</string>
+    <string name="download_progress">Baixando… %1$d%%</string>
+    <string name="download_progress_unknown">Baixando…</string>
+    <string name="download_complete_episode">Episódio baixado</string>
+    <string name="download_complete_model">Modelo de IA baixado</string>
+    <string name="download_error_http">Falha no servidor (%1$d). Tente novamente.</string>
+    <string name="download_error_network">Sem conexão ou tempo esgotado. Tente novamente.</string>
+    <string name="download_error_size">O arquivo baixado está incompleto. Tente novamente.</string>
+    <string name="download_error_storage">Não há espaço suficiente no aparelho.</string>
+    <string name="download_error_unknown">Não foi possível concluir o download.</string>
+    <string name="download_notification_rationale_title">Notificações de download</string>
+    <string name="download_notification_rationale_body">As notificações mostram o progresso do download e avisam quando ele termina. Você pode continuar usando o app enquanto baixa.</string>
+    <string name="download_notification_rationale_allow">Continuar</string>
+    <string name="download_notification_denied">O download continuará, mas sem notificações.</string>
+    <string name="download_episode_action">Baixar episódio</string>
+    <string name="download_episode_cancel">Cancelar download do episódio</string>
+    <string name="download_episode_remove">Remover download</string>
+    <string name="download_episode_done">Baixado para ouvir offline</string>
+    <string name="download_keep_reading">Continue lendo</string>
 
     <!-- Sharing -->
     <string name="action_share">Compartilhar</string>

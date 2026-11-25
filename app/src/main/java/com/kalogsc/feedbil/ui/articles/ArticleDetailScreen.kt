@@ -1,6 +1,9 @@
 package com.kalogsc.feedbil.ui.articles
 
+import android.Manifest
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +79,8 @@ import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.ShareTextBuilder
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.ui.common.DownloadProgress
+import com.kalogsc.feedbil.ui.common.NotificationRationaleDialog
 import com.kalogsc.feedbil.ui.common.formatDateTime
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import kotlinx.coroutines.flow.collect
@@ -90,6 +95,14 @@ fun ArticleDetailRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
     val chooserTitle = stringResource(R.string.share_chooser_title)
     val untitled = stringResource(R.string.article_untitled)
+    val requestPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> viewModel.onNotificationPermissionResult(granted) }
+    LaunchedEffect(viewModel) {
+        viewModel.requestNotificationPermission.collect {
+            requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     // Share events are one-shot: the chooser is opened once per action and is
     // not reopened on recomposition or when returning from the share sheet.
@@ -129,11 +142,17 @@ fun ArticleDetailRoute(
         onDownloadModel = viewModel::downloadModel,
         onCancelModelDownload = viewModel::cancelModelDownload,
         onDismissModelDownload = viewModel::dismissModelDownloadDialog,
+        onKeepReadingModelDownload = viewModel::keepReadingDuringModelDownload,
         onShareNormal = viewModel::shareNormal,
         onShareAi = viewModel::shareWithAi,
         onConfirmShare = viewModel::confirmShare,
         onCancelSharePreview = viewModel::cancelSharePreview,
         onDismissAiShareFallback = viewModel::dismissAiShareFallback,
+        onRequestEpisodeDownload = viewModel::requestEpisodeDownload,
+        onCancelEpisodeDownload = viewModel::cancelEpisodeDownload,
+        onRemoveEpisodeDownload = viewModel::removeEpisodeDownload,
+        onDownloadRationaleAllowed = viewModel::onDownloadRationaleAllowed,
+        onDismissDownloadRationale = viewModel::dismissDownloadRationale,
     )
 }
 
@@ -147,11 +166,17 @@ fun ArticleDetailScreen(
     onDownloadModel: () -> Unit,
     onCancelModelDownload: () -> Unit,
     onDismissModelDownload: () -> Unit,
+    onKeepReadingModelDownload: () -> Unit,
     onShareNormal: () -> Unit,
     onShareAi: () -> Unit,
     onConfirmShare: () -> Unit,
     onCancelSharePreview: () -> Unit,
     onDismissAiShareFallback: () -> Unit,
+    onRequestEpisodeDownload: () -> Unit,
+    onCancelEpisodeDownload: () -> Unit,
+    onRemoveEpisodeDownload: () -> Unit,
+    onDownloadRationaleAllowed: () -> Unit,
+    onDismissDownloadRationale: () -> Unit,
     onPlayPause: () -> Unit,
     onChapterClick: (Chapter) -> Unit,
     onTimestampClick: (Long) -> Unit,
@@ -170,6 +195,9 @@ fun ArticleDetailScreen(
                     onPlayPause = onPlayPause,
                     onChapterClick = onChapterClick,
                     onSeek = onTimestampClick,
+                    onDownload = onRequestEpisodeDownload,
+                    onCancelDownload = onCancelEpisodeDownload,
+                    onRemoveDownload = onRemoveEpisodeDownload,
                 )
             }
         },
@@ -255,6 +283,13 @@ fun ArticleDetailScreen(
             }
         }
 
+        if (state.showDownloadRationale) {
+            NotificationRationaleDialog(
+                onAllow = onDownloadRationaleAllowed,
+                onDismiss = onDismissDownloadRationale,
+            )
+        }
+
         if (state.showAiShareFallback) {
             AiShareFallbackDialog(
                 modelState = state.modelState,
@@ -264,12 +299,13 @@ fun ArticleDetailScreen(
             )
         }
 
-        if (state.showModelDownloadDialog) {
+        if (state.showModelDownloadDialog && !state.showDownloadRationale) {
             ModelDownloadDialog(
                 modelState = state.modelState,
                 onDownloadModel = onDownloadModel,
                 onCancel = onCancelModelDownload,
                 onDismiss = onDismissModelDownload,
+                onKeepReading = onKeepReadingModelDownload,
             )
         }
 
@@ -436,11 +472,12 @@ private fun ModelDownloadDialog(
     onDownloadModel: () -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
+    onKeepReading: () -> Unit,
 ) {
     val downloading = modelState is ModelState.Downloading
-    fun close() = if (downloading) onCancel() else onDismiss()
+    // Dismissing never aborts: the transfer belongs to the background worker.
     AlertDialog(
-        onDismissRequest = { close() },
+        onDismissRequest = { if (downloading) onKeepReading() else onDismiss() },
         title = { Text(stringResource(R.string.ai_summary_download_title)) },
         text = {
             Column {
@@ -454,30 +491,27 @@ private fun ModelDownloadDialog(
                     )
                 }
                 if (modelState is ModelState.Downloading) {
-                    val total = modelState.total.coerceAtLeast(1)
-                    val percent = (modelState.bytes * 100 / total).toInt().coerceIn(0, 100)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.ai_summary_downloading, percent),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    LinearProgressIndicator(
-                        progress = { (modelState.bytes.toFloat() / total).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
+                    DownloadProgress(
+                        bytes = modelState.bytes,
+                        total = modelState.total,
                     )
                 }
             }
         },
         confirmButton = {
-            if (!downloading) {
+            if (downloading) {
+                TextButton(onClick = onKeepReading) {
+                    Text(stringResource(R.string.download_keep_reading))
+                }
+            } else {
                 TextButton(onClick = onDownloadModel) {
                     Text(stringResource(R.string.ai_summary_download_button))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = { close() }) {
+            TextButton(onClick = { if (downloading) onCancel() else onDismiss() }) {
                 Text(stringResource(R.string.action_cancel))
             }
         },
@@ -693,11 +727,17 @@ private fun ArticleDetailScreenPreview() {
             onDownloadModel = {},
             onCancelModelDownload = {},
             onDismissModelDownload = {},
+            onKeepReadingModelDownload = {},
             onShareNormal = {},
             onShareAi = {},
             onConfirmShare = {},
             onCancelSharePreview = {},
             onDismissAiShareFallback = {},
+            onRequestEpisodeDownload = {},
+            onCancelEpisodeDownload = {},
+            onRemoveEpisodeDownload = {},
+            onDownloadRationaleAllowed = {},
+            onDismissDownloadRationale = {},
             onPlayPause = {},
             onChapterClick = {},
             onTimestampClick = {},
