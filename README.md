@@ -18,7 +18,8 @@ previous one; older snapshots are not kept. These are automated, unreviewed
 snapshots, not a Google Play release.
 
 The MVP scope, milestones, and acceptance criteria are defined in
-[ROADMAP.md](ROADMAP.md). Read it before implementing features.
+[ROADMAP.md](ROADMAP.md). Current work and open questions are tracked in
+[STATE.md](STATE.md).
 
 ## Languages and conventions
 
@@ -109,10 +110,14 @@ against fixtures in `app/src/test/resources/feeds/`.
 
 ## Documentation
 
-- [ROADMAP.md](ROADMAP.md) — MVP scope and milestone plan (status is kept
-  up to date as milestones complete)
+- [STATE.md](STATE.md) — current milestone, next task and open questions
+  (start here)
+- [ROADMAP.md](ROADMAP.md) — MVP scope, decision gates, milestone plan and
+  post-MVP backlog
 - [AGENTS.md](AGENTS.md) — working agreement for AI-assisted development
-- [DECISIONS.md](DECISIONS.md) — approved technical decisions and their
-  rationale
+- [DECISIONS.md](DECISIONS.md) — index of approved technical decisions; one
+  file per decision under [`docs/decisions/`](docs/decisions)
+- [docs/plans/](docs/plans) — approved plans not implemented yet
+- [docs/changelog.md](docs/changelog.md) — completed post-MVP work
 - [LIMITATIONS.md](LIMITATIONS.md) — known MVP limitations and device
   requirements

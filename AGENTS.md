@@ -3,8 +3,8 @@
 ## Project
 
 Build a local-first Android RSS reader using Kotlin and Jetpack Compose.
-The MVP is defined in `ROADMAP.md`; read it before implementing
-features.
+The MVP is defined in `ROADMAP.md`. Start every task from `STATE.md`, then
+read only the roadmap section for the current milestone.
 
 The app's UI language is Brazilian Portuguese (`pt-BR`). Source code,
 identifiers, comments, tests, and developer documentation must be in
@@ -29,6 +29,38 @@ English.
 -   Do not overwrite existing work or remove behavior without checking
     its purpose.
 
+## Documentation map
+
+Each document has one job. Read the smallest one that answers the
+question:
+
+| File | Holds | Read when |
+| --- | --- | --- |
+| `STATE.md` | current milestone, next task, open questions | every task, first |
+| `ROADMAP.md` | scope, working agreement, decision gates, milestones, testing, backlog | the current milestone section only |
+| `DECISIONS.md` | index of approved decisions by topic, with status | when a decision affects the task |
+| `docs/decisions/*.md` | one approved decision per file | the specific entry only |
+| `docs/plans/*.md` | approved plans not yet implemented | when working on that feature |
+| `docs/changelog.md` | completed post-MVP work | only when history is needed |
+| `LIMITATIONS.md` | known constraints | grep by topic |
+
+## Reading budget
+
+The documentation is split into small files on purpose. Keep each
+request cheap:
+
+-   Never read a whole document longer than roughly 200 lines. Locate
+    the part first (`grep -n`), then read it with `offset`/`limit`.
+-   Read only the current milestone section of `ROADMAP.md` and only the
+    decision entries the task depends on. `docs/changelog.md` is
+    history, not background context.
+-   Keep command output short:
+    `./gradlew <task> -q --console=plain 2>&1 | tail -40`. For failures,
+    grep the report for the failing tests instead of printing it. Never
+    paste a full build log or a full test report.
+-   One session per task. Do not continue a finished task in the same
+    session; `STATE.md` carries the continuity.
+
 ## Technical decisions
 
 Do not assume technical choices that `ROADMAP.md` leaves open.
@@ -43,8 +75,11 @@ model delivery, or background work):
 4.  Wait for the user's approval before proceeding.
 
 Resolve decisions just in time; do not force the user to decide the
-entire stack upfront. Record approved decisions and their rationale in
-`DECISIONS.md`.
+entire stack upfront. Record an approved decision as a new file in
+`docs/decisions/` (decision, alternatives, rationale, consequences) and
+add one line to the `DECISIONS.md` index under its topic. Only decisions
+that still bind future code belong there; presentation-only changes go
+to `docs/changelog.md`.
 
 ## Product constraints
 
@@ -97,6 +132,17 @@ Report briefly:
 -   Which build/tests/checks were run and their actual results.
 -   Any unresolved questions, trade-offs, or known limitations.
 
-Update `ROADMAP.md` as milestones progress. Keep `DECISIONS.md` for
-approved technical decisions and `LIMITATIONS.md` for known constraints.
-Avoid duplicating their contents.
+Update the documentation as the task closes:
+
+-   `STATE.md` — always: what was done, the next task, open questions.
+-   `docs/plans/<feature>.md` — tick the steps that are done while a
+    plan is active.
+-   `docs/decisions/` plus one line in the `DECISIONS.md` index — only
+    when a decision that still binds future code was approved.
+-   `docs/changelog.md` — one short entry (at most ~10 lines) for a
+    completed feature.
+-   `ROADMAP.md` — one status line when a milestone or plan completes.
+-   `LIMITATIONS.md` — only when a known constraint changed.
+
+Do not duplicate their contents, and do not copy a whole entry into
+another file.
