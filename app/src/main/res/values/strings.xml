@@ -231,7 +231,6 @@
     <string name="download_episode_action">Baixar episódio</string>
     <string name="download_episode_cancel">Cancelar download do episódio</string>
     <string name="download_episode_remove">Remover download</string>
-    <string name="download_episode_done">Baixado para ouvir offline</string>
     <string name="download_keep_reading">Continue lendo</string>
 
     <!-- Sharing -->

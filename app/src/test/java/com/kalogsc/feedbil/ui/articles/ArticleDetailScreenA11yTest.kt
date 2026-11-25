@@ -23,6 +23,8 @@ import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.Chapter
 import com.kalogsc.feedbil.domain.model.ChapterSource
+import com.kalogsc.feedbil.domain.model.DownloadFailure
+import com.kalogsc.feedbil.domain.model.DownloadState
 import com.kalogsc.feedbil.playback.PlaybackSnapshot
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.hasStateDescription
@@ -452,6 +454,9 @@ class ArticleDetailScreenA11yTest {
         onSummaryAction: () -> Unit = {},
         onConfirmShare: () -> Unit = {},
         onCancelSharePreview: () -> Unit = {},
+        onRequestEpisodeDownload: () -> Unit = {},
+        onCancelEpisodeDownload: () -> Unit = {},
+        onRemoveEpisodeDownload: () -> Unit = {},
         onPlayPause: () -> Unit = {},
         onChapterClick: (Chapter) -> Unit = {},
         onTimestampClick: (Long) -> Unit = {},
@@ -472,9 +477,9 @@ class ArticleDetailScreenA11yTest {
                     onConfirmShare = onConfirmShare,
                     onCancelSharePreview = onCancelSharePreview,
                     onDismissAiShareFallback = {},
-                    onRequestEpisodeDownload = {},
-                    onCancelEpisodeDownload = {},
-                    onRemoveEpisodeDownload = {},
+                    onRequestEpisodeDownload = onRequestEpisodeDownload,
+                    onCancelEpisodeDownload = onCancelEpisodeDownload,
+                    onRemoveEpisodeDownload = onRemoveEpisodeDownload,
                     onDownloadRationaleAllowed = {},
                     onDismissDownloadRationale = {},
                     onPlayPause = onPlayPause,
@@ -594,6 +599,204 @@ class ArticleDetailScreenA11yTest {
         )
 
         composeTestRule.onNodeWithTag(PODCAST_SCRUBBER_TAG).assertIsNotEnabled()
+    }
+
+    @Test
+    fun textArticleHasNoEpisodeDownloadIcon() {
+        render(ArticleDetailUiState(isLoading = false, article = article()))
+
+        composeTestRule.onAllNodesWithContentDescription(
+            appString(R.string.download_episode_action),
+        ).assertCountEquals(0)
+    }
+
+    @Test
+    fun episodeDownloadIconSitsToTheLeftOfTheSummaryIcon() {
+        render(ArticleDetailUiState(isLoading = false, article = podcastArticle()))
+
+        val download = composeTestRule
+            .onNodeWithContentDescription(appString(R.string.download_episode_action))
+            .fetchSemanticsNode().boundsInRoot
+        val summary = composeTestRule
+            .onNodeWithContentDescription(appString(R.string.ai_summary_action_generate))
+            .fetchSemanticsNode().boundsInRoot
+
+        assertTrue(download.right <= summary.left)
+    }
+
+    @Test
+    fun episodeDownloadIconStartsTheDownload() {
+        var downloads = 0
+        render(
+            ArticleDetailUiState(isLoading = false, article = podcastArticle()),
+            onRequestEpisodeDownload = { downloads++ },
+        )
+
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.download_episode_action),
+        ).performClick()
+
+        assertEquals(1, downloads)
+    }
+
+    @Test
+    fun downloadingIconCancelsAndExposesProgress() {
+        var cancels = 0
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcastArticle(),
+                downloadState = DownloadState.Downloading(bytes = 1, total = 2),
+            ),
+            onCancelEpisodeDownload = { cancels++ },
+        )
+
+        composeTestRule.onNode(
+            hasStateDescription(appString(R.string.download_progress, 50)),
+        ).assertIsDisplayed()
+        // Only the player scrubber may expose progress; the ring is decorative.
+        composeTestRule.onAllNodes(progressBar).assertCountEquals(1)
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.download_episode_cancel),
+        ).performClick()
+
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun queuedIconExposesUnknownProgressAndCancels() {
+        var cancels = 0
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcastArticle(),
+                downloadState = DownloadState.Queued,
+            ),
+            onCancelEpisodeDownload = { cancels++ },
+        )
+
+        composeTestRule.onNode(
+            hasStateDescription(appString(R.string.download_progress_unknown)),
+        ).assertIsDisplayed()
+        composeTestRule.onAllNodes(progressBar).assertCountEquals(1)
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.download_episode_cancel),
+        ).performClick()
+
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun downloadingWithoutTotalIsIndeterminate() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcastArticle(),
+                downloadState = DownloadState.Downloading(bytes = 0, total = null),
+            ),
+        )
+
+        composeTestRule.onNode(
+            hasStateDescription(appString(R.string.download_progress_unknown)),
+        ).assertIsDisplayed()
+        composeTestRule.onAllNodes(progressBar).assertCountEquals(1)
+    }
+
+    @Test
+    fun downloadingWithZeroTotalIsIndeterminate() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcastArticle(),
+                downloadState = DownloadState.Downloading(bytes = 10, total = 0),
+            ),
+        )
+
+        composeTestRule.onNode(
+            hasStateDescription(appString(R.string.download_progress_unknown)),
+        ).assertIsDisplayed()
+        composeTestRule.onAllNodes(progressBar).assertCountEquals(1)
+    }
+
+    @Test
+    fun downloadingBeyondTotalIsCappedAtOneHundredPercent() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcastArticle(),
+                downloadState = DownloadState.Downloading(bytes = 3, total = 2),
+            ),
+        )
+
+        composeTestRule.onNode(
+            hasStateDescription(appString(R.string.download_progress, 100)),
+        ).assertIsDisplayed()
+        composeTestRule.onAllNodes(progressBar).assertCountEquals(1)
+    }
+
+    @Test
+    fun completedIconRemovesTheDownload() {
+        var removes = 0
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcastArticle(),
+                downloadState = DownloadState.Completed("/downloads/episode.bin"),
+            ),
+            onRemoveEpisodeDownload = { removes++ },
+        )
+
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.download_episode_remove),
+        ).performClick()
+
+        assertEquals(1, removes)
+    }
+
+    @Test
+    fun failedDownloadIconOffersARetry() {
+        var downloads = 0
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcastArticle(),
+                downloadState = DownloadState.Failed(DownloadFailure.Network),
+            ),
+            onRequestEpisodeDownload = { downloads++ },
+        )
+
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.download_episode_action),
+        ).performClick()
+
+        assertEquals(1, downloads)
+    }
+
+    @Test
+    fun deniedNotificationCaptionIsShownForPodcasts() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcastArticle(),
+                downloadPermissionDenied = true,
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.download_notification_denied))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun deniedNotificationCaptionIsAbsentForTextArticles() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                downloadPermissionDenied = true,
+            ),
+        )
+
+        assertAbsentText(appString(R.string.download_notification_denied))
     }
 
     private fun podcastArticle() = article().copy(audioUrl = "https://media.example.com/ep.mp3")

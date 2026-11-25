@@ -1500,6 +1500,28 @@ dependency/permission pins; (2) schema v9, repository, worker and cleanup;
 APKs assemble. Manual checks of background behavior, notifications, offline
 playback and TalkBack remain with the user.
 
+### Post-MVP — episode download icon beside the AI summary icon (2026-11-24)
+
+The episode download control moved out of the bottom mini-player into the
+article metadata row, as an icon immediately to the left of the AI sparkles
+button (shown only when the article has audio). One state-driven button keeps
+all three actions: download arrow for not-downloaded/failed, a small circular
+progress ring with the percentage in its state description while
+queued/downloading (tap to cancel), and a done icon when completed (tap to
+remove). The bottom bar now holds only chapter, scrubber and play/pause; the
+notification-denied caption moved under the metadata row. No ViewModel, Room,
+schema or string-behavior change was needed; the unused
+`download_episode_done` string was removed. Compose semantics tests cover icon
+placement, each state's label/action, exposed progress and the caption. A
+review found two issues that were fixed: the ring's own progress semantics are
+now cleared on a wrapper so TalkBack sees only the button's state description,
+and an unknown/zero total shows an indeterminate spinner instead of a frozen
+0% ring (the production worker does not yet persist the total). All 587 JVM
+tests pass (0 failures) and both debug and release APKs assemble. Manual
+device verification of the icon alignment, progress ring and TalkBack is
+pending. No `DECISIONS.md` entry: this is a presentation change using existing
+patterns.
+
 ## 9. Post-MVP proposals
 
 Ideas collected in `roadmap-rascunho.md`. Except for entries explicitly marked

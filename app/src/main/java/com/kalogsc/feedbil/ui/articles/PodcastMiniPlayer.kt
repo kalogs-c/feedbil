@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,8 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.model.Chapter
-import com.kalogsc.feedbil.domain.model.DownloadState
-import com.kalogsc.feedbil.ui.common.DownloadProgress
 import com.kalogsc.feedbil.ui.common.PlaybackTimeFormatter
 
 /** Test tag for the interactive scrubber (the inner progress bar is decorative). */
@@ -54,8 +50,9 @@ internal const val PODCAST_SCRUBBER_TAG = "podcast_scrubber"
 
 /**
  * Bottom bar for podcast articles: current chapter, progress and play/pause,
- * with a sheet listing every chapter. Position persistence is driven by the
- * ViewModel, never by this composable.
+ * with a sheet listing every chapter. Episode downloads live in the article
+ * metadata row instead. Position persistence is driven by the ViewModel, never
+ * by this composable.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,9 +61,6 @@ internal fun PodcastMiniPlayer(
     onPlayPause: () -> Unit,
     onChapterClick: (Chapter) -> Unit,
     onSeek: (Long) -> Unit,
-    onDownload: () -> Unit,
-    onCancelDownload: () -> Unit,
-    onRemoveDownload: () -> Unit,
 ) {
     var showChapters by remember { mutableStateOf(false) }
     var draggingPosition by remember { mutableStateOf<Long?>(null) }
@@ -88,9 +82,6 @@ internal fun PodcastMiniPlayer(
             else -> R.string.player_play
         },
     )
-    val downloadLabel = stringResource(R.string.download_episode_action)
-    val cancelDownloadLabel = stringResource(R.string.download_episode_cancel)
-    val removeDownloadLabel = stringResource(R.string.download_episode_remove)
     val progressLabel = stringResource(
         R.string.player_progress,
         PlaybackTimeFormatter.format(player.positionMs),
@@ -116,71 +107,6 @@ internal fun PodcastMiniPlayer(
                 ) {
                     Text(stringResource(R.string.player_chapters))
                 }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                when (val download = state.downloadState) {
-                    DownloadState.NotDownloaded, is DownloadState.Failed -> {
-                        Text(
-                            text = stringResource(R.string.download_episode_action),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = onDownload,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics { contentDescription = downloadLabel },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_download_notification),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-
-                    DownloadState.Queued, is DownloadState.Downloading -> {
-                        val progress = download as? DownloadState.Downloading
-                        DownloadProgress(
-                            bytes = progress?.bytes ?: 0L,
-                            total = progress?.total,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = onCancelDownload,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics { contentDescription = cancelDownloadLabel },
-                        ) {
-                            Icon(Icons.Filled.Close, contentDescription = null)
-                        }
-                    }
-
-                    is DownloadState.Completed -> {
-                        Text(
-                            text = stringResource(R.string.download_episode_done),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = onRemoveDownload,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics { contentDescription = removeDownloadLabel },
-                        ) {
-                            Icon(Icons.Filled.Delete, contentDescription = null)
-                        }
-                    }
-                }
-            }
-
-            if (state.downloadPermissionDenied) {
-                Text(
-                    text = stringResource(R.string.download_notification_denied),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {

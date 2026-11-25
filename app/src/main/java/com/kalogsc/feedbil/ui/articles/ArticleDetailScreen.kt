@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -79,6 +80,7 @@ import com.kalogsc.feedbil.domain.ShareContent
 import com.kalogsc.feedbil.domain.ShareTextBuilder
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.Chapter
+import com.kalogsc.feedbil.domain.model.DownloadState
 import com.kalogsc.feedbil.ui.common.DownloadProgress
 import com.kalogsc.feedbil.ui.common.NotificationRationaleDialog
 import com.kalogsc.feedbil.ui.common.formatDateTime
@@ -195,9 +197,6 @@ fun ArticleDetailScreen(
                     onPlayPause = onPlayPause,
                     onChapterClick = onChapterClick,
                     onSeek = onTimestampClick,
-                    onDownload = onRequestEpisodeDownload,
-                    onCancelDownload = onCancelEpisodeDownload,
-                    onRemoveDownload = onRemoveEpisodeDownload,
                 )
             }
         },
@@ -278,6 +277,9 @@ fun ArticleDetailScreen(
                         state = state,
                         onSummaryAction = onSummaryAction,
                         onTimestampClick = onTimestampClick,
+                        onRequestEpisodeDownload = onRequestEpisodeDownload,
+                        onCancelEpisodeDownload = onCancelEpisodeDownload,
+                        onRemoveEpisodeDownload = onRemoveEpisodeDownload,
                     )
                 }
             }
@@ -518,6 +520,85 @@ private fun ModelDownloadDialog(
     )
 }
 
+/**
+ * Icon-only episode download control in the article metadata row. The icon
+ * reflects the current state and a tap runs the matching action; progress is
+ * exposed as the button's state description so TalkBack can read it. The ring's
+ * own progress semantics are cleared on a wrapper so they do not duplicate that
+ * state description.
+ */
+@Composable
+private fun EpisodeDownloadButton(
+    download: DownloadState,
+    onDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onRemoveDownload: () -> Unit,
+) {
+    val downloading = download as? DownloadState.Downloading
+    // A missing or zero total means the worker has not reported a size yet;
+    // the ring is indeterminate then instead of frozen at zero.
+    val fraction = downloading?.total
+        ?.takeIf { it > 0L }
+        ?.let { total -> (downloading.bytes.toFloat() / total).coerceIn(0f, 1f) }
+    val label = stringResource(
+        when (download) {
+            DownloadState.NotDownloaded, is DownloadState.Failed -> R.string.download_episode_action
+            DownloadState.Queued, is DownloadState.Downloading -> R.string.download_episode_cancel
+            is DownloadState.Completed -> R.string.download_episode_remove
+        },
+    )
+    val progressLabel = when {
+        download == DownloadState.Queued -> stringResource(R.string.download_progress_unknown)
+        fraction != null -> stringResource(
+            R.string.download_progress,
+            (fraction * 100).toInt().coerceIn(0, 100),
+        )
+        downloading != null -> stringResource(R.string.download_progress_unknown)
+        else -> null
+    }
+    val onClick = when (download) {
+        DownloadState.NotDownloaded, is DownloadState.Failed -> onDownload
+        DownloadState.Queued, is DownloadState.Downloading -> onCancelDownload
+        is DownloadState.Completed -> onRemoveDownload
+    }
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(48.dp)
+            .semantics {
+                contentDescription = label
+                if (progressLabel != null) stateDescription = progressLabel
+            },
+    ) {
+        when (download) {
+            DownloadState.NotDownloaded, is DownloadState.Failed -> Icon(
+                painter = painterResource(R.drawable.ic_download_notification),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            DownloadState.Queued, is DownloadState.Downloading -> Box(
+                modifier = Modifier.clearAndSetSemantics {},
+                contentAlignment = Alignment.Center,
+            ) {
+                if (fraction != null) {
+                    CircularProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+            }
+            is DownloadState.Completed -> Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
 @Composable
 private fun ArticleContent(
     article: Article,
@@ -525,6 +606,9 @@ private fun ArticleContent(
     state: ArticleDetailUiState,
     onSummaryAction: () -> Unit,
     onTimestampClick: (Long) -> Unit,
+    onRequestEpisodeDownload: () -> Unit,
+    onCancelEpisodeDownload: () -> Unit,
+    onRemoveEpisodeDownload: () -> Unit,
 ) {
     // Feed-provided URLs are untrusted: validate again at the point of use,
     // just like the source URL, before loading or comparing the hero image.
@@ -576,6 +660,14 @@ private fun ArticleContent(
                                 )
                             }
                         }
+                        if (article.audioUrl != null) {
+                            EpisodeDownloadButton(
+                                download = state.downloadState,
+                                onDownload = onRequestEpisodeDownload,
+                                onCancelDownload = onCancelEpisodeDownload,
+                                onRemoveDownload = onRemoveEpisodeDownload,
+                            )
+                        }
                         Spacer(Modifier.width(8.dp))
                         val summaryActionDescription = stringResource(summaryActionLabel(state))
                         IconButton(
@@ -598,6 +690,13 @@ private fun ArticleContent(
                                 )
                             }
                         }
+                    }
+                    if (state.downloadPermissionDenied && article.audioUrl != null) {
+                        Text(
+                            text = stringResource(R.string.download_notification_denied),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     heroUrl?.let { imageUrl ->
                         AsyncImage(
