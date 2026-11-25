@@ -8,9 +8,9 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the podcast mini-player hides its chapters bar when an
-episode has no chapters, instead of showing "Sem capítulo" (2026-11-25). The
-suite has 592 JVM tests, all passing; debug and release APKs assemble.
+Last completed work: chapter rows in the "Capítulos" sheet now grow to fit
+titles that wrap instead of clipping them (2026-11-25). The suite has 593 JVM
+tests, all passing; debug and release APKs assemble.
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one
@@ -36,6 +36,7 @@ approved before writing feature code.
 - Episode download icon: alignment, progress ring and TalkBack.
 - Download removal confirmation dialog.
 - Chapter bar hidden on episodes without chapters.
+- Chapter sheet rows with long, multi-line titles, including font scaling.
 
 ## Not needed for most tasks
 

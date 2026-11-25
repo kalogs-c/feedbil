@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.domain.model.Article
@@ -567,6 +569,26 @@ class ArticleDetailScreenA11yTest {
             .performClick()
 
         assertEquals(215_000L, clicked)
+    }
+
+    @Test
+    fun longChapterTitleRowGrowsToShowEveryLine() {
+        val podcast = podcastArticle()
+        val longTitle = "Um título deliberadamente longo que precisa ocupar várias linhas " +
+            "dentro da folha de capítulos, para garantir que o nome inteiro aparece " +
+            "sem ser cortado quando ele não cabe em uma única linha"
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcast,
+                chapters = listOf(barbenheimerChapter(podcast.id).copy(title = longTitle)),
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.player_chapters)).performClick()
+        composeTestRule.onNodeWithContentDescription(
+            appString(R.string.player_chapter_row, "3:35", longTitle),
+        ).assertHeightIsAtLeast(57.dp)
     }
 
     @Test

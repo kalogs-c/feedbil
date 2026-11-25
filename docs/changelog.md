@@ -621,3 +621,13 @@ the first one. Compose tests cover both the empty and pre-first-chapter cases.
 All 592 JVM tests pass (0 failures) and the debug APK assembles. Manual device
 verification of the shorter player bar is pending. No `DECISIONS.md` entry:
 presentation-only change using existing patterns.
+
+### Post-MVP — chapter sheet rows fit wrapped titles (2026-11-25)
+
+A chapter row in the "Capítulos" sheet no longer clips a title that needs more
+than one line: its fixed 56 dp height became a minimum, so the row grows while
+one-line rows and the tap target stay the same. A Compose regression test
+asserts a multi-line row exceeds 56 dp and fails against the old fixed height.
+All 593 JVM tests pass (0 failures); debug and release APKs assemble. Device
+verification of long titles and font scaling is pending. No `DECISIONS.md`
+entry: presentation-only fix.

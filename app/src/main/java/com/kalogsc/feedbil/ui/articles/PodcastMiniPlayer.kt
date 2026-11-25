@@ -231,7 +231,7 @@ private fun ChapterSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .clickable { onChapterClick(chapter) }
                     .clearAndSetSemantics { contentDescription = label }
                     .padding(vertical = 8.dp),
