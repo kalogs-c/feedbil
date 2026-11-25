@@ -142,6 +142,32 @@ class FeedListScreenA11yTest {
     }
 
     @Test
+    fun importPreviewShowsTagsInTheRowAndItsAccessibleName() {
+        render(
+            FeedListUiState(
+                isLoading = false,
+                importCandidates = listOf(
+                    OpmlImportCandidate(
+                        name = "Tagged Feed",
+                        url = "https://tagged.example.com/rss",
+                        status = OpmlImportStatus.NEW,
+                        tags = listOf("News", "Tech, Tips"),
+                    ),
+                ),
+                selectedImportIndices = setOf(0),
+            ),
+        )
+        val tagsLine = appString(
+            R.string.opml_import_row_tags,
+            "https://tagged.example.com/rss",
+            listOf("News", "Tech, Tips").joinToString(appString(R.string.opml_import_tags_separator)),
+        )
+
+        composeTestRule.onNodeWithText(tagsLine).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Tagged Feed, $tagsLine").assertIsDisplayed()
+    }
+
+    @Test
     fun disabledPreviewRowsIgnoreClicks() {
         val toggled = mutableListOf<Int>()
         render(

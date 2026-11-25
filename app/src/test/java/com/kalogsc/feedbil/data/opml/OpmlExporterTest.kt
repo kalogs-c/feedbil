@@ -47,6 +47,22 @@ class OpmlExporterTest {
     }
 
     @Test
+    fun `writes encoded categories only for feeds that have tags`() {
+        val xml = OpmlExporter.export(
+            listOf(
+                Feed(id = 1, name = "Tagged", url = "https://one.example.com/rss", addedAt = 0),
+                Feed(id = 2, name = "Plain", url = "https://two.example.com/rss", addedAt = 1),
+            ),
+            mapOf(1L to listOf("News", "Tech, Tips", "A/B", "100%", "A & B")),
+        )
+
+        assertTrue(
+            xml.contains("category=\"News,Tech%2C Tips,A%2FB,100%25,A &amp; B\""),
+        )
+        assertTrue(xml.lines().any { it.contains("Plain") && !it.contains("category=") })
+    }
+
+    @Test
     fun `an empty feed list produces an empty body`() {
         val xml = OpmlExporter.export(emptyList())
 

@@ -6,6 +6,8 @@ data class OpmlOutline(
     val name: String?,
     /** Raw `xmlUrl` attribute, trimmed but not yet validated. */
     val url: String,
+    /** Raw `category` attribute, decoded and validated later by the service. */
+    val categories: String? = null,
 )
 
 sealed interface OpmlParseResult {
@@ -37,6 +39,10 @@ data class OpmlImportCandidate(
     val name: String,
     val url: String,
     val status: OpmlImportStatus,
+    /** Valid, unique tag names from the outline's `category`, in file order. */
+    val tags: List<String> = emptyList(),
+    /** Category values that were invalid or repeated and will not be imported. */
+    val skippedTagCount: Int = 0,
 ) {
     val isImportable: Boolean get() = status == OpmlImportStatus.NEW
 }

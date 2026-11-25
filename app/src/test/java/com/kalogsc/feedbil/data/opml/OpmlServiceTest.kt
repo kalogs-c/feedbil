@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.data.opml
 
 import com.kalogsc.feedbil.data.FeedRepository
+import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.testContext
@@ -17,7 +18,8 @@ class OpmlServiceTest {
 
     private val database: FeedbilDatabase = createInMemoryDatabase(testContext())
     private val repository = FeedRepository(database.feedDao()) { 1_000L }
-    private val service = OpmlService(repository)
+    private val tagRepository = TagRepository(database)
+    private val service = OpmlService(repository, tagRepository)
 
     @After
     fun tearDown() {
@@ -141,6 +143,47 @@ class OpmlServiceTest {
     }
 
     @Test
+    fun `prepare decodes valid tags and counts invalid or repeated ones`() = runBlocking {
+        val overLong = "x".repeat(41)
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="Feed" xmlUrl="https://example.com/rss"
+                       category="News, news ,Tech%2C Tips,$overLong,Malformed%zz"/>
+            </body></opml>
+        """.trimIndent()
+
+        val candidate = candidatesFor(xml).single()
+
+        assertEquals(listOf("News", "Tech, Tips", "Malformed%zz"), candidate.tags)
+        assertEquals(2, candidate.skippedTagCount)
+        assertEquals(0, tagRepository.getAll().size)
+    }
+
+    @Test
+    fun `importSelected reuses tags by name and attaches them only to new feeds`() = runBlocking {
+        val existingTag = tagRepository.create("Existing")
+        repository.add("Stored", "https://stored.example.com/rss")
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="First" xmlUrl="https://first.example.com/rss" category="Existing,News"/>
+              <outline title="Second" xmlUrl="https://second.example.com/rss" category="news"/>
+              <outline title="Stored" xmlUrl="https://stored.example.com/rss" category="Other"/>
+            </body></opml>
+        """.trimIndent()
+
+        assertEquals(2, service.importSelected(candidatesFor(xml)))
+        assertEquals(listOf("Existing", "News"), tagRepository.getAll().map { it.name })
+
+        val first = repository.getAll().single { it.name == "First" }
+        val second = repository.getAll().single { it.name == "Second" }
+        val stored = repository.getAll().single { it.name == "Stored" }
+        assertEquals(listOf("Existing", "News"), tagRepository.getByFeed(first.id).map { it.name })
+        assertEquals(listOf("News"), tagRepository.getByFeed(second.id).map { it.name })
+        assertEquals(emptyList<String>(), tagRepository.getByFeed(stored.id).map { it.name })
+        assertEquals(existingTag.id, tagRepository.getAll().single { it.name == "Existing" }.id)
+    }
+
+    @Test
     fun `a malformed document cannot be previewed or stored`() = runBlocking {
         assertEquals(OpmlPrepareResult.InvalidDocument, service.prepare("<opml><body>"))
 
@@ -159,5 +202,38 @@ class OpmlServiceTest {
 
         assertTrue(xml.contains("text=\"One\""))
         assertTrue(xml.contains("xmlUrl=\"https://two.example.com/rss\""))
+    }
+
+    @Test
+    fun `export writes each feed's tags as a category`() = runBlocking {
+        val feed = repository.add("Tagged", "https://tagged.example.com/rss")
+        val tag = tagRepository.create("News")
+        tagRepository.setFeedTags(feed.id, setOf(tag.id))
+
+        val xml = service.export()
+
+        assertTrue(xml.contains("xmlUrl=\"https://tagged.example.com/rss\" category=\"News\""))
+    }
+
+    @Test
+    fun `exported categories round trip through prepare with special names`() = runBlocking {
+        val feed = repository.add("Feed", "https://feed.example.com/rss")
+        val names = listOf(
+            "Comma, Tag",
+            "Slash/Tag",
+            "100%",
+            "A & B",
+            "Quote \"Tag\"",
+            "Line\nBreak",
+            "Tab\tHere",
+        )
+        val ids = names.map { tagRepository.create(it).id }.toSet()
+        tagRepository.setFeedTags(feed.id, ids)
+        val expected = tagRepository.getByFeed(feed.id).map { it.name }
+
+        val candidate = candidatesFor(service.export()).single()
+
+        assertEquals(expected, candidate.tags)
+        assertEquals(0, candidate.skippedTagCount)
     }
 }

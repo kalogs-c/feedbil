@@ -8,9 +8,10 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: chapter rows in the "Capítulos" sheet now grow to fit
-titles that wrap instead of clipping them (2026-11-25). The suite has 593 JVM
-tests, all passing; debug and release APKs assemble.
+Last completed work: OPML export now includes each feed's tags in the standard
+`category` attribute and import restores them onto newly stored feeds
+(2026-11-25). The suite has 602 JVM tests, all passing; debug and release APKs
+assemble.
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one

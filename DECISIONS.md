@@ -91,6 +91,7 @@ kept for history and must not be implemented.
 
 - [OPML import/export and supporting refactors](docs/decisions/2026-11-23-opml-import-export-and-supporting-refactors.md) — 2026-11-23 — **partly superseded** (see file)
 - [OPML import preview](docs/decisions/2026-11-24-opml-import-preview.md) — 2026-11-24
+- [Tags in OPML import and export](docs/decisions/2026-11-25-tags-in-opml-import-and-export.md) — 2026-11-25
 
 ## Quality and accessibility
 

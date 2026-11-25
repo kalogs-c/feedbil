@@ -25,6 +25,7 @@ sealed interface FeedListEvent {
     data class ImportSucceeded(
         val imported: Int,
         val skipped: Int,
+        val skippedTags: Int = 0,
     ) : FeedListEvent
 
     data object ImportEmpty : FeedListEvent
@@ -139,6 +140,8 @@ class FeedListViewModel(
             index in state.selectedImportIndices
         }
         if (selected.isEmpty()) return
+        // Count every row not stored, matching the `skipped` feed count below.
+        val skippedTags = state.importCandidates.sumOf { it.skippedTagCount }
         importInFlight = true
         closePreview()
         viewModelScope.launch {
@@ -148,6 +151,7 @@ class FeedListViewModel(
                     FeedListEvent.ImportSucceeded(
                         imported = imported,
                         skipped = state.importCandidates.size - imported,
+                        skippedTags = skippedTags,
                     ),
                 )
             } catch (cancellation: CancellationException) {

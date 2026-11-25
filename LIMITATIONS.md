@@ -268,19 +268,26 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - The tags page and tag edit page are covered by ViewModel and Robolectric
   Compose tests, but popup layout and TalkBack traversal still need a manual
   device check by the user.
-- OPML export writes only each feed's name and URL. Tags, articles, read state,
-  playback positions and summary caches are not included, so exporting and
+- OPML export writes each feed's name, URL and tags, but not tag colours, tags
+  with no attached feed, articles, read state, playback positions or summary
+  caches. Imported tags take fresh palette colours, so exporting and
   re-importing does not restore the full app state.
+- Tag names in the `category` attribute are percent-escaped when they contain
+  `,`, `/` or `%`. Readers that do not know this convention show the escaped
+  form. Slash-delimited categories from other readers are kept as literal flat
+  tag names, not turned into a hierarchy.
 - OPML folders are flattened: a nested outline becomes a plain subscription and
   no folder is mapped to a Feedbil tag. A feed's name comes from the outline's
   `title` or `text`; when both are missing, the URL host is used.
 - Import does not fetch or verify any feed. Local URL validation accepts only
   absolute `http(s)` URLs; other entries are shown disabled in the preview and
-  are never stored. Existing feeds are never renamed or overwritten.
+  are never stored. Existing feeds are never renamed or overwritten, and tags
+  from a duplicate row are not attached to them.
 - Import is reviewed before writing: new rows start selected, and the user can
   exclude them. Rows whose URL is already stored, repeated later in the file, or
-  invalid (URL or name) are disabled with a reason. The snackbar reports only
-  imported and skipped counts; it does not break skipped entries down by reason.
+  invalid (URL or name) are disabled with a reason. The snackbar reports
+  imported, skipped feed and skipped tag counts; it does not break skipped
+  entries down by reason.
 - Duplicate detection during import compares URLs exactly as stored. A URL that
   differs only by scheme, trailing slash or case is treated as a different feed,
   matching the rest of the app's duplicate rule.

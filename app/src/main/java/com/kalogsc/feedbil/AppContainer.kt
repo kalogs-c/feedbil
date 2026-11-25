@@ -65,7 +65,7 @@ class AppContainer(
     /** Used by the feeds page to read and write OPML documents via SAF. */
     val documentTextStore = DocumentTextStore(context.applicationContext.contentResolver)
 
-    val opmlService = OpmlService(feedRepository)
+    val opmlService = OpmlService(feedRepository, tagRepository)
 
     private val httpClient = FeedHttp.newClient()
 

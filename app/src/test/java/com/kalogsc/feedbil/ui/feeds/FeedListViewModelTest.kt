@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.ui.feeds
 
 import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.data.FeedRepository
+import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.local.FeedDao
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
@@ -35,6 +36,7 @@ class FeedListViewModelTest {
 
     private val database: FeedbilDatabase = createInMemoryDatabase(testContext())
     private val repository = FeedRepository(database.feedDao()) { ADDED_AT }
+    private val tagRepository = TagRepository(database)
 
     @After
     fun tearDown() {
@@ -46,7 +48,7 @@ class FeedListViewModelTest {
         repository.add("First", "https://first.example.com/rss")
         repository.add("Second", "https://second.example.com/rss")
 
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
 
         val state = viewModel.awaitState { !it.isLoading }
         assertEquals(listOf("First", "Second"), state.feeds.map { it.name })
@@ -55,7 +57,7 @@ class FeedListViewModelTest {
 
     @Test
     fun `an empty database produces an empty list`() = runBlocking {
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
 
         val state = viewModel.awaitState { !it.isLoading }
         assertTrue(state.feeds.isEmpty())
@@ -64,7 +66,7 @@ class FeedListViewModelTest {
     @Test
     fun `deleting a feed removes it from the list`() = runBlocking {
         val feed = repository.add("Example", "https://example.com/rss")
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
         viewModel.awaitState { it.feeds.isNotEmpty() }
 
         viewModel.delete(feed.id)
@@ -103,7 +105,7 @@ class FeedListViewModelTest {
     @Test
     fun `a prepared preview selects new rows by default`() = runBlocking {
         repository.add("Existing", "https://existing.example.com/rss")
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
 
         viewModel.prepareImport(importXml())
 
@@ -129,7 +131,7 @@ class FeedListViewModelTest {
     @Test
     fun `confirming stores only kept rows and reports skipped ones`() = runBlocking {
         repository.add("Existing", "https://existing.example.com/rss")
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
         val received = async(Dispatchers.Main) { viewModel.events.first() }
         viewModel.prepareImport(importXml())
         viewModel.awaitState { it.importCandidates.isNotEmpty() }
@@ -148,8 +150,58 @@ class FeedListViewModelTest {
     }
 
     @Test
+    fun `a preview carries tags and confirmation reports skipped tags`() = runBlocking {
+        val overLong = "x".repeat(41)
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="Tagged" xmlUrl="https://tagged.example.com/rss"
+                       category="News,$overLong"/>
+            </body></opml>
+        """.trimIndent()
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
+        val received = async(Dispatchers.Main) { viewModel.events.first() }
+
+        viewModel.prepareImport(xml)
+        val state = viewModel.awaitState { it.importCandidates.isNotEmpty() }
+        assertEquals(listOf("News"), state.importCandidates.single().tags)
+        assertEquals(1, state.importCandidates.single().skippedTagCount)
+
+        viewModel.confirmImport()
+
+        assertEquals(
+            FeedListEvent.ImportSucceeded(imported = 1, skipped = 0, skippedTags = 1),
+            withTimeout(AWAIT_TIMEOUT_MS) { received.await() },
+        )
+        val feed = repository.getAll().single()
+        assertEquals(listOf("News"), tagRepository.getByFeed(feed.id).map { it.name })
+    }
+
+    @Test
+    fun `skipped tags count rows the user excluded too`() = runBlocking {
+        val overLong = "x".repeat(41)
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="Kept" xmlUrl="https://kept.example.com/rss" category="News"/>
+              <outline title="Excluded" xmlUrl="https://excluded.example.com/rss" category="$overLong"/>
+            </body></opml>
+        """.trimIndent()
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
+        val received = async(Dispatchers.Main) { viewModel.events.first() }
+
+        viewModel.prepareImport(xml)
+        viewModel.awaitState { it.importCandidates.isNotEmpty() }
+        viewModel.toggleImport(1)
+        viewModel.confirmImport()
+
+        assertEquals(
+            FeedListEvent.ImportSucceeded(imported = 1, skipped = 1, skippedTags = 1),
+            withTimeout(AWAIT_TIMEOUT_MS) { received.await() },
+        )
+    }
+
+    @Test
     fun `cancelling the preview stores nothing`() = runBlocking {
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
         viewModel.prepareImport(importXml())
         viewModel.awaitState { it.importCandidates.isNotEmpty() }
 
@@ -161,7 +213,7 @@ class FeedListViewModelTest {
 
     @Test
     fun `an empty OPML document emits an empty event`() = runBlocking {
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
         val received = async(Dispatchers.Main) { viewModel.events.first() }
 
         viewModel.prepareImport("<opml version=\"2.0\"><body/></opml>")
@@ -173,7 +225,7 @@ class FeedListViewModelTest {
 
     @Test
     fun `an invalid OPML document emits an import failure`() = runBlocking {
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
         val received = async(Dispatchers.Main) { viewModel.events.first() }
 
         viewModel.prepareImport("<opml><body>")
@@ -186,7 +238,7 @@ class FeedListViewModelTest {
     fun `repeated confirmations import the selection only once`() = runBlocking {
         val insertDao = CountingInsertDao(database.feedDao())
         val countingRepository = FeedRepository(insertDao) { ADDED_AT }
-        val viewModel = FeedListViewModel(countingRepository, OpmlService(countingRepository))
+        val viewModel = FeedListViewModel(countingRepository, OpmlService(countingRepository, tagRepository))
         val received = async(Dispatchers.Main) { viewModel.events.first() }
         viewModel.prepareImport(importXml())
         viewModel.awaitState { it.importCandidates.isNotEmpty() }
@@ -214,7 +266,7 @@ class FeedListViewModelTest {
     @Test
     fun `export text contains the stored feeds`() = runBlocking {
         repository.add("Example", "https://example.com/rss")
-        val viewModel = FeedListViewModel(repository, OpmlService(repository))
+        val viewModel = FeedListViewModel(repository, OpmlService(repository, tagRepository))
 
         val xml = viewModel.exportText()
 
@@ -224,7 +276,7 @@ class FeedListViewModelTest {
 
     private fun failingViewModel(): FeedListViewModel {
         val repository = failingRepository()
-        return FeedListViewModel(repository, OpmlService(repository))
+        return FeedListViewModel(repository, OpmlService(repository, tagRepository))
     }
 
     private fun failingRepository(): FeedRepository =

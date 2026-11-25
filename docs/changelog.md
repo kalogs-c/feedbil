@@ -631,3 +631,19 @@ asserts a multi-line row exceeds 56 dp and fails against the old fixed height.
 All 593 JVM tests pass (0 failures); debug and release APKs assemble. Device
 verification of long titles and font scaling is pending. No `DECISIONS.md`
 entry: presentation-only fix.
+
+### Post-MVP — tags in OPML import and export (2026-11-25)
+
+OPML export now adds each feed's tags as a standard OPML 2.0 `category`
+attribute. Names with `,`, `/` or `%` are percent-escaped so they round-trip;
+import decodes them, validates with the tag-name rule, reuses local tags by name
+and attaches them only to newly stored feeds. The preview lists tags per row and
+the result snackbar counts skipped tag values. Duplicate feeds stay untouched,
+colours and unassigned tags are not exported, and other readers' slash
+categories are kept as literal flat names. No schema, dependency or picker
+change. A review pass escaped XML attribute whitespace, added an export → import
+round-trip test for special tag names, aligned the skipped-tag count with the
+skipped-feed count and moved the tag separator into a string resource. All 602
+JVM tests pass (0 failures) and both debug and release APKs assemble; device
+checks of the dialog and TalkBack remain pending. Decision and alternatives are
+in `DECISIONS.md`; limits in `LIMITATIONS.md`.

@@ -8,7 +8,8 @@ import java.io.StringReader
 
 /**
  * Reads the small OPML subset Feedbil needs: nested `outline` elements with an
- * `xmlUrl`, using `title` or `text` as the suggested name. Folders are flattened.
+ * `xmlUrl`, using `title` or `text` as the suggested name and `category` as the
+ * suggested tags. Folders are flattened.
  *
  * The input is untrusted: a DOCTYPE (and therefore entity declarations) is
  * rejected before parsing, and oversized documents are refused outright.
@@ -45,7 +46,12 @@ object OpmlParser {
                                     .firstNotNullOfOrNull { attribute ->
                                         parser.attributeValue(attribute)?.trim()?.takeIf { it.isNotEmpty() }
                                     }
-                                outlines += OpmlOutline(name = name, url = url)
+                                val categories = parser.attributeValue(CATEGORY_ATTRIBUTE)
+                                outlines += OpmlOutline(
+                                    name = name,
+                                    url = url,
+                                    categories = categories?.takeIf { it.isNotBlank() },
+                                )
                             }
                         }
                     }
@@ -68,6 +74,7 @@ object OpmlParser {
     private const val URL_ATTRIBUTE = "xmlUrl"
     private const val TITLE_ATTRIBUTE = "title"
     private const val TEXT_ATTRIBUTE = "text"
+    private const val CATEGORY_ATTRIBUTE = "category"
     // Mirrors DocumentTextStore's byte cap for callers that parse text directly.
     private const val MAX_CHARS = 2 * 1024 * 1024
     private val DOCTYPE = Regex("""<!DOCTYPE""", RegexOption.IGNORE_CASE)

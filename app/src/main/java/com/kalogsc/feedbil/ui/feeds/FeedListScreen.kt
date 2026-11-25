@@ -161,11 +161,19 @@ fun FeedListScreen(
         events.collect { event ->
             val message = when (event) {
                 FeedListEvent.DeleteFailed -> deleteFailedMessage
-                is FeedListEvent.ImportSucceeded -> context.getString(
-                    R.string.opml_import_success,
-                    event.imported,
-                    event.skipped,
-                )
+                is FeedListEvent.ImportSucceeded -> buildString {
+                    append(context.getString(R.string.opml_import_success, event.imported, event.skipped))
+                    if (event.skippedTags > 0) {
+                        append(' ')
+                        append(
+                            context.resources.getQuantityString(
+                                R.plurals.opml_import_skipped_tags,
+                                event.skippedTags,
+                                event.skippedTags,
+                            ),
+                        )
+                    }
+                }
 
                 FeedListEvent.ImportEmpty -> importEmptyMessage
                 FeedListEvent.ImportFailed -> importFailedMessage
@@ -294,15 +302,25 @@ private fun ImportPreviewDialog(
                         OpmlImportStatus.INVALID_NAME ->
                             stringResource(R.string.opml_import_invalid_name)
                     }
+                    val separator = stringResource(R.string.opml_import_tags_separator)
+                    val tagsLine = if (reason == null && candidate.tags.isNotEmpty()) {
+                        stringResource(
+                            R.string.opml_import_row_tags,
+                            candidate.url,
+                            candidate.tags.joinToString(separator),
+                        )
+                    } else {
+                        null
+                    }
                     CheckableRow(
                         checked = index in selectedIndices,
                         enabled = candidate.isImportable,
                         onCheckedChange = { onToggle(index) },
                         label = candidate.name,
-                        supportingText = reason ?: candidate.url,
+                        supportingText = reason ?: tagsLine ?: candidate.url,
                         supportingTextIsError = reason != null,
                         testTag = "opml_import_checkbox_$index",
-                        checkboxContentDescription = listOfNotNull(candidate.name, reason)
+                        checkboxContentDescription = listOfNotNull(candidate.name, reason, tagsLine)
                             .joinToString(", "),
                     )
                 }

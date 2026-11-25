@@ -25,10 +25,16 @@
     <string name="opml_import_duplicate_file">Duplicado neste arquivo</string>
     <string name="opml_import_invalid_url">Endereço inválido</string>
     <string name="opml_import_invalid_name">Nome inválido</string>
+    <string name="opml_import_row_tags">%1$s · Tags: %2$s</string>
+    <string name="opml_import_tags_separator">", "</string>
     <string name="opml_import_success">Importados: %1$d. Não importados: %2$d.</string>
+    <plurals name="opml_import_skipped_tags">
+        <item quantity="one">%1$d tag ignorada.</item>
+        <item quantity="other">%1$d tags ignoradas.</item>
+    </plurals>
     <string name="opml_import_empty">Nenhum feed encontrado no arquivo.</string>
     <string name="opml_import_failed">Não foi possível importar o OPML. Verifique o arquivo e tente novamente.</string>
-    <string name="opml_export_success">Feeds exportados.</string>
+    <string name="opml_export_success">Feeds e tags exportados.</string>
     <string name="opml_export_failed">Não foi possível exportar os feeds.</string>
 
     <!-- Add/edit feed -->

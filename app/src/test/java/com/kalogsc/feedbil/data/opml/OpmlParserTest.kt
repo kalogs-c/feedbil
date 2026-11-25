@@ -92,6 +92,30 @@ class OpmlParserTest {
     }
 
     @Test
+    fun `reads the category attribute without decoding it`() {
+        val xml = """
+            <opml version="2.0"><body>
+              <outline title="Feed" xmlUrl="https://example.com/rss" category="News,Tech%2C Tips"/>
+              <outline title="Blank" xmlUrl="https://blank.example.com/rss" category="   "/>
+            </body></opml>
+        """.trimIndent()
+
+        assertEquals(
+            OpmlParseResult.Success(
+                listOf(
+                    OpmlOutline(
+                        name = "Feed",
+                        url = "https://example.com/rss",
+                        categories = "News,Tech%2C Tips",
+                    ),
+                    OpmlOutline(name = "Blank", url = "https://blank.example.com/rss"),
+                ),
+            ),
+            OpmlParser.parse(xml),
+        )
+    }
+
+    @Test
     fun `an empty body produces no outlines`() {
         assertEquals(
             OpmlParseResult.Success(emptyList()),
