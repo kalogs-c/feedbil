@@ -761,6 +761,7 @@ class ArticleDetailScreenA11yTest {
         composeTestRule.onNodeWithText(appString(R.string.action_remove)).performClick()
 
         assertEquals(1, removes)
+        assertAbsentText(appString(R.string.download_episode_remove_title))
     }
 
     @Test
