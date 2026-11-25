@@ -49,10 +49,10 @@ import com.kalogsc.feedbil.ui.common.PlaybackTimeFormatter
 internal const val PODCAST_SCRUBBER_TAG = "podcast_scrubber"
 
 /**
- * Bottom bar for podcast articles: current chapter, progress and play/pause,
- * with a sheet listing every chapter. Episode downloads live in the article
- * metadata row instead. Position persistence is driven by the ViewModel, never
- * by this composable.
+ * Bottom bar for podcast articles: playback progress and play/pause, plus a
+ * chapter row and sheet when the episode has chapters. Episode downloads live
+ * in the article metadata row instead. Position persistence is driven by the
+ * ViewModel, never by this composable.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +65,7 @@ internal fun PodcastMiniPlayer(
     var showChapters by remember { mutableStateOf(false) }
     var draggingPosition by remember { mutableStateOf<Long?>(null) }
     val player = state.player
+    val hasChapters = state.chapters.isNotEmpty()
     val duration = player.durationMs.coerceAtLeast(0L)
     // A drag belonging to a previous episode must not seek the current one.
     // Duration is deliberately not a key: a late correction must not cancel a
@@ -93,19 +94,21 @@ internal fun PodcastMiniPlayer(
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = state.currentChapter?.title
-                        ?: stringResource(R.string.player_no_chapter),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { showChapters = true },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(stringResource(R.string.player_chapters))
+            if (hasChapters) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = state.currentChapter?.title
+                            ?: stringResource(R.string.player_no_chapter),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = { showChapters = true },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.player_chapters))
+                    }
                 }
             }
 
@@ -174,7 +177,7 @@ internal fun PodcastMiniPlayer(
         }
     }
 
-    if (showChapters) {
+    if (showChapters && hasChapters) {
         ModalBottomSheet(onDismissRequest = { showChapters = false }) {
             ChapterSheet(
                 chapters = state.chapters,
@@ -219,37 +222,29 @@ private fun ChapterSheet(
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(8.dp))
-        if (chapters.isEmpty()) {
-            Text(
-                text = stringResource(R.string.player_no_chapters),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        chapters.forEach { chapter ->
+            val label = stringResource(
+                R.string.player_chapter_row,
+                PlaybackTimeFormatter.format(chapter.startMs),
+                chapter.title,
             )
-        } else {
-            chapters.forEach { chapter ->
-                val label = stringResource(
-                    R.string.player_chapter_row,
-                    PlaybackTimeFormatter.format(chapter.startMs),
-                    chapter.title,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clickable { onChapterClick(chapter) }
+                    .clearAndSetSemantics { contentDescription = label }
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = PlaybackTimeFormatter.format(chapter.startMs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clickable { onChapterClick(chapter) }
-                        .clearAndSetSemantics { contentDescription = label }
-                        .padding(vertical = 8.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = PlaybackTimeFormatter.format(chapter.startMs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(text = chapter.title, style = MaterialTheme.typography.bodyMedium)
-                }
-                HorizontalDivider()
+                Text(text = chapter.title, style = MaterialTheme.typography.bodyMedium)
             }
+            HorizontalDivider()
         }
         Spacer(Modifier.height(24.dp))
     }

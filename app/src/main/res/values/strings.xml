@@ -207,7 +207,6 @@
     <string name="player_pause">Pausar</string>
     <string name="player_chapters">Capítulos</string>
     <string name="player_no_chapter">Sem capítulo</string>
-    <string name="player_no_chapters">Este episódio não tem capítulos.</string>
     <string name="player_loading">Carregando áudio</string>
     <string name="player_progress">%1$s de %2$s</string>
     <string name="player_chapter_row">Ir para %1$s — %2$s</string>

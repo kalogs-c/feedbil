@@ -609,3 +609,15 @@ reversible. Compose tests cover the dialog text, no removal before confirmation,
 confirm, cancel and the initial hidden state. All 590 JVM tests pass (0 failures).
 Manual device verification of the dialog and TalkBack is pending. No
 `DECISIONS.md` entry: this reuses the approved AlertDialog pattern.
+
+### Post-MVP — hide the chapters bar when an episode has no chapters (2026-11-25)
+
+The podcast mini-player no longer shows the current-chapter row or the
+"Capítulos" button when the feed supplies no chapters; the scrubber and
+play/pause controls stay in place. The chapter sheet is gated by the same
+condition, so its empty-state message and the `player_no_chapters` string were
+removed. "Sem capítulo" still appears when chapters exist but playback is before
+the first one. Compose tests cover both the empty and pre-first-chapter cases.
+All 592 JVM tests pass (0 failures) and the debug APK assembles. Manual device
+verification of the shorter player bar is pending. No `DECISIONS.md` entry:
+presentation-only change using existing patterns.

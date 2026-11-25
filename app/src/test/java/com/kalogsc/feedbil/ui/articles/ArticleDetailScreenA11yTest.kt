@@ -519,6 +519,40 @@ class ArticleDetailScreenA11yTest {
     }
 
     @Test
+    fun podcastWithoutChaptersHidesChapterBarButKeepsControls() {
+        val podcast = podcastArticle()
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcast,
+                player = PlaybackSnapshot(mediaId = podcast.id.toString()),
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.player_chapters)).assertIsNotDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.player_no_chapter)).assertIsNotDisplayed()
+        composeTestRule.onNodeWithContentDescription(appString(R.string.player_play))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag(PODCAST_SCRUBBER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun chapterBarShowsFallbackWhenPositionPrecedesFirstChapter() {
+        val podcast = podcastArticle()
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = podcast,
+                chapters = listOf(barbenheimerChapter(podcast.id)),
+                player = PlaybackSnapshot(mediaId = podcast.id.toString(), positionMs = 0L),
+            ),
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.player_no_chapter)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.player_chapters)).assertIsDisplayed()
+    }
+
+    @Test
     fun chapterSheetRowsSeekToTheirOffset() {
         val podcast = podcastArticle()
         val chapter = barbenheimerChapter(podcast.id)
