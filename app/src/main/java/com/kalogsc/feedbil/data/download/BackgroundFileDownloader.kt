@@ -70,9 +70,10 @@ class BackgroundFileDownloader(private val httpClient: OkHttpClient) {
         val partial = File(target.destination.parentFile, target.destination.name + PART_SUFFIX)
         val metadata = File(partial.parentFile, partial.name + METADATA_SUFFIX)
 
+        val expectedBytes = target.expectedBytes
         val resumable = allowResume && partial.isFile && metadata.isFile &&
             metadata.readText() == target.url &&
-            (target.expectedBytes == null || partial.length() < target.expectedBytes!!)
+            (expectedBytes == null || partial.length() < expectedBytes)
         val offset = if (resumable) partial.length() else 0L
         if (offset == 0L) {
             partial.delete()
@@ -112,7 +113,7 @@ class BackgroundFileDownloader(private val httpClient: OkHttpClient) {
                 metadata.writeText(target.url)
 
                 val contentLength = body.contentLength().takeIf { it > 0L }
-                val total = target.expectedBytes
+                val total = expectedBytes
                     ?: contentLength?.let { it + if (appending) offset else 0L }
                 var bytes = if (appending) offset else 0L
                 var written = 0L
@@ -146,7 +147,7 @@ class BackgroundFileDownloader(private val httpClient: OkHttpClient) {
                         DownloadOutcome.Failure(DownloadFailure.Network),
                     )
                 }
-                target.expectedBytes?.let { expected ->
+                expectedBytes?.let { expected ->
                     if (bytes != expected) {
                         partial.delete()
                         metadata.delete()

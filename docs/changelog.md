@@ -647,3 +647,15 @@ skipped-feed count and moved the tag separator into a string resource. All 602
 JVM tests pass (0 failures) and both debug and release APKs assemble; device
 checks of the dialog and TalkBack remain pending. Decision and alternatives are
 in `DECISIONS.md`; limits in `LIMITATIONS.md`.
+
+### Post-MVP — behavior-preserving cleanup (2026-11-26)
+
+A review pass removed duplication without changing behavior: the URL uniqueness
+check in `FeedFormViewModel`, the repeated filtered-empty `when` in
+`ArticleListScreen` and the tag picker block in `FeedFormScreen` now each have a
+single implementation. The last `!!` in `BackgroundFileDownloader`, the
+generated example tests and a forward reference in `AppContainer` were also
+removed. A code-review and a simplify pass found no functional issue; the
+latter dropped an over-engineered result type in favour of the simpler helper.
+All 601 JVM tests pass (down one because the generated example test was
+deleted). No decision, schema, UI text or dependency change.

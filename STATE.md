@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-11-25
+**Updated:** 2026-11-26
 
 ## Where the project is
 
@@ -8,10 +8,12 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: OPML export now includes each feed's tags in the standard
-`category` attribute and import restores them onto newly stored feeds
-(2026-11-25). The suite has 602 JVM tests, all passing; debug and release APKs
-assemble.
+Last completed work: a behavior-preserving cleanup pass removed the duplicated
+URL verification in `FeedFormViewModel`, the repeated empty-state `when` in
+`ArticleListScreen` and the repeated tag picker in `FeedFormScreen`; it also
+removed the last `!!`, the generated example tests and a forward reference in
+`AppContainer` (2026-11-26). The suite has 601 JVM tests, all passing (down one
+because the generated `ExampleUnitTest` was deleted).
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one

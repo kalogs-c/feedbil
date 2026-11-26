@@ -203,23 +203,16 @@ class FeedFormViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isVerifying = true, submitError = null) }
 
-            val urlTaken = try {
-                feedRepository.isUrlTaken(url, exceptFeedId = feedId)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                failWith(FeedSubmitError.Storage)
-                return@launch
-            }
-            if (urlTaken) {
-                failWith(FeedSubmitError.DuplicateUrl)
+            val takenError = urlTakenError(url)
+            if (takenError != null) {
+                failWith(takenError)
                 return@launch
             }
 
             val result = feedFetcher.fetch(url)
-            val fetchError = fetchError(result)
-            if (fetchError != null) {
-                failWith(fetchError)
+            val error = fetchError(result)
+            if (error != null) {
+                failWith(error)
                 return@launch
             }
             val success = result as FeedFetchResult.Success
@@ -277,26 +270,19 @@ class FeedFormViewModel(
 
             var fetched: FeedFetchResult.Success? = null
             if (!isNew) {
-                val urlTaken = try {
-                    feedRepository.isUrlTaken(url, exceptFeedId = feedId)
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (error: Exception) {
-                    failWith(FeedSubmitError.Storage)
-                    return@launch
-                }
-                if (urlTaken) {
-                    failWith(FeedSubmitError.DuplicateUrl)
+                val takenError = urlTakenError(url)
+                if (takenError != null) {
+                    failWith(takenError)
                     return@launch
                 }
                 if (url != storedUrl) {
                     val result = feedFetcher.fetch(url)
-                    val fetchError = fetchError(result)
-                    if (fetchError != null) {
-                        failWith(fetchError)
+                    val error = fetchError(result)
+                    if (error != null) {
+                        failWith(error)
                         return@launch
                     }
-                    fetched = result as? FeedFetchResult.Success
+                    fetched = result as FeedFetchResult.Success
                 }
             } else {
                 fetched = verified
@@ -367,6 +353,19 @@ class FeedFormViewModel(
         } catch (error: Exception) {
             failWith(FeedSubmitError.Storage)
         }
+    }
+
+    /** Null when the URL is free; a storage failure is reported as [FeedSubmitError.Storage]. */
+    private suspend fun urlTakenError(url: String): FeedSubmitError? = try {
+        if (feedRepository.isUrlTaken(url, exceptFeedId = feedId)) {
+            FeedSubmitError.DuplicateUrl
+        } else {
+            null
+        }
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        FeedSubmitError.Storage
     }
 
     private fun fetchError(result: FeedFetchResult): FeedSubmitError? = when (result) {

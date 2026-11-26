@@ -264,16 +264,7 @@ private fun NameStep(
 
         Spacer(Modifier.height(16.dp))
 
-        TagPicker(
-            tags = state.availableTags,
-            selectedIds = state.selectedTagIds,
-            search = state.tagSearch,
-            error = state.tagError,
-            enabled = !state.isSaving && !state.isAddingTag,
-            onSearchChange = onTagSearchChange,
-            onAdd = onAddTag,
-            onToggle = onToggleTag,
-        )
+        TagsSection(state, onTagSearchChange, onAddTag, onToggleTag)
 
         SaveFooter(state.isSaving, state.isAddingTag, state.submitError, onSave)
     }
@@ -315,19 +306,30 @@ private fun EditFeedFields(
 
         Spacer(Modifier.height(16.dp))
 
-        TagPicker(
-            tags = state.availableTags,
-            selectedIds = state.selectedTagIds,
-            search = state.tagSearch,
-            error = state.tagError,
-            enabled = !state.isSaving && !state.isAddingTag,
-            onSearchChange = onTagSearchChange,
-            onAdd = onAddTag,
-            onToggle = onToggleTag,
-        )
+        TagsSection(state, onTagSearchChange, onAddTag, onToggleTag)
 
         SaveFooter(state.isSaving, state.isAddingTag, state.submitError, onSave)
     }
+}
+
+/** Tag selection shared by the add-flow name step and the edit screen. */
+@Composable
+private fun TagsSection(
+    state: FeedFormUiState,
+    onTagSearchChange: (String) -> Unit,
+    onAddTag: () -> Unit,
+    onToggleTag: (Long) -> Unit,
+) {
+    TagPicker(
+        tags = state.availableTags,
+        selectedIds = state.selectedTagIds,
+        search = state.tagSearch,
+        error = state.tagError,
+        enabled = !state.isSaving && !state.isAddingTag,
+        onSearchChange = onTagSearchChange,
+        onAdd = onAddTag,
+        onToggle = onToggleTag,
+    )
 }
 
 /** Save button and the feedback shown below it, shared by both save screens. */

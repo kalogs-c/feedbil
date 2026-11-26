@@ -81,20 +81,6 @@ class AppContainer(
     val feedFetcher = FeedFetcher(feedXmlSource::fetch)
 
     /**
-     * Trigger-agnostic refresh unit. The article list calls it today; a future
-     * background worker can call the same instance without touching UI code.
-     */
-    val feedRefreshService = FeedRefreshService(
-        feedRepository = feedRepository,
-        articleRepository = articleRepository,
-        fetchFeed = feedFetcher::fetch,
-        clock = clock,
-        afterRetention = {
-            downloadRepository.pruneOrphanedFiles { id -> articleRepository.getById(id) != null }
-        },
-    )
-
-    /**
      * Model downloads need much longer timeouts than feed requests. The native
      * engine is created lazily by the summarizer, not at app startup.
      */
@@ -126,6 +112,21 @@ class AppContainer(
         dao = database.downloadDao(),
         filesDir = context.applicationContext.filesDir,
         scheduler = downloadScheduler,
+    )
+
+    /**
+     * Trigger-agnostic refresh unit. The article list calls it today; a future
+     * background worker can call the same instance without touching UI code.
+     * Declared after [downloadRepository] because retention prunes its files.
+     */
+    val feedRefreshService = FeedRefreshService(
+        feedRepository = feedRepository,
+        articleRepository = articleRepository,
+        fetchFeed = feedFetcher::fetch,
+        clock = clock,
+        afterRetention = {
+            downloadRepository.pruneOrphanedFiles { id -> articleRepository.getById(id) != null }
+        },
     )
 
     val modelManager = ModelManager(context.applicationContext.filesDir, downloadRepository)

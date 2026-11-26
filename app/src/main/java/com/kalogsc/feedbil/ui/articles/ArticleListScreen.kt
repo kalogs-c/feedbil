@@ -1,5 +1,6 @@
 package com.kalogsc.feedbil.ui.articles
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -352,53 +353,23 @@ fun ArticleListScreen(
 
                     state.articles.isEmpty() && failureMessage != null -> ErrorState(onRetry = onRefresh)
 
-                    state.articles.isEmpty() -> when {
-                        activeFilter.feedId != null && activeFilter.unreadOnly ->
+                    state.articles.isEmpty() -> {
+                        val content = filterEmptyContent(activeFilter)
+                        if (content != null) {
                             FilterEmptyState(
-                                title = stringResource(R.string.filter_feed_unread_empty_title),
-                                description = stringResource(R.string.filter_feed_unread_empty_description),
-                                actionTag = "feed_unread_filter_empty_show_all",
+                                title = stringResource(content.title),
+                                description = stringResource(content.description),
+                                actionTag = content.actionTag,
                                 onShowAll = onClearFilter,
                             )
-
-                        activeFilter.feedId != null ->
-                            FilterEmptyState(
-                                title = stringResource(R.string.filter_empty_title),
-                                description = stringResource(R.string.filter_empty_description),
-                                actionTag = "filter_empty_show_all",
-                                onShowAll = onClearFilter,
+                        } else {
+                            EmptyState(
+                                title = stringResource(R.string.articles_empty_title),
+                                description = stringResource(R.string.articles_empty_description),
+                                actionLabel = stringResource(R.string.action_refresh),
+                                onAction = onRefresh,
                             )
-
-                        activeFilter.unreadOnly && activeFilter.tagIds.isNotEmpty() ->
-                            FilterEmptyState(
-                                title = stringResource(R.string.filter_unread_tags_empty_title),
-                                description = stringResource(R.string.filter_unread_tags_empty_description),
-                                actionTag = "unread_tags_filter_empty_show_all",
-                                onShowAll = onClearFilter,
-                            )
-
-                        activeFilter.unreadOnly ->
-                            FilterEmptyState(
-                                title = stringResource(R.string.filter_unread_empty_title),
-                                description = stringResource(R.string.filter_unread_empty_description),
-                                actionTag = "unread_filter_empty_show_all",
-                                onShowAll = onClearFilter,
-                            )
-
-                        activeFilter.tagIds.isNotEmpty() ->
-                            FilterEmptyState(
-                                title = stringResource(R.string.filter_tag_empty_title),
-                                description = stringResource(R.string.filter_tag_empty_description),
-                                actionTag = "tag_filter_empty_show_all",
-                                onShowAll = onClearFilter,
-                            )
-
-                        else -> EmptyState(
-                            title = stringResource(R.string.articles_empty_title),
-                            description = stringResource(R.string.articles_empty_description),
-                            actionLabel = stringResource(R.string.action_refresh),
-                            onAction = onRefresh,
-                        )
+                        }
                     }
 
                     else -> ArticleList(
@@ -518,6 +489,48 @@ private fun TagFilterPanel(
             )
         },
     )
+}
+
+/** Resource IDs and test tag for the empty state of one active filter. */
+private data class FilterEmptyContent(
+    @StringRes val title: Int,
+    @StringRes val description: Int,
+    val actionTag: String,
+)
+
+/** Picks the message for an active filter, or null when no filter narrows the list. */
+private fun filterEmptyContent(filter: ArticleFilter): FilterEmptyContent? = when {
+    filter.feedId != null && filter.unreadOnly -> FilterEmptyContent(
+        title = R.string.filter_feed_unread_empty_title,
+        description = R.string.filter_feed_unread_empty_description,
+        actionTag = "feed_unread_filter_empty_show_all",
+    )
+
+    filter.feedId != null -> FilterEmptyContent(
+        title = R.string.filter_empty_title,
+        description = R.string.filter_empty_description,
+        actionTag = "filter_empty_show_all",
+    )
+
+    filter.unreadOnly && filter.tagIds.isNotEmpty() -> FilterEmptyContent(
+        title = R.string.filter_unread_tags_empty_title,
+        description = R.string.filter_unread_tags_empty_description,
+        actionTag = "unread_tags_filter_empty_show_all",
+    )
+
+    filter.unreadOnly -> FilterEmptyContent(
+        title = R.string.filter_unread_empty_title,
+        description = R.string.filter_unread_empty_description,
+        actionTag = "unread_filter_empty_show_all",
+    )
+
+    filter.tagIds.isNotEmpty() -> FilterEmptyContent(
+        title = R.string.filter_tag_empty_title,
+        description = R.string.filter_tag_empty_description,
+        actionTag = "tag_filter_empty_show_all",
+    )
+
+    else -> null
 }
 
 /** Empty state for a narrowing filter, with a "show all" escape action. */
