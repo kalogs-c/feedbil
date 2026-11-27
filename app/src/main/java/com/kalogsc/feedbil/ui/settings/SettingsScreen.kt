@@ -2,17 +2,16 @@ package com.kalogsc.feedbil.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -160,16 +160,15 @@ fun SettingsScreen(
         }
     }
 
-    val field = openDialog
-    if (field != null) {
-        val current = when (field) {
+    if (openDialog != null) {
+        val current = when (openDialog) {
             RetentionField.AGE_DAYS -> retention.maxAgeDays
             RetentionField.ARTICLE_COUNT -> retention.maxArticlesPerFeed
         }
         RetentionChoiceDialog(
-            field = field,
+            field = openDialog,
             current = current,
-            onSelect = { onSelect(field, it) },
+            onSelect = { onSelect(openDialog, it) },
             onDismiss = onDismissDialog,
         )
     }
@@ -229,15 +228,16 @@ private fun RetentionChoiceDialog(
                     ) {
                         // The row owns selection semantics, but the radio still
                         // needs its own click handler for taps on the circle.
-                        Box(
-                            Modifier.testTag("settings_retention_option_${field.name}_${value ?: "off"}"),
-                        ) {
-                            RadioButton(
-                                selected = value == current,
-                                onClick = { onSelect(value) },
-                                modifier = Modifier.clearAndSetSemantics {},
-                            )
-                        }
+                        RadioButton(
+                            selected = value == current,
+                            onClick = { onSelect(value) },
+                            modifier = Modifier.clearAndSetSemantics {
+                                set(
+                                    SemanticsProperties.TestTag,
+                                    "settings_retention_option_${field.name}_${value ?: "off"}",
+                                )
+                            },
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(retentionValueLabel(value, field.unitRes))
                     }

@@ -1,14 +1,18 @@
 package com.kalogsc.feedbil.ui.settings
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.kalogsc.feedbil.R
@@ -74,6 +78,11 @@ class SettingsScreenA11yTest {
         val selected = mutableListOf<Pair<RetentionField, Int?>>()
         render(openDialog = RetentionField.AGE_DAYS, onSelect = { field, value -> selected += field to value })
 
+        // Exactly one radio node for the option: no duplicate TalkBack focus.
+        composeTestRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+                .and(hasText("30 dias")),
+        ).assertIsDisplayed()
         composeTestRule.onNode(
             hasTestTag("settings_retention_option_AGE_DAYS_30"),
             useUnmergedTree = true,
@@ -93,7 +102,7 @@ class SettingsScreenA11yTest {
     }
 
     @Test
-    fun savingAPresetShowsTheAutoDismissingNote() {
+    fun savingAPresetShowsTheSavedNote() {
         val viewModel = SettingsViewModel(FakeRetentionSettingsStore())
         composeTestRule.setContent {
             FeedbilTheme {
