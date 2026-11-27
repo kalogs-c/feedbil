@@ -44,7 +44,11 @@ class PodcastStorageTest {
     fun setUp() {
         context = testContext()
         database = createInMemoryDatabase(context)
-        repository = ArticleRepository(database) { currentTime }
+        repository = ArticleRepository(
+            database,
+            clock = { currentTime },
+            retentionSettings = FakeRetentionSettingsStore(),
+        )
     }
 
     @After
@@ -267,7 +271,11 @@ class PodcastStorageTest {
             .setQueryExecutor(dispatcher.asExecutor())
             .setTransactionExecutor(dispatcher.asExecutor())
             .build()
-        val scopedRepository = ArticleRepository(scopedDatabase) { currentTime }
+        val scopedRepository = ArticleRepository(
+            scopedDatabase,
+            clock = { currentTime },
+            retentionSettings = FakeRetentionSettingsStore(),
+        )
         try {
             val feedId = scopedDatabase.feedDao().insert(feedEntity())
             val articleId = scopedDatabase.articleDao().insertAll(

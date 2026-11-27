@@ -8,6 +8,7 @@ import com.kalogsc.feedbil.data.local.articleEntity
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.feedEntity
 import com.kalogsc.feedbil.data.local.testContext
+import com.kalogsc.feedbil.domain.RetentionSettings
 import com.kalogsc.feedbil.domain.model.Article
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -32,6 +33,7 @@ class ArticleRepositoryTest {
     private lateinit var database: FeedbilDatabase
     private lateinit var feedDao: FeedDao
     private lateinit var articleDao: ArticleDao
+    private lateinit var retentionSettings: FakeRetentionSettingsStore
     private lateinit var repository: ArticleRepository
 
     @Before
@@ -40,7 +42,8 @@ class ArticleRepositoryTest {
         database = createInMemoryDatabase(context)
         feedDao = database.feedDao()
         articleDao = database.articleDao()
-        repository = ArticleRepository(database) { currentTime }
+        retentionSettings = FakeRetentionSettingsStore()
+        repository = ArticleRepository(database, clock = { currentTime }, retentionSettings = retentionSettings)
     }
 
     @After
@@ -232,6 +235,113 @@ class ArticleRepositoryTest {
             assertEquals(100, links.size)
             assertEquals((100 downTo 1).map { "https://$host.example.com/unread-$it" }, links)
         }
+    }
+
+    @Test
+    fun `configured age limit replaces the seven day default`() = runBlocking {
+        val feedId = createFeed()
+        retentionSettings.save(RetentionSettings(maxAgeDays = 2, maxArticlesPerFeed = 100))
+        articleDao.insertAll(
+            listOf(
+                articleEntity(
+                    feedId = feedId,
+                    link = "https://example.com/old",
+                    publishedAt = now - Duration.ofDays(3).toMillis(),
+                ),
+                articleEntity(
+                    feedId = feedId,
+                    link = "https://example.com/recent",
+                    publishedAt = now - Duration.ofDays(1).toMillis(),
+                ),
+            ),
+        )
+
+        repository.pruneAll()
+
+        assertEquals(listOf("https://example.com/recent"), repository.getByFeed(feedId).map { it.link })
+    }
+
+    @Test
+    fun `disabled age rule keeps articles older than seven days`() = runBlocking {
+        val feedId = createFeed()
+        retentionSettings.save(RetentionSettings(maxAgeDays = null, maxArticlesPerFeed = 100))
+        articleDao.insertAll(
+            listOf(
+                articleEntity(
+                    feedId = feedId,
+                    link = "https://example.com/old",
+                    publishedAt = now - Duration.ofDays(30).toMillis(),
+                ),
+            ),
+        )
+
+        repository.pruneAll()
+
+        assertEquals(1, repository.countByFeed(feedId))
+    }
+
+    @Test
+    fun `configured count limit replaces the hundred article default`() = runBlocking {
+        val feedId = createFeed()
+        retentionSettings.save(RetentionSettings(maxAgeDays = 7, maxArticlesPerFeed = 3))
+        val minute = Duration.ofMinutes(1).toMillis()
+
+        repository.store(
+            feedId,
+            (1..5).map { index ->
+                article(
+                    feedId = feedId,
+                    link = "https://example.com/$index",
+                    publishedAt = now - (6 - index) * minute,
+                )
+            },
+        )
+
+        assertEquals(
+            (5 downTo 3).map { "https://example.com/$it" },
+            repository.getByFeed(feedId).map { it.link },
+        )
+    }
+
+    @Test
+    fun `age still expires articles while the count rule is disabled`() = runBlocking {
+        val feedId = createFeed()
+        retentionSettings.save(RetentionSettings(maxAgeDays = 7, maxArticlesPerFeed = null))
+        val minute = Duration.ofMinutes(1).toMillis()
+        articleDao.insertAll(
+            (1..105).map { index ->
+                articleEntity(
+                    feedId = feedId,
+                    link = "https://example.com/recent-$index",
+                    publishedAt = now - index * minute,
+                )
+            } + articleEntity(
+                feedId = feedId,
+                link = "https://example.com/old",
+                publishedAt = now - Duration.ofDays(8).toMillis(),
+            ),
+        )
+
+        repository.store(feedId, emptyList())
+
+        assertEquals(105, repository.countByFeed(feedId))
+        assertTrue(repository.getByFeed(feedId).none { it.link == "https://example.com/old" })
+    }
+
+    @Test
+    fun `disabled count rule keeps every article`() = runBlocking {
+        val feedId = createFeed()
+        retentionSettings.save(RetentionSettings(maxAgeDays = null, maxArticlesPerFeed = null))
+        val minute = Duration.ofMinutes(1).toMillis()
+
+        repository.store(
+            feedId,
+            (1..105).map { index ->
+                article(feedId = feedId, link = "https://example.com/$index", publishedAt = index * minute)
+            },
+        )
+
+        assertEquals(105, repository.countByFeed(feedId))
     }
 
     @Test

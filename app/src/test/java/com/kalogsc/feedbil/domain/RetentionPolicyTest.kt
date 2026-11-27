@@ -1,16 +1,23 @@
 package com.kalogsc.feedbil.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Duration
 
 class RetentionPolicyTest {
 
     @Test
-    fun `cutoff is seven days before now`() {
+    fun `cutoff is the chosen number of days before now`() {
         val now = 1_800_000_000_000L
 
-        assertEquals(now - Duration.ofDays(7).toMillis(), RetentionPolicy.cutoffEpochMillis(now))
+        assertEquals(now - Duration.ofDays(7).toMillis(), RetentionPolicy.cutoffEpochMillis(now, 7))
+        assertEquals(now - Duration.ofDays(30).toMillis(), RetentionPolicy.cutoffEpochMillis(now, 30))
+    }
+
+    @Test
+    fun `cutoff is null when the age rule is disabled`() {
+        assertNull(RetentionPolicy.cutoffEpochMillis(1_800_000_000_000L, null))
     }
 
     @Test
@@ -18,14 +25,8 @@ class RetentionPolicyTest {
         val now = 12_345_678_901L
 
         assertEquals(
-            RetentionPolicy.cutoffEpochMillis(now),
-            RetentionPolicy.cutoffEpochMillis(now),
+            RetentionPolicy.cutoffEpochMillis(now, 7),
+            RetentionPolicy.cutoffEpochMillis(now, 7),
         )
-    }
-
-    @Test
-    fun `policy constants match the product rules`() {
-        assertEquals(7L, RetentionPolicy.MAX_AGE_DAYS)
-        assertEquals(100, RetentionPolicy.MAX_ARTICLES_PER_FEED)
     }
 }

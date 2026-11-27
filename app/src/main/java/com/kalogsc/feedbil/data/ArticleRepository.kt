@@ -6,6 +6,7 @@ import com.kalogsc.feedbil.data.local.entity.toDomain
 import com.kalogsc.feedbil.data.local.entity.toEntity
 import com.kalogsc.feedbil.domain.ArticleIdentity
 import com.kalogsc.feedbil.domain.RetentionPolicy
+import com.kalogsc.feedbil.domain.RetentionSettings
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Chapter
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.map
 class ArticleRepository(
     private val database: FeedbilDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val retentionSettings: RetentionSettingsStore,
 ) {
     private val articleDao = database.articleDao()
     private val chapterDao = database.chapterDao()
@@ -96,10 +98,7 @@ class ArticleRepository(
      */
     suspend fun pruneAll() {
         database.withTransaction {
-            articleDao.deleteExpiredEverywhere(RetentionPolicy.cutoffEpochMillis(clock()))
-            articleDao.feedIdsWithArticles().forEach { feedId ->
-                articleDao.trimToLimit(feedId, RetentionPolicy.MAX_ARTICLES_PER_FEED)
-            }
+            articleDao.feedIdsWithArticles().forEach { feedId -> pruneFeed(feedId) }
         }
     }
 
@@ -168,9 +167,22 @@ class ArticleRepository(
         )
     }
 
+    /**
+     * Only place that decides a feed's effective limits. Today it returns the
+     * global defaults; a future per-feed override belongs here, falling back to
+     * [retentionSettings] when that feed has no override.
+     */
+    private fun settingsForFeed(@Suppress("UNUSED_PARAMETER") feedId: Long): RetentionSettings =
+        retentionSettings.load()
+
     private suspend fun pruneFeed(feedId: Long) {
-        articleDao.deleteExpired(feedId, RetentionPolicy.cutoffEpochMillis(clock()))
-        articleDao.trimToLimit(feedId, RetentionPolicy.MAX_ARTICLES_PER_FEED)
+        val settings = settingsForFeed(feedId)
+        RetentionPolicy.cutoffEpochMillis(clock(), settings.maxAgeDays)?.let { cutoff ->
+            articleDao.deleteExpired(feedId, cutoff)
+        }
+        settings.maxArticlesPerFeed?.let { limit ->
+            articleDao.trimToLimit(feedId, limit)
+        }
     }
 
     private companion object {

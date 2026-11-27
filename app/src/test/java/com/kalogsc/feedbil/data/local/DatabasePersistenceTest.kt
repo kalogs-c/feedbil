@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.data.local
 import android.content.Context
 import androidx.room.Room
 import com.kalogsc.feedbil.data.ArticleRepository
+import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -75,7 +76,11 @@ class DatabasePersistenceTest {
 
         val reopened = openDatabase()
         try {
-            ArticleRepository(reopened) { now }.pruneAll()
+            ArticleRepository(
+                reopened,
+                clock = { now },
+                retentionSettings = FakeRetentionSettingsStore(),
+            ).pruneAll()
             assertEquals(0, reopened.articleDao().countByFeed(feed))
         } finally {
             reopened.close()

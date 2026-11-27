@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.ui.articles
 
 import com.kalogsc.feedbil.MainDispatcherRule
+import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import com.kalogsc.feedbil.data.FeedRefreshError
 import com.kalogsc.feedbil.data.FeedRefreshFailure
 import com.kalogsc.feedbil.data.FeedRepository
@@ -42,7 +43,11 @@ class ArticleListViewModelTest {
 
     private val database: FeedbilDatabase = createInMemoryDatabase(testContext())
     private val feedRepository = FeedRepository(database.feedDao()) { NOW }
-    private val articleRepository = ArticleRepository(database) { NOW }
+    private val articleRepository = ArticleRepository(
+        database,
+        clock = { NOW },
+        retentionSettings = FakeRetentionSettingsStore(),
+    )
     private val tagRepository = TagRepository(database, kotlin.random.Random(7))
 
     private var refreshCalls = 0

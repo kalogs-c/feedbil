@@ -36,7 +36,11 @@ class FeedRefreshServiceTest {
     fun setUp() {
         database = createInMemoryDatabase(testContext())
         feedRepository = FeedRepository(database.feedDao()) { currentTime }
-        articleRepository = ArticleRepository(database) { currentTime }
+        articleRepository = ArticleRepository(
+            database,
+            clock = { currentTime },
+            retentionSettings = FakeRetentionSettingsStore(),
+        )
     }
 
     @After

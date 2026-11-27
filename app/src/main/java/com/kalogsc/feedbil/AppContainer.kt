@@ -8,6 +8,8 @@ import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.FeedRefreshService
 import com.kalogsc.feedbil.data.FeedRepository
+import com.kalogsc.feedbil.data.RetentionPreferences
+import com.kalogsc.feedbil.data.RetentionSettingsStore
 import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.download.BackgroundFileDownloader
 import com.kalogsc.feedbil.data.download.DownloadNotifier
@@ -58,7 +60,10 @@ class AppContainer(
 
     val feedRepository = FeedRepository(database.feedDao(), clock)
 
-    val articleRepository = ArticleRepository(database, clock)
+    /** One store shared by the repository and the settings screen. */
+    val retentionSettingsStore: RetentionSettingsStore = RetentionPreferences(context.applicationContext)
+
+    val articleRepository = ArticleRepository(database, clock, retentionSettingsStore)
 
     val tagRepository = TagRepository(database)
 

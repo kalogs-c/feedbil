@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.ui.feeds
 
 import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.data.ArticleRepository
+import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
@@ -41,7 +42,11 @@ class FeedFormViewModelTest {
 
     private val database: FeedbilDatabase = createInMemoryDatabase(testContext())
     private val repository = FeedRepository(database.feedDao()) { ADDED_AT }
-    private val articleRepository = ArticleRepository(database) { ADDED_AT }
+    private val articleRepository = ArticleRepository(
+        database,
+        clock = { ADDED_AT },
+        retentionSettings = FakeRetentionSettingsStore(),
+    )
     private val tagRepository = TagRepository(database, kotlin.random.Random(7))
 
     private val fetchedUrls = mutableListOf<String>()

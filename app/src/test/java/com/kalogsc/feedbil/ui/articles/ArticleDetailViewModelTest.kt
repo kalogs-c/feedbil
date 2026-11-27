@@ -8,6 +8,7 @@ import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.data.ArticleRepository
+import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.articleEntity
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
@@ -50,7 +51,11 @@ class ArticleDetailViewModelTest {
     @Before
     fun setUp() {
         database = createInMemoryDatabase(testContext())
-        repository = ArticleRepository(database) { NOW }
+        repository = ArticleRepository(
+            database,
+            clock = { NOW },
+            retentionSettings = FakeRetentionSettingsStore(),
+        )
         feedId = runBlocking { database.feedDao().insert(feedEntity()) }
     }
 

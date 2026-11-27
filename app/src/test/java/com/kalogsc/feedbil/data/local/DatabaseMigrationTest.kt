@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import com.kalogsc.feedbil.data.ArticleRepository
+import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.domain.model.Chapter
 import com.kalogsc.feedbil.domain.model.ChapterSource
@@ -182,7 +183,11 @@ class DatabaseMigrationTest {
             assertEquals("Podcast", migrated.feedDao().findById(1)?.name)
             assertEquals("Resumo", migrated.articleDao().getSummary(1))
 
-            val repository = ArticleRepository(migrated, clock = { 9_000L })
+            val repository = ArticleRepository(
+                migrated,
+                clock = { 9_000L },
+                retentionSettings = FakeRetentionSettingsStore(),
+            )
             val chapter = Chapter(
                 articleId = 1,
                 startMs = 215_000L,
@@ -384,7 +389,10 @@ class DatabaseMigrationTest {
             assertEquals("https://example.com/ep", stored?.link)
             assertEquals("Resumo", stored?.summary)
             assertEquals("https://media.example.com/ep.mp3", stored?.audioUrl)
-            val repository = ArticleRepository(migrated)
+            val repository = ArticleRepository(
+                migrated,
+                retentionSettings = FakeRetentionSettingsStore(),
+            )
             assertEquals("Intro", repository.getChapters(1).single().title)
             assertEquals(42L, migrated.playbackPositionDao().get(1)?.positionMs)
 
