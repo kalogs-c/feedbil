@@ -19,7 +19,8 @@ import com.kalogsc.feedbil.ui.feeds.FeedFormRoute
 import com.kalogsc.feedbil.ui.feeds.FeedFormViewModel
 import com.kalogsc.feedbil.ui.feeds.FeedListRoute
 import com.kalogsc.feedbil.ui.feeds.FeedListViewModel
-import com.kalogsc.feedbil.ui.settings.SettingsScreen
+import com.kalogsc.feedbil.ui.settings.SettingsRoute
+import com.kalogsc.feedbil.ui.settings.SettingsViewModel
 import com.kalogsc.feedbil.ui.tags.TagFormRoute
 import com.kalogsc.feedbil.ui.tags.TagFormViewModel
 import com.kalogsc.feedbil.ui.tags.TagListRoute
@@ -110,7 +111,13 @@ fun FeedbilNavHost(
         }
 
         composable(FeedRoutes.SETTINGS) {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            val viewModel: SettingsViewModel = viewModel {
+                SettingsViewModel(container.retentionSettingsStore)
+            }
+            SettingsRoute(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+            )
         }
 
         composable(
