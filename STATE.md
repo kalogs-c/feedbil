@@ -16,7 +16,7 @@ change applies on the next refresh or startup, with a snackbar note. The IA
 model, background sync and appearance rows remain "Em breve" placeholders.
 Earlier the same day, article content and podcast chapter titles started
 sharing `domain/HtmlEntities`, so both decode the same named and numeric
-entities. The suite has 636 JVM tests, all passing, and the debug APK assembles.
+entities. The suite has 637 JVM tests, all passing, and the debug APK assembles.
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one

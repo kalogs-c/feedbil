@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Spacer
@@ -226,12 +227,17 @@ private fun RetentionChoiceDialog(
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // The row owns selection semantics; the radio is visual only.
-                        RadioButton(
-                            selected = value == current,
-                            onClick = {},
-                            modifier = Modifier.clearAndSetSemantics {},
-                        )
+                        // The row owns selection semantics, but the radio still
+                        // needs its own click handler for taps on the circle.
+                        Box(
+                            Modifier.testTag("settings_retention_option_${field.name}_${value ?: "off"}"),
+                        ) {
+                            RadioButton(
+                                selected = value == current,
+                                onClick = { onSelect(value) },
+                                modifier = Modifier.clearAndSetSemantics {},
+                            )
+                        }
                         Spacer(Modifier.width(8.dp))
                         Text(retentionValueLabel(value, field.unitRes))
                     }

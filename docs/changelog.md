@@ -694,5 +694,5 @@ age (Desativado/7/14/30/60/90 days) and articles per feed
 SharedPreferences and shows an auto-dismissing note that they apply on the next
 refresh or startup; the other three rows stay "Em breve". Defaults remain 7
 days and 100 articles. `ArticleRepository` resolves limits through one seam for
-future per-feed overrides. Decision recorded in `docs/decisions/`; 636 JVM
+future per-feed overrides. Decision recorded in `docs/decisions/`; 637 JVM
 tests pass and the debug APK assembles. Device verification is pending.

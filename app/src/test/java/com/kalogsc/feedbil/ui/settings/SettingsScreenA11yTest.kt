@@ -7,7 +7,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import com.kalogsc.feedbil.domain.RetentionSettings
@@ -64,6 +67,19 @@ class SettingsScreenA11yTest {
         composeTestRule.onNodeWithText("14 dias").performClick()
 
         assertEquals(listOf(RetentionField.AGE_DAYS to 14), selected)
+    }
+
+    @Test
+    fun tappingTheRadioCircleSelectsThePreset() {
+        val selected = mutableListOf<Pair<RetentionField, Int?>>()
+        render(openDialog = RetentionField.AGE_DAYS, onSelect = { field, value -> selected += field to value })
+
+        composeTestRule.onNode(
+            hasTestTag("settings_retention_option_AGE_DAYS_30"),
+            useUnmergedTree = true,
+        ).performTouchInput { click(center) }
+
+        assertEquals(listOf(RetentionField.AGE_DAYS to 30), selected)
     }
 
     @Test
