@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.data.remote
 
 import com.kalogsc.feedbil.domain.ArticleIdentity
 import com.kalogsc.feedbil.domain.ChapterTimeParser
+import com.kalogsc.feedbil.domain.HtmlEntities
 import com.kalogsc.feedbil.domain.HttpUrlValidator
 import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.ChapterSource
@@ -34,11 +35,6 @@ object ChapterExtractor {
     )
     private val htmlTag = Regex("<[^>]*>")
     private val whitespace = Regex("\\s+")
-    private val entityPattern = Regex("&(#x?[0-9A-Fa-f]+|[A-Za-z]+);")
-    private val simpleEntities = mapOf(
-        "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"",
-        "apos" to "'", "nbsp" to " ", "39" to "'",
-    )
 
     suspend fun extract(
         xml: String,
@@ -178,25 +174,9 @@ object ChapterExtractor {
     /** Cleans feed-provided text and enforces the list boundary. */
     internal fun cleanTitle(raw: String?): String? {
         if (raw == null) return null
-        var text = htmlTag.replace(raw, " ")
-        text = entityPattern.replace(text) { match ->
-            val name = match.groupValues[1]
-            when {
-                name.startsWith("#x", ignoreCase = true) ->
-                    name.substring(2).toIntOrNull(16)?.let(::safeChar) ?: match.value
-                name.startsWith("#") -> name.substring(1).toIntOrNull()?.let(::safeChar) ?: match.value
-                else -> simpleEntities[name.lowercase()] ?: match.value
-            }
-        }
+        val text = HtmlEntities.decode(htmlTag.replace(raw, " "))
         return whitespace.replace(text, " ").trim().take(MAX_TITLE_CHARS).takeIf { it.isNotEmpty() }
     }
-
-    private fun safeChar(codePoint: Int): String? =
-        if (codePoint in 0..0x10FFFF && codePoint !in 0xD800..0xDFFF) {
-            String(Character.toChars(codePoint))
-        } else {
-            null
-        }
 
     private fun finish(drafts: List<ChapterDraft>): List<ChapterDraft> = drafts
         .sortedBy { it.startMs }

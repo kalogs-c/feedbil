@@ -180,4 +180,17 @@ class ChapterExtractorTest {
         assertEquals(215_000L, ChapterTimeParser.parse("3:35"))
         assertEquals(null, ChapterTimeParser.parse("00:75:00"))
     }
+
+    @Test
+    fun `chapter titles decode the same named entities as article content`() {
+        assertEquals(
+            "Música é … ©",
+            ChapterExtractor.cleanTitle("Música &eacute; &hellip; &copy;"),
+        )
+    }
+
+    @Test
+    fun `a non-breaking space in a chapter title is preserved`() {
+        assertEquals("Música\u00A0é", ChapterExtractor.cleanTitle("Música&nbsp;é"))
+    }
 }

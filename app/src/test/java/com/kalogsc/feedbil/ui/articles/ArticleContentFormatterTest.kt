@@ -231,6 +231,13 @@ class ArticleContentFormatterTest {
     }
 
     @Test
+    fun `named entities beyond the basic set are decoded`() {
+        val blocks = ArticleContentFormatter.parse("<p>Música &eacute; &hellip; &copy;</p>")
+
+        assertEquals(listOf("Música é … ©"), blocks.texts())
+    }
+
+    @Test
     fun `separates paragraphs and list items`() {
         val blocks = ArticleContentFormatter.parse("<p>One</p><ul><li>Two</li><li>Three</li></ul>")
 

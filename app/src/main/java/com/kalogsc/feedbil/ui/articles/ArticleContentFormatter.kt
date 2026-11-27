@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.kalogsc.feedbil.domain.ChapterTimeParser
+import com.kalogsc.feedbil.domain.HtmlEntities
 import com.kalogsc.feedbil.domain.HttpUrlValidator
 import com.kalogsc.feedbil.domain.model.Article
 
@@ -201,7 +202,7 @@ object ArticleContentFormatter {
         while (index < source.length) {
             if (source[index] != '<') {
                 val next = source.indexOf('<', index).let { if (it < 0) source.length else it }
-                val text = decodeEntities(source.substring(index, next)).replace(whitespace, " ")
+                val text = HtmlEntities.decode(source.substring(index, next)).replace(whitespace, " ")
                 if (text.isNotEmpty()) activeParagraph().append(text)
                 index = next
                 continue
@@ -219,7 +220,7 @@ object ArticleContentFormatter {
 
             val nameMatch = tagName.find(rawTag)
             if (nameMatch == null) {
-                activeParagraph().append(decodeEntities(rawTag))
+                activeParagraph().append(HtmlEntities.decode(rawTag))
                 continue
             }
 
@@ -230,9 +231,9 @@ object ArticleContentFormatter {
                 }
 
                 "img" -> if (!closing && table == null) {
-                    val src = HttpUrlValidator.sanitize(decodeEntities(attribute(rawTag, srcAttribute)))
+                    val src = HttpUrlValidator.sanitize(HtmlEntities.decode(attribute(rawTag, srcAttribute)))
                     if (src != null) {
-                        val alt = decodeEntities(attribute(rawTag, altAttribute))
+                        val alt = HtmlEntities.decode(attribute(rawTag, altAttribute))
                             .trim()
                             .takeIf { it.isNotEmpty() }
                         finishParagraph()
@@ -312,7 +313,7 @@ object ArticleContentFormatter {
                     val target = activeParagraph()
                     target.flushRun()
                     target.link = if (closing) null else {
-                        HttpUrlValidator.sanitize(decodeEntities(attribute(rawTag, hrefAttribute)))
+                        HttpUrlValidator.sanitize(HtmlEntities.decode(attribute(rawTag, hrefAttribute)))
                     }
                 }
 
@@ -420,59 +421,6 @@ object ArticleContentFormatter {
             .ifEmpty { match.groupValues[2] }
             .ifEmpty { match.groupValues[3] }
     }
-
-    private val namedEntities = mapOf(
-        "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'",
-        "nbsp" to "\u00A0", "ndash" to "–", "mdash" to "—", "hellip" to "…",
-        "lsquo" to "‘", "rsquo" to "’", "ldquo" to "“", "rdquo" to "”",
-        "bull" to "•", "middot" to "·", "copy" to "©", "reg" to "®", "trade" to "™",
-        "aacute" to "á", "Aacute" to "Á", "eacute" to "é", "Eacute" to "É",
-        "iacute" to "í", "Iacute" to "Í", "oacute" to "ó", "Oacute" to "Ó",
-        "uacute" to "ú", "Uacute" to "Ú", "atilde" to "ã", "Atilde" to "Ã",
-        "ccedil" to "ç", "Ccedil" to "Ç",
-    )
-
-    private fun decodeEntities(text: String?): String {
-        if (text == null) return ""
-        if ('&' !in text) return text
-        val result = StringBuilder(text.length)
-        var index = 0
-        while (index < text.length) {
-            if (text[index] != '&') {
-                result.append(text[index])
-                index++
-                continue
-            }
-            val semicolon = text.indexOf(';', index + 1)
-            if (semicolon < 0 || semicolon - index > 12) {
-                result.append('&')
-                index++
-                continue
-            }
-            val entity = text.substring(index + 1, semicolon)
-            val decoded = when {
-                entity.startsWith("#x", ignoreCase = true) ->
-                    entity.substring(2).toIntOrNull(16)?.let(::codePoint)
-                entity.startsWith("#") -> entity.substring(1).toIntOrNull()?.let(::codePoint)
-                else -> namedEntities[entity]
-            }
-            if (decoded != null) {
-                result.append(decoded)
-                index = semicolon + 1
-            } else {
-                result.append('&')
-                index++
-            }
-        }
-        return result.toString()
-    }
-
-    private fun codePoint(value: Int): String? =
-        if (value in 0..0x10FFFF && value !in 0xD800..0xDFFF) {
-            String(Character.toChars(value))
-        } else {
-            null
-        }
 
     /** Accumulates one paragraph, applying style spans to each text run. */
     private class Paragraph {

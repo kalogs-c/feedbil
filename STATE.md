@@ -8,12 +8,12 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: a behavior-preserving cleanup pass removed the duplicated
-URL verification in `FeedFormViewModel`, the repeated empty-state `when` in
-`ArticleListScreen` and the repeated tag picker in `FeedFormScreen`; it also
-removed the last `!!`, the generated example tests and a forward reference in
-`AppContainer` (2026-11-26). The suite has 601 JVM tests, all passing (down one
-because the generated `ExampleUnitTest` was deleted).
+Last completed work: article content and podcast chapter titles now share
+`domain/HtmlEntities`, so both decode the same named and numeric entities;
+chapter titles gained the richer entity set (2026-11-26). Earlier in the same
+session a behavior-preserving pass removed duplicated form verification,
+empty-state copy and tag-picker UI, plus the last `!!`, the generated example
+tests and an init-order hazard. The suite has 612 JVM tests, all passing.
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one

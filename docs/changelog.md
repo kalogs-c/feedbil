@@ -659,3 +659,16 @@ removed. A code-review and a simplify pass found no functional issue; the
 latter dropped an over-engineered result type in favour of the simpler helper.
 All 601 JVM tests pass (down one because the generated example test was
 deleted). No decision, schema, UI text or dependency change.
+
+### Post-MVP — one HTML entity decoder (2026-11-26)
+
+`ArticleContentFormatter` and `ChapterExtractor` now share `domain/HtmlEntities`:
+one named-entity table, one numeric-reference decoder and one code-point guard.
+This is an intentional behavior fix, not just deduplication. Chapter titles
+now decode named entities such as `&hellip;`, `&eacute;` and `&copy;` that
+article bodies already decoded, uppercase spellings (`&AMP;`, `&HELLIP;`) decode
+in both places, and `&nbsp;` in a chapter title stays a non-breaking space.
+Chapter titles also inherit the article-side 12-character limit on references.
+Unknown or malformed references stay literal and URLs are still sanitized after
+decoding. All 612 JVM tests pass (0 failures); no schema, dependency or UI
+string change, and no decision needed for the pure domain helper.
