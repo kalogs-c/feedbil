@@ -112,6 +112,7 @@ fun ArticleListRoute(
     viewModel: ArticleListViewModel,
     onOpenFeeds: () -> Unit,
     onOpenTags: () -> Unit,
+    onOpenSettings: () -> Unit,
     onAddFeed: () -> Unit,
     onOpenArticle: (Long) -> Unit,
 ) {
@@ -124,6 +125,7 @@ fun ArticleListRoute(
         onRetryLoad = viewModel::retryLoad,
         onOpenFeeds = onOpenFeeds,
         onOpenTags = onOpenTags,
+        onOpenSettings = onOpenSettings,
         onAddFeed = onAddFeed,
         onOpenArticle = onOpenArticle,
         onSelectFeed = viewModel::selectFeed,
@@ -143,6 +145,7 @@ fun ArticleListScreen(
     onRetryLoad: () -> Unit,
     onOpenFeeds: () -> Unit,
     onOpenTags: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onAddFeed: () -> Unit,
     onOpenArticle: (Long) -> Unit,
     onSelectFeed: (Long) -> Unit,
@@ -294,6 +297,11 @@ fun ArticleListScreen(
                                     labelRes = R.string.action_open_tags,
                                     iconRes = R.drawable.ic_tag,
                                     onClick = onOpenTags,
+                                ),
+                                TopBarMenuItem(
+                                    labelRes = R.string.settings_title,
+                                    iconRes = R.drawable.ic_settings,
+                                    onClick = onOpenSettings,
                                 ),
                             ),
                         )

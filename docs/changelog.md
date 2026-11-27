@@ -672,3 +672,16 @@ Chapter titles also inherit the article-side 12-character limit on references.
 Unknown or malformed references stay literal and URLs are still sanitized after
 decoding. All 612 JVM tests pass (0 failures); no schema, dependency or UI
 string change, and no decision needed for the pure domain helper.
+
+### Post-MVP — settings page shell (2026-11-26)
+
+The article list's three-dots menu now has a "Configurações" entry that opens a
+new `ui/settings/SettingsScreen`: a top bar with a back button and four
+placeholder rows — IA model from a Hugging Face file, per-feed article
+retention, background sync interval and appearance. Each row shows "Em breve";
+no setting has behavior yet, and no ViewModel, storage, dependency or existing
+screen behavior changed. New pt-BR strings, a gear icon and an a11y test for
+the new menu item were added. All 613 JVM tests pass and the debug APK
+assembles. Manual device verification of the menu, the page and TalkBack is
+pending. No decision entry: this is a presentational page using the
+already-approved string-route and menu patterns.

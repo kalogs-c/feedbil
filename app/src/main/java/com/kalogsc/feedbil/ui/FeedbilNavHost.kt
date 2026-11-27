@@ -19,6 +19,7 @@ import com.kalogsc.feedbil.ui.feeds.FeedFormRoute
 import com.kalogsc.feedbil.ui.feeds.FeedFormViewModel
 import com.kalogsc.feedbil.ui.feeds.FeedListRoute
 import com.kalogsc.feedbil.ui.feeds.FeedListViewModel
+import com.kalogsc.feedbil.ui.settings.SettingsScreen
 import com.kalogsc.feedbil.ui.tags.TagFormRoute
 import com.kalogsc.feedbil.ui.tags.TagFormViewModel
 import com.kalogsc.feedbil.ui.tags.TagListRoute
@@ -26,9 +27,9 @@ import com.kalogsc.feedbil.ui.tags.TagListViewModel
 
 /**
  * Plain string routes (see `DECISIONS.md`). The combined article list is the
- * start destination; the feed list is reachable from its top bar, and opening
- * a row pushes the article detail with its id. The feed id travels as an
- * optional argument so the form serves both add and edit.
+ * start destination; the feed list and settings are reachable from its top bar,
+ * and opening a row pushes the article detail with its id. The feed id travels
+ * as an optional argument so the form serves both add and edit.
  */
 object FeedRoutes {
     const val ARTICLE_LIST = "articles"
@@ -38,6 +39,7 @@ object FeedRoutes {
     const val ARTICLE_ID_ARG = "articleId"
     const val ARTICLE_DETAIL = "articleDetail?$ARTICLE_ID_ARG={$ARTICLE_ID_ARG}"
     const val TAG_LIST = "tags"
+    const val SETTINGS = "settings"
     const val TAG_ID_ARG = "tagId"
     const val TAG_FORM = "tagForm?$TAG_ID_ARG={$TAG_ID_ARG}"
 
@@ -95,11 +97,20 @@ fun FeedbilNavHost(
                         launchSingleTop = true
                     }
                 },
+                onOpenSettings = {
+                    navController.navigate(FeedRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
                 onAddFeed = { navController.navigate(FeedRoutes.feedForm()) },
                 onOpenArticle = { articleId ->
                     navController.navigate(FeedRoutes.articleDetail(articleId))
                 },
             )
+        }
+
+        composable(FeedRoutes.SETTINGS) {
+            SettingsScreen(onBack = { navController.popBackStack() })
         }
 
         composable(

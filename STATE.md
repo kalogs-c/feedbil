@@ -8,12 +8,13 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: article content and podcast chapter titles now share
-`domain/HtmlEntities`, so both decode the same named and numeric entities;
-chapter titles gained the richer entity set (2026-11-26). Earlier in the same
-session a behavior-preserving pass removed duplicated form verification,
-empty-state copy and tag-picker UI, plus the last `!!`, the generated example
-tests and an init-order hazard. The suite has 612 JVM tests, all passing.
+Last completed work: a settings page shell reachable from the article list's
+three-dots menu (2026-11-26). It shows four non-interactive placeholders — IA
+model file, per-feed retention, background sync interval and appearance — with
+an "Em breve" label; none has behavior yet. Earlier the same day, article
+content and podcast chapter titles started sharing `domain/HtmlEntities`, so
+both decode the same named and numeric entities. The suite has 613 JVM tests,
+all passing, and the debug APK assembles.
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one
@@ -40,6 +41,7 @@ approved before writing feature code.
 - Download removal confirmation dialog.
 - Chapter bar hidden on episodes without chapters.
 - Chapter sheet rows with long, multi-line titles, including font scaling.
+- Settings page: three-dots menu entry, four "Em breve" rows, back and TalkBack.
 
 ## Not needed for most tasks
 

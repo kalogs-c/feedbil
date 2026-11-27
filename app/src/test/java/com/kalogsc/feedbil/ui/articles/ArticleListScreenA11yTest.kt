@@ -113,6 +113,29 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
+    fun topBarMenuOpensSettingsPageBelowTags() {
+        var settingsOpened = false
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            onOpenSettings = { settingsOpened = true },
+        )
+
+        val menuButton = composeTestRule
+            .onNodeWithContentDescription(appString(R.string.action_open_menu))
+        menuButton.performClick()
+
+        val tagsItem = composeTestRule.onNodeWithText(appString(R.string.action_open_tags))
+        val settingsItem = composeTestRule.onNodeWithText(appString(R.string.settings_title))
+        settingsItem.assertIsDisplayed()
+        assertTrue(settingsItem.getBoundsInRoot().top >= tagsItem.getBoundsInRoot().bottom)
+
+        settingsItem.performClick()
+
+        assertTrue(settingsOpened)
+        settingsItem.assertIsNotDisplayed()
+    }
+
+    @Test
     fun topBarMenuIsWide() {
         render(ArticleListUiState(isLoading = false, hasFeeds = true))
 
@@ -533,6 +556,7 @@ class ArticleListScreenA11yTest {
         activeFilter: ArticleFilter = ArticleFilter.All,
         onOpenFeeds: () -> Unit = {},
         onOpenTags: () -> Unit = {},
+        onOpenSettings: () -> Unit = {},
         onSelectFeed: (Long) -> Unit = {},
         onClearFilter: () -> Unit = {},
         onToggleTagsExpanded: () -> Unit = {},
@@ -553,6 +577,7 @@ class ArticleListScreenA11yTest {
                     onRetryLoad = {},
                     onOpenFeeds = onOpenFeeds,
                     onOpenTags = onOpenTags,
+                    onOpenSettings = onOpenSettings,
                     onAddFeed = {},
                     onOpenArticle = {},
                     onSelectFeed = onSelectFeed,

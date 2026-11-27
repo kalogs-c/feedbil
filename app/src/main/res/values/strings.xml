@@ -251,4 +251,12 @@
     <string name="ai_share_fallback_message">Não foi possível gerar o resumo deste artigo. Você ainda pode compartilhar o título e o endereço original.</string>
     <string name="share_preview_title">Compartilhar texto</string>
     <string name="share_preview_hint">Confira o texto antes de compartilhar.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Configurações</string>
+    <string name="settings_model">Modelo de IA</string>
+    <string name="settings_retention">Retenção de artigos</string>
+    <string name="settings_background_sync">Sincronização em segundo plano</string>
+    <string name="settings_theme">Aparência</string>
+    <string name="settings_coming_soon">Em breve</string>
 </resources>
