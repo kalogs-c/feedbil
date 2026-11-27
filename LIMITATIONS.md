@@ -88,7 +88,10 @@ issues only; it is not a roadmap. Update it as milestones complete.
   single article.
 - Retention runs after a feed update and once when the app starts.
   Nothing prunes while the app is closed, so expired articles can remain
-  on disk until the next launch or refresh.
+  on disk until the next launch or refresh. Settings changes also take effect
+  at the next refresh or startup. Both limits can be set to "Desativado", in
+  which case nothing is pruned and articles accumulate until a feed or article
+  is removed explicitly.
 - The on-device summary model is a ~2.59 GB one-time download and uses roughly
   1.7 GB peak RAM on CPU. A supported 64-bit Android device with enough free
   storage and memory is required; smaller/older devices may fail to load it.

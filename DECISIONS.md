@@ -30,6 +30,7 @@ kept for history and must not be implemented.
 - [Read tracking and unread-first retention (scope addition)](docs/decisions/2026-11-18-read-tracking-and-unread-first-retention-scope-addition.md) — 2026-11-18
 - [Persist the last successful fetch time](docs/decisions/2026-11-19-persist-the-last-successful-fetch-time.md) — 2026-11-19
 - [Article identity: guid first, link fallback, linkless entries stored](docs/decisions/2026-11-23-article-identity-guid-first-link-fallback-linkless-entries-stored.md) — 2026-11-23
+- [Configurable global retention defaults](docs/decisions/2026-11-26-configurable-global-retention-defaults.md) — 2026-11-26
 
 ## Feeds, fetching and mapping
 

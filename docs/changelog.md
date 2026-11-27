@@ -685,3 +685,14 @@ the new menu item were added. All 613 JVM tests pass and the debug APK
 assembles. Manual device verification of the menu, the page and TalkBack is
 pending. No decision entry: this is a presentational page using the
 already-approved string-route and menu patterns.
+
+### Post-MVP — configurable retention defaults (2026-11-26)
+
+The settings page's retention placeholder became two interactive rows: article
+age (Desativado/7/14/30/60/90 days) and articles per feed
+(Desativado/25/50/100/200/500). Saving a preset stores global defaults in
+SharedPreferences and shows an auto-dismissing note that they apply on the next
+refresh or startup; the other three rows stay "Em breve". Defaults remain 7
+days and 100 articles. `ArticleRepository` resolves limits through one seam for
+future per-feed overrides. Decision recorded in `docs/decisions/`; 636 JVM
+tests pass and the debug APK assembles. Device verification is pending.
