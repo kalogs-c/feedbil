@@ -19,8 +19,9 @@ import com.kalogsc.feedbil.ui.feeds.FeedFormRoute
 import com.kalogsc.feedbil.ui.feeds.FeedFormViewModel
 import com.kalogsc.feedbil.ui.feeds.FeedListRoute
 import com.kalogsc.feedbil.ui.feeds.FeedListViewModel
+import com.kalogsc.feedbil.ui.settings.RetentionRoute
+import com.kalogsc.feedbil.ui.settings.RetentionSettingsViewModel
 import com.kalogsc.feedbil.ui.settings.SettingsRoute
-import com.kalogsc.feedbil.ui.settings.SettingsViewModel
 import com.kalogsc.feedbil.ui.tags.TagFormRoute
 import com.kalogsc.feedbil.ui.tags.TagFormViewModel
 import com.kalogsc.feedbil.ui.tags.TagListRoute
@@ -28,9 +29,10 @@ import com.kalogsc.feedbil.ui.tags.TagListViewModel
 
 /**
  * Plain string routes (see `DECISIONS.md`). The combined article list is the
- * start destination; the feed list and settings are reachable from its top bar,
- * and opening a row pushes the article detail with its id. The feed id travels
- * as an optional argument so the form serves both add and edit.
+ * start destination; the feed list, tags and settings are reachable from its
+ * top bar, and opening a row pushes the article detail with its id. Settings
+ * opens a separate retention page; the feed and tag ids travel as optional
+ * arguments so their forms serve both add and edit.
  */
 object FeedRoutes {
     const val ARTICLE_LIST = "articles"
@@ -41,6 +43,7 @@ object FeedRoutes {
     const val ARTICLE_DETAIL = "articleDetail?$ARTICLE_ID_ARG={$ARTICLE_ID_ARG}"
     const val TAG_LIST = "tags"
     const val SETTINGS = "settings"
+    const val RETENTION = "retention"
     const val TAG_ID_ARG = "tagId"
     const val TAG_FORM = "tagForm?$TAG_ID_ARG={$TAG_ID_ARG}"
 
@@ -60,6 +63,10 @@ fun FeedbilNavHost(
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+    // One instance shared by the settings and retention destinations.
+    val retentionViewModel: RetentionSettingsViewModel = viewModel {
+        RetentionSettingsViewModel(container.retentionSettingsStore)
+    }
 
     // A completed-download notification can arrive cold or while the app is
     // open; either way it opens the article exactly once.
@@ -111,11 +118,20 @@ fun FeedbilNavHost(
         }
 
         composable(FeedRoutes.SETTINGS) {
-            val viewModel: SettingsViewModel = viewModel {
-                SettingsViewModel(container.retentionSettingsStore)
-            }
             SettingsRoute(
-                viewModel = viewModel,
+                viewModel = retentionViewModel,
+                onOpenRetention = {
+                    navController.navigate(FeedRoutes.RETENTION) {
+                        launchSingleTop = true
+                    }
+                },
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(FeedRoutes.RETENTION) {
+            RetentionRoute(
+                viewModel = retentionViewModel,
                 onBack = { navController.popBackStack() },
             )
         }

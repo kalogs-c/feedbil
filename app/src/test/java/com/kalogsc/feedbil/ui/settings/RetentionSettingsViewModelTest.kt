@@ -13,7 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-class SettingsViewModelTest {
+class RetentionSettingsViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
@@ -22,7 +22,7 @@ class SettingsViewModelTest {
     fun `current settings are loaded from the store`() = runBlocking {
         val stored = RetentionSettings(maxAgeDays = 30, maxArticlesPerFeed = 25)
 
-        val viewModel = SettingsViewModel(FakeRetentionSettingsStore(stored))
+        val viewModel = RetentionSettingsViewModel(FakeRetentionSettingsStore(stored))
 
         assertEquals(stored, viewModel.uiState.first().retention)
     }
@@ -30,8 +30,8 @@ class SettingsViewModelTest {
     @Test
     fun `changing the age limit saves it and posts one event`() = runBlocking {
         val store = FakeRetentionSettingsStore()
-        val viewModel = SettingsViewModel(store)
-        val posted = mutableListOf<SettingsEvent>()
+        val viewModel = RetentionSettingsViewModel(store)
+        val posted = mutableListOf<RetentionEvent>()
         // Subscribe before saving: one-shot events are dropped for late collectors.
         val collector = launch(Dispatchers.Unconfined) {
             viewModel.events.take(1).toList(posted)
@@ -41,14 +41,14 @@ class SettingsViewModelTest {
         collector.join()
 
         assertEquals(RetentionSettings(maxAgeDays = 60, maxArticlesPerFeed = 100), store.load())
-        assertEquals(listOf(SettingsEvent.RetentionSaved), posted)
+        assertEquals(listOf(RetentionEvent.RetentionSaved), posted)
         assertEquals(1, store.saveCount)
     }
 
     @Test
     fun `changing the article limit keeps the age limit`() = runBlocking {
         val store = FakeRetentionSettingsStore(RetentionSettings(maxAgeDays = 14, maxArticlesPerFeed = 100))
-        val viewModel = SettingsViewModel(store)
+        val viewModel = RetentionSettingsViewModel(store)
 
         viewModel.setMaxArticlesPerFeed(500)
 
@@ -58,7 +58,7 @@ class SettingsViewModelTest {
     @Test
     fun `a limit can be disabled independently`() = runBlocking {
         val store = FakeRetentionSettingsStore()
-        val viewModel = SettingsViewModel(store)
+        val viewModel = RetentionSettingsViewModel(store)
 
         viewModel.setMaxAgeDays(null)
 

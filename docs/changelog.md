@@ -696,3 +696,15 @@ refresh or startup; the other three rows stay "Em breve". Defaults remain 7
 days and 100 articles. `ArticleRepository` resolves limits through one seam for
 future per-feed overrides. Decision recorded in `docs/decisions/`; 637 JVM
 tests pass and the debug APK assembles. Device verification is pending.
+
+### Post-MVP — dedicated retention page (2026-11-28)
+
+The settings page's two retention rows moved to a new `ui/settings/RetentionScreen`.
+Settings now shows one "Retenção de artigos" entry with the current limits
+(e.g. "7 dias · 100 artigos"); tapping it opens the page with the two unchanged
+rows and preset dialogs. `SettingsViewModel` became `RetentionSettingsViewModel`
+and is shared by both destinations so the summary updates after a change. Added
+pt-BR summary and navigation strings, split/renamed the Compose tests, and
+covered the navigate-change-back flow. 644 JVM tests pass and the debug APK
+assembles. Device verification is pending. No decision: a presentational reuse
+of the approved string-route navigation pattern.

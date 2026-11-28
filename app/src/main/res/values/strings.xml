@@ -256,9 +256,11 @@
     <string name="settings_title">Configurações</string>
     <string name="settings_model">Modelo de IA</string>
     <string name="settings_retention">Retenção de artigos</string>
+    <string name="settings_retention_summary">%1$s · %2$s</string>
     <string name="settings_retention_age">Idade dos artigos</string>
     <string name="settings_retention_count">Artigos por feed</string>
     <string name="settings_retention_change">Alterar retenção</string>
+    <string name="settings_retention_open">Abrir retenção</string>
     <string name="settings_retention_disabled">Desativado</string>
     <string name="settings_retention_days">%1$d dias</string>
     <string name="settings_retention_articles">%1$d artigos</string>

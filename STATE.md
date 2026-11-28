@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-11-26
+**Updated:** 2026-11-28
 
 ## Where the project is
 
@@ -8,15 +8,18 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the settings page's retention rows are now functional
-(2026-11-26). Two preset dialogs set a global article age limit and per-feed
-article cap, with "Desativado" meaning no limit; defaults stay 7 days and 100
-articles. Values are kept in SharedPreferences and read at prune time, so a
-change applies on the next refresh or startup, with a snackbar note. The IA
-model, background sync and appearance rows remain "Em breve" placeholders.
-Earlier the same day, article content and podcast chapter titles started
-sharing `domain/HtmlEntities`, so both decode the same named and numeric
-entities. The suite has 637 JVM tests, all passing, and the debug APK assembles.
+Last completed work: article retention now lives on its own page (2026-11-28).
+The settings page shows one "Retenção de artigos" entry with the current limits
+(e.g. "7 dias · 100 artigos"); tapping it opens `ui/settings/RetentionScreen`,
+which holds the two unchanged rows and preset dialogs. `SettingsViewModel`
+became `RetentionSettingsViewModel` and is shared by both destinations, so
+returning to settings shows freshly saved values. The suite has 644 JVM tests,
+all passing, and the debug APK assembles. Previously (2026-11-26), those preset
+dialogs made retention configurable with "Desativado" meaning no limit; values
+are kept in SharedPreferences and read at prune time, so a change applies on the
+next refresh or startup, with a snackbar note. The IA model, background sync and
+appearance rows remain "Em breve" placeholders, and article content and podcast
+chapter titles share `domain/HtmlEntities` for decoding.
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one
@@ -43,8 +46,9 @@ approved before writing feature code.
 - Download removal confirmation dialog.
 - Chapter bar hidden on episodes without chapters.
 - Chapter sheet rows with long, multi-line titles, including font scaling.
-- Settings page: three-dots menu entry, back and TalkBack.
-- Retention rows: current values, preset dialogs, selection and the save
+- Settings page: three-dots menu entry, back, retention entry navigation with
+  its current-values summary, and TalkBack.
+- Retention page: back, two rows, preset dialogs, selection and the save
   snackbar, including TalkBack and font scaling.
 
 ## Not needed for most tasks
