@@ -708,3 +708,12 @@ pt-BR summary and navigation strings, split/renamed the Compose tests, and
 covered the navigate-change-back flow. 644 JVM tests pass and the debug APK
 assembles. Device verification is pending. No decision: a presentational reuse
 of the approved string-route navigation pattern.
+
+### Post-MVP — removed the appearance placeholder (2026-11-28)
+
+The settings page no longer shows the "Aparência" row: only the IA model and
+background sync remain as "Em breve" placeholders alongside the retention entry.
+The unused `settings_theme` string and the a11y test's placeholder-row count
+were updated. No behavior, navigation, storage or dependency changed; no
+decision needed. The JVM suite still has 644 tests and the debug APK assembles.
+Device verification of the settings page is pending.

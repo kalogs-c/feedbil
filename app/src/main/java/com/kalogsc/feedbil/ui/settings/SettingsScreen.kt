@@ -30,7 +30,6 @@ import com.kalogsc.feedbil.domain.RetentionSettings
 private val plannedSections = listOf(
     R.string.settings_model,
     R.string.settings_background_sync,
-    R.string.settings_theme,
 )
 
 @Composable

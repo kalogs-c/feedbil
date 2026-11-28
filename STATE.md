@@ -8,18 +8,21 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: article retention now lives on its own page (2026-11-28).
-The settings page shows one "Retenção de artigos" entry with the current limits
-(e.g. "7 dias · 100 artigos"); tapping it opens `ui/settings/RetentionScreen`,
-which holds the two unchanged rows and preset dialogs. `SettingsViewModel`
-became `RetentionSettingsViewModel` and is shared by both destinations, so
-returning to settings shows freshly saved values. The suite has 644 JVM tests,
-all passing, and the debug APK assembles. Previously (2026-11-26), those preset
-dialogs made retention configurable with "Desativado" meaning no limit; values
-are kept in SharedPreferences and read at prune time, so a change applies on the
-next refresh or startup, with a snackbar note. The IA model, background sync and
-appearance rows remain "Em breve" placeholders, and article content and podcast
-chapter titles share `domain/HtmlEntities` for decoding.
+Last completed work: the "Aparência" placeholder was removed from the settings
+page (2026-11-28). The page now has the "Retenção de artigos" entry plus two
+"Em breve" rows (IA model and background sync); the unused `settings_theme`
+string and the a11y row-count assertion were updated. Earlier the same day,
+article retention moved to its own page: settings shows one "Retenção de
+artigos" entry with the current limits (e.g. "7 dias · 100 artigos"); tapping it
+opens `ui/settings/RetentionScreen`, which holds the two unchanged rows and
+preset dialogs. `SettingsViewModel` became `RetentionSettingsViewModel` and is
+shared by both destinations, so returning to settings shows freshly saved
+values. The suite has 644 JVM tests, all passing, and the debug APK assembles.
+Previously (2026-11-26), those preset dialogs made retention configurable with
+"Desativado" meaning no limit; values are kept in SharedPreferences and read at
+prune time, so a change applies on the next refresh or startup, with a snackbar
+note. Article content and podcast chapter titles share `domain/HtmlEntities` for
+decoding.
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one

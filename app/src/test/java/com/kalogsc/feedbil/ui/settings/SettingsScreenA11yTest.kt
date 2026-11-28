@@ -34,7 +34,7 @@ class SettingsScreenA11yTest {
         composeTestRule.onNodeWithTag("settings_retention").assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.settings_retention)).assertIsDisplayed()
         composeTestRule.onNodeWithText("7 dias · 100 artigos").assertIsDisplayed()
-        composeTestRule.onAllNodesWithText(appString(R.string.settings_coming_soon)).assertCountEquals(3)
+        composeTestRule.onAllNodesWithText(appString(R.string.settings_coming_soon)).assertCountEquals(2)
     }
 
     @Test
