@@ -267,4 +267,28 @@
     <string name="settings_retention_saved">Configuração salva. Será aplicada na próxima atualização.</string>
     <string name="settings_background_sync">Sincronização em segundo plano</string>
     <string name="settings_coming_soon">Em breve</string>
+
+    <!-- Model configuration -->
+    <string name="settings_model_open">Abrir modelo de IA</string>
+    <string name="settings_model_summary">%1$s · %2$s</string>
+    <string name="model_name_gemma">Gemma 4 E2B</string>
+    <string name="model_name_custom">Modelo personalizado</string>
+    <string name="model_status_ready">Disponível</string>
+    <string name="model_status_not_downloaded">Não baixado</string>
+    <string name="model_status_downloading">Baixando</string>
+    <string name="model_status_failed">Falha no download</string>
+    <string name="model_config_title">Modelo de IA</string>
+    <string name="model_config_gemma_description">Usado para gerar resumos no aparelho. O download (cerca de 2,6 GB) acontece uma única vez; depois dele, os resumos funcionam sem internet.</string>
+    <string name="model_config_custom_description">Importe um arquivo .litertlm compatível salvo no aparelho. Nenhum texto dos artigos é enviado para a internet.</string>
+    <string name="model_config_action_use">Usar modelo</string>
+    <string name="model_config_action_import">Importar arquivo</string>
+    <string name="model_config_active">Em uso</string>
+    <string name="model_config_custom_file">Arquivo: %1$s</string>
+    <string name="model_config_import_invalid">Escolha um arquivo .litertlm válido.</string>
+    <string name="model_config_import_failed">Não foi possível importar o arquivo.</string>
+    <string name="model_config_switch_title">Trocar modelo?</string>
+    <string name="model_config_switch_message">Os resumos já gerados serão removidos e poderão ser gerados novamente.</string>
+    <string name="model_config_switch_confirm">Trocar</string>
+    <string name="model_config_switched">Modelo alterado.</string>
+    <string name="model_config_switch_failed">Não foi possível trocar o modelo.</string>
 </resources>

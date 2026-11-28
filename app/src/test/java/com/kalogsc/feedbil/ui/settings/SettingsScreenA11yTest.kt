@@ -13,6 +13,7 @@ import com.kalogsc.feedbil.domain.RetentionSettings
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +35,8 @@ class SettingsScreenA11yTest {
         composeTestRule.onNodeWithTag("settings_retention").assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.settings_retention)).assertIsDisplayed()
         composeTestRule.onNodeWithText("7 dias · 100 artigos").assertIsDisplayed()
-        composeTestRule.onAllNodesWithText(appString(R.string.settings_coming_soon)).assertCountEquals(2)
+        composeTestRule.onNodeWithText("Gemma 4 E2B · Não baixado").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(appString(R.string.settings_coming_soon)).assertCountEquals(1)
     }
 
     @Test
@@ -45,13 +47,23 @@ class SettingsScreenA11yTest {
     }
 
     @Test
+    fun modelRowReportsNavigation() {
+        var opened = false
+        render(onOpenModel = { opened = true })
+
+        composeTestRule.onNodeWithTag("settings_model").performClick()
+
+        assertTrue(opened)
+    }
+
+    @Test
     fun retentionRowReportsNavigation() {
         var opened = false
         render(onOpenRetention = { opened = true })
 
         composeTestRule.onNodeWithTag("settings_retention").performClick()
 
-        assertEquals(true, opened)
+        assertTrue(opened)
     }
 
     @Test
@@ -61,19 +73,23 @@ class SettingsScreenA11yTest {
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
 
-        assertEquals(true, backed)
+        assertTrue(backed)
     }
 
     private fun render(
         settings: RetentionSettings = RetentionSettings.DEFAULT,
+        modelSummary: String = "Gemma 4 E2B · Não baixado",
         onOpenRetention: () -> Unit = {},
+        onOpenModel: () -> Unit = {},
         onBack: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
                 SettingsScreen(
                     retention = settings,
+                    modelSummary = modelSummary,
                     onOpenRetention = onOpenRetention,
+                    onOpenModel = onOpenModel,
                     onBack = onBack,
                 )
             }

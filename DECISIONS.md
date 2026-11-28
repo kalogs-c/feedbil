@@ -60,6 +60,7 @@ kept for history and must not be implemented.
 
 - [On-device AI: LiteRT-LM 0.16.1, public Gemma 4 E2B, in-app download](docs/decisions/2026-11-19-on-device-ai-litert-lm-0-16-1-public-gemma-4-e2b-in-app-download.md) — 2026-11-19
 - [Persist AI summaries as an article cache](docs/decisions/2026-11-21-persist-ai-summaries-as-an-article-cache.md) — 2026-11-21 — **partly superseded** (see file)
+- [AI model configuration: Gemma download, local file import, summary clearing](docs/decisions/2026-11-28-ai-model-configuration.md) — 2026-11-28
 - [Stream AI summaries as the model writes them](docs/decisions/2026-11-21-stream-ai-summaries-as-the-model-writes-them.md) — 2026-11-21
 - [Sparkles icon is the only summary action](docs/decisions/2026-11-21-sparkles-icon-is-the-only-summary-action.md) — 2026-11-21
 - [Loading icon replaces the generating status text](docs/decisions/2026-11-21-loading-icon-replaces-the-generating-status-text.md) — 2026-11-21

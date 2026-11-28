@@ -56,6 +56,10 @@ interface ArticleDao {
     @Query("UPDATE articles SET summary = :summary WHERE id = :id")
     suspend fun saveSummary(id: Long, summary: String)
 
+    /** Called when the active model changes, so old output is never shown as new. */
+    @Query("UPDATE articles SET summary = NULL WHERE summary IS NOT NULL")
+    suspend fun clearSummaries()
+
     @Query("SELECT COUNT(*) FROM articles WHERE feedId = :feedId")
     suspend fun countByFeed(feedId: Long): Int
 

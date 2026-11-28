@@ -28,14 +28,15 @@ import com.kalogsc.feedbil.domain.RetentionSettings
 
 /** Sections that still have no behavior. */
 private val plannedSections = listOf(
-    R.string.settings_model,
     R.string.settings_background_sync,
 )
 
 @Composable
 fun SettingsRoute(
     viewModel: RetentionSettingsViewModel,
+    modelSummary: String,
     onOpenRetention: () -> Unit,
+    onOpenModel: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -43,18 +44,22 @@ fun SettingsRoute(
 
     SettingsScreen(
         retention = state.retention,
+        modelSummary = modelSummary,
         onOpenRetention = onOpenRetention,
+        onOpenModel = onOpenModel,
         onBack = onBack,
         modifier = modifier,
     )
 }
 
-/** Settings page: entry to retention plus still-planned sections. */
+/** Settings page: entries for the model, retention and still-planned sections. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     retention: RetentionSettings,
+    modelSummary: String,
     onOpenRetention: () -> Unit,
+    onOpenModel: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -84,6 +89,17 @@ fun SettingsScreen(
             val countLabel = retentionValueLabel(
                 retention.maxArticlesPerFeed,
                 R.string.settings_retention_articles,
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_model)) },
+                supportingContent = { Text(modelSummary) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_model")
+                    .clickable(
+                        onClickLabel = stringResource(R.string.settings_model_open),
+                        onClick = onOpenModel,
+                    ),
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_retention)) },

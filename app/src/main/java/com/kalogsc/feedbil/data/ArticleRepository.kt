@@ -130,6 +130,9 @@ class ArticleRepository(
     suspend fun saveSummary(articleId: Long, summary: String) =
         articleDao.saveSummary(articleId, summary)
 
+    /** Invalidates cached output when a different model becomes active. */
+    suspend fun clearSummaries() = articleDao.clearSummaries()
+
     /**
      * One-shot read of an article's chapters in playback order, or an empty
      * list. A refresh can replace the list while the screen is open; if live

@@ -371,4 +371,17 @@ class ArticleRepositoryTest {
         repository.saveSummary(id, "Novo resumo")
         assertEquals("Novo resumo", repository.getSummary(id))
     }
+
+    @Test
+    fun `clearing summaries keeps articles and removes only cached output`() = runBlocking {
+        val feedId = createFeed()
+        repository.store(feedId, listOf(article(feedId = feedId, link = "https://example.com/1")))
+        val id = repository.getByFeed(feedId).single().id
+        repository.saveSummary(id, "Resumo")
+
+        repository.clearSummaries()
+
+        assertNull(repository.getSummary(id))
+        assertEquals(1, repository.getByFeed(feedId).size)
+    }
 }

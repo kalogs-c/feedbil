@@ -96,9 +96,10 @@ issues only; it is not a roadmap. Update it as milestones complete.
   1.7 GB peak RAM on CPU. A supported 64-bit Android device with enough free
   storage and memory is required; smaller/older devices may fail to load it.
   The APK does not include the model.
-- A single model is hard-coded. There is no model selection screen or download
-  of alternative models in the MVP, even though the app is structurally ready
-  for one.
+- Gemma 4 E2B is the only model the app downloads. Other models must be
+  imported as a local `.litertlm` file; validation checks the extension, a
+  non-empty file and the recorded byte count, not model compatibility. An
+  incompatible file fails with a typed error when LiteRT first loads it.
 - The whole feed-provided article text is used without a dedicated AI input
   limit. The M5 HTML sanitizer still caps input at 200,000 characters, so
   extremely long articles are shortened at that point, and longer articles may
@@ -107,9 +108,10 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - Generated summaries are cached in the local database on the article row and
   survive screen closes and app restarts. They are not versioned or validated
   for freshness: article content is immutable in storage, but a summary made
-  by an older model would not be regenerated automatically if the app ever
-  used a different model. Since summaries are never regenerated, changing the
-  model would require clearing the stored value (or a future migration). Cached
+  by an older model would not be regenerated automatically. Switching the
+  active model clears every cached summary through a DAO update, so old output
+  is never presented as output of the new model; summaries are then generated
+  again only when the user asks. Cached
   text is hidden until the user taps the sparkles icon. AI sharing does not
   reuse it: a separate short summary is generated with the sharing prompt. A
   failed cache write is silent: the generated

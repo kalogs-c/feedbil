@@ -24,6 +24,7 @@ import com.kalogsc.feedbil.domain.RetentionSettings
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -143,7 +144,9 @@ class RetentionScreenA11yTest {
                 } else {
                     SettingsRoute(
                         viewModel = viewModel,
+                        modelSummary = "Gemma 4 E2B · Não baixado",
                         onOpenRetention = { showRetention.value = true },
+                        onOpenModel = {},
                         onBack = {},
                     )
                 }
@@ -165,7 +168,7 @@ class RetentionScreenA11yTest {
 
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
 
-        assertEquals(true, backed)
+        assertTrue(backed)
     }
 
     private fun render(

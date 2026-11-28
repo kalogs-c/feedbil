@@ -717,3 +717,16 @@ The unused `settings_theme` string and the a11y test's placeholder-row count
 were updated. No behavior, navigation, storage or dependency changed; no
 decision needed. The JVM suite still has 644 tests and the debug APK assembles.
 Device verification of the settings page is pending.
+
+### Post-MVP — AI model configuration (2026-11-28)
+
+Settings' "Modelo de IA" row now opens a dedicated page. Gemma 4 E2B stays the
+only downloadable model and reuses the existing WorkManager transfer and
+notification rationale; other models are streamed in from a locally picked
+`.litertlm` file via SAF. The active model is persisted in SharedPreferences,
+`ModelManager` exposes Gemma's status separately from the active model, and
+`LiteRtArticleSummarizer` recreates its native engine when the path changes.
+Switching clears cached article summaries with a DAO update (no migration).
+Decision recorded in `docs/decisions/`; 674 JVM tests pass and the debug APK
+assembles. The rebuilt debug APK was installed and launched on the user's
+device. Device verification of the page and file picker is pending.

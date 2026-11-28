@@ -4,8 +4,11 @@ import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.kalogsc.feedbil.ai.LiteRtArticleSummarizer
+import com.kalogsc.feedbil.ai.ModelFileImporter
 import com.kalogsc.feedbil.ai.ModelManager
+import com.kalogsc.feedbil.ai.contentDisplayName
 import com.kalogsc.feedbil.data.ArticleRepository
+import com.kalogsc.feedbil.data.ModelPreferences
 import com.kalogsc.feedbil.data.FeedRefreshService
 import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.RetentionPreferences
@@ -134,9 +137,22 @@ class AppContainer(
         },
     )
 
-    val modelManager = ModelManager(context.applicationContext.filesDir, downloadRepository)
+    val modelSelectionStore = ModelPreferences(context.applicationContext)
 
-    val articleSummarizer = LiteRtArticleSummarizer(modelManager.modelPath)
+    val modelFileImporter = ModelFileImporter(
+        openStream = { uri -> context.applicationContext.contentResolver.openInputStream(uri) },
+        displayName = { uri -> contentDisplayName(context.applicationContext.contentResolver, uri) },
+        filesDir = context.applicationContext.filesDir,
+    )
+
+    val modelManager = ModelManager(
+        filesDir = context.applicationContext.filesDir,
+        downloads = downloadRepository,
+        selectionStore = modelSelectionStore,
+        onActiveModelChanged = { articleRepository.clearSummaries() },
+    )
+
+    val articleSummarizer = LiteRtArticleSummarizer { modelManager.activeIdentity }
 
     /** Built on first use; the media service is not started at app launch. */
     val playbackController = PlaybackController(context.applicationContext)

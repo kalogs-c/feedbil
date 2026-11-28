@@ -8,21 +8,17 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the "Aparência" placeholder was removed from the settings
-page (2026-11-28). The page now has the "Retenção de artigos" entry plus two
-"Em breve" rows (IA model and background sync); the unused `settings_theme`
-string and the a11y row-count assertion were updated. Earlier the same day,
-article retention moved to its own page: settings shows one "Retenção de
-artigos" entry with the current limits (e.g. "7 dias · 100 artigos"); tapping it
-opens `ui/settings/RetentionScreen`, which holds the two unchanged rows and
-preset dialogs. `SettingsViewModel` became `RetentionSettingsViewModel` and is
-shared by both destinations, so returning to settings shows freshly saved
-values. The suite has 644 JVM tests, all passing, and the debug APK assembles.
-Previously (2026-11-26), those preset dialogs made retention configurable with
-"Desativado" meaning no limit; values are kept in SharedPreferences and read at
-prune time, so a change applies on the next refresh or startup, with a snackbar
-note. Article content and podcast chapter titles share `domain/HtmlEntities` for
-decoding.
+Last completed work: AI model configuration (2026-11-28). The settings page's
+"Modelo de IA" row now opens `ui/settings/ModelConfigScreen`: Gemma 4 E2B stays
+the only downloadable model (existing WorkManager transfer and notification
+rationale), and other models are imported from a local `.litertlm` file with the
+Android file picker. The active choice is persisted in SharedPreferences, the
+summarizer recreates its engine when the path changes, and switching clears
+cached article summaries through a DAO update. Decision recorded in
+`docs/decisions/`. The suite has 674 JVM tests, all passing, and the debug APK
+assembles. Earlier the same day the "Aparência" placeholder was removed and
+retention moved to its own page; article content and podcast chapter titles
+share `domain/HtmlEntities` for decoding.
 
 The documentation was restructured on 2026-11-24: this file holds the cursor,
 `ROADMAP.md` holds scope and milestones, `DECISIONS.md` is an index with one
@@ -49,8 +45,11 @@ approved before writing feature code.
 - Download removal confirmation dialog.
 - Chapter bar hidden on episodes without chapters.
 - Chapter sheet rows with long, multi-line titles, including font scaling.
-- Settings page: three-dots menu entry, back, retention entry navigation with
-  its current-values summary, and TalkBack.
+- Settings page: three-dots menu entry, back, retention and model entry
+  navigation with their current summaries, and TalkBack.
+- Model configuration page: Gemma download/progress/cancel, notification
+  rationale, local `.litertlm` import, switch confirmation, summary clearing,
+  and TalkBack with font scaling.
 - Retention page: back, two rows, preset dialogs, selection and the save
   snackbar, including TalkBack and font scaling.
 

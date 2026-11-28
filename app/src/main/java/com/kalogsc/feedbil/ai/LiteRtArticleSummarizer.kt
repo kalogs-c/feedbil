@@ -27,22 +27,37 @@ import java.io.File
  * flow's own context, as required by Flow's context-preservation invariant.
  */
 class LiteRtArticleSummarizer(
-    private val modelPath: String,
+    private val modelProvider: () -> ModelIdentity,
 ) : ArticleSummarizer {
+
+    /** Keeps callers that use one fixed file simple. */
+    constructor(modelPath: String) : this({ ModelIdentity(modelPath, modelPath) })
 
     private val mutex = Mutex()
     private var engine: Engine? = null
+    private var loadedKey: String? = null
 
     override fun summarize(input: SummaryInput): Flow<SummaryResult> = flow {
         mutex.withLock {
             var phase = Phase.LOADING_MODEL
             var conversation: Conversation? = null
             try {
+                val identity = modelProvider()
+                val modelPath = identity.path
+                if (loadedKey != identity.key) {
+                    // The selected file changed, even if it reused the same
+                    // path. The old engine must not produce its summaries.
+                    engine?.let { previous ->
+                        if (previous.isInitialized()) runCatching { previous.close() }
+                    }
+                    engine = null
+                    loadedKey = identity.key
+                }
                 if (!File(modelPath).isFile) {
                     emit(SummaryResult.Failure(SummaryError.MODEL_UNAVAILABLE))
                     return@withLock
                 }
-                val activeEngine = engine ?: createEngine().also { engine = it }
+                val activeEngine = engine ?: createEngine(modelPath).also { engine = it }
                 phase = Phase.GENERATING
                 conversation = activeEngine.createConversation(
                     ConversationConfig(
@@ -86,7 +101,7 @@ class LiteRtArticleSummarizer(
         }
     }.flowOn(Dispatchers.Default)
 
-    private fun createEngine(): Engine {
+    private fun createEngine(modelPath: String): Engine {
         val created = Engine(EngineConfig(modelPath = modelPath, backend = Backend.CPU()))
         try {
             created.initialize()

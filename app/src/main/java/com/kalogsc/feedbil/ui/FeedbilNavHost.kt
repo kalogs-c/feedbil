@@ -2,7 +2,9 @@ package com.kalogsc.feedbil.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -19,6 +21,9 @@ import com.kalogsc.feedbil.ui.feeds.FeedFormRoute
 import com.kalogsc.feedbil.ui.feeds.FeedFormViewModel
 import com.kalogsc.feedbil.ui.feeds.FeedListRoute
 import com.kalogsc.feedbil.ui.feeds.FeedListViewModel
+import com.kalogsc.feedbil.ui.settings.ModelConfigRoute
+import com.kalogsc.feedbil.ui.settings.ModelConfigViewModel
+import com.kalogsc.feedbil.ui.settings.modelSummary
 import com.kalogsc.feedbil.ui.settings.RetentionRoute
 import com.kalogsc.feedbil.ui.settings.RetentionSettingsViewModel
 import com.kalogsc.feedbil.ui.settings.SettingsRoute
@@ -44,6 +49,7 @@ object FeedRoutes {
     const val TAG_LIST = "tags"
     const val SETTINGS = "settings"
     const val RETENTION = "retention"
+    const val MODEL = "model"
     const val TAG_ID_ARG = "tagId"
     const val TAG_FORM = "tagForm?$TAG_ID_ARG={$TAG_ID_ARG}"
 
@@ -66,6 +72,14 @@ fun FeedbilNavHost(
     // One instance shared by the settings and retention destinations.
     val retentionViewModel: RetentionSettingsViewModel = viewModel {
         RetentionSettingsViewModel(container.retentionSettingsStore)
+    }
+    // Shared so the settings summary updates after a model change.
+    val modelConfigViewModel: ModelConfigViewModel = viewModel {
+        ModelConfigViewModel(
+            modelManager = container.modelManager,
+            importer = container.modelFileImporter,
+            downloadPreferences = container.downloadPreferences,
+        )
     }
 
     // A completed-download notification can arrive cold or while the app is
@@ -118,13 +132,27 @@ fun FeedbilNavHost(
         }
 
         composable(FeedRoutes.SETTINGS) {
+            val modelConfig by modelConfigViewModel.uiState.collectAsStateWithLifecycle()
             SettingsRoute(
                 viewModel = retentionViewModel,
+                modelSummary = modelSummary(modelConfig.selection, modelConfig.modelState),
                 onOpenRetention = {
                     navController.navigate(FeedRoutes.RETENTION) {
                         launchSingleTop = true
                     }
                 },
+                onOpenModel = {
+                    navController.navigate(FeedRoutes.MODEL) {
+                        launchSingleTop = true
+                    }
+                },
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(FeedRoutes.MODEL) {
+            ModelConfigRoute(
+                viewModel = modelConfigViewModel,
                 onBack = { navController.popBackStack() },
             )
         }

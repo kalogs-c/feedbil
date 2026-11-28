@@ -83,6 +83,7 @@ internal class FakeModelManager(initial: ModelState) : ModelManager(
 ) {
     private val flow = MutableStateFlow(initial)
     override val state: StateFlow<ModelState> = flow.asStateFlow()
+    override val gemmaState: StateFlow<ModelState> get() = state
     var downloadCalls = 0
 
     fun setState(state: ModelState) {
