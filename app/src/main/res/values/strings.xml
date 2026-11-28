@@ -266,7 +266,29 @@
     <string name="settings_retention_articles">%1$d artigos</string>
     <string name="settings_retention_saved">Configuração salva. Será aplicada na próxima atualização.</string>
     <string name="settings_background_sync">Sincronização em segundo plano</string>
-    <string name="settings_coming_soon">Em breve</string>
+    <string name="settings_background_sync_open">Abrir sincronização em segundo plano</string>
+    <string name="settings_background_sync_summary">%1$s · %2$s</string>
+    <string name="settings_background_sync_enabled">Ativada</string>
+    <string name="settings_background_sync_disabled">Desativada</string>
+    <string name="settings_background_sync_toggle">Ativar sincronização em segundo plano</string>
+    <string name="settings_background_sync_period">Periodicidade</string>
+    <string name="settings_background_sync_change_period">Alterar periodicidade</string>
+    <string name="settings_background_sync_notify">Notificar novos artigos</string>
+    <string name="settings_background_sync_notify_summary">Avisa quando a sincronização encontrar artigos novos.</string>
+    <string name="settings_background_sync_saved">Configuração salva.</string>
+    <string name="settings_background_sync_notification_denied">A sincronização continuará, mas sem notificações.</string>
+    <plurals name="settings_sync_interval_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="settings_sync_interval_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <plurals name="settings_sync_interval_days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
 
     <!-- Model configuration -->
     <string name="settings_model_open">Abrir modelo de IA</string>
@@ -291,4 +313,22 @@
     <string name="model_config_switch_confirm">Trocar</string>
     <string name="model_config_switched">Modelo alterado.</string>
     <string name="model_config_switch_failed">Não foi possível trocar o modelo.</string>
+
+    <!-- Background sync notification -->
+    <string name="sync_channel_name">Novos artigos</string>
+    <plurals name="sync_notification_title">
+        <item quantity="one">Você tem %1$d novo artigo</item>
+        <item quantity="other">Você tem %1$d novos artigos</item>
+    </plurals>
+    <string name="sync_notification_open">Toque para ler as novidades.</string>
+    <string name="sync_notification_tag_one">Na tag %1$s</string>
+    <string name="sync_notification_tag_two">Nas tags %1$s e %2$s</string>
+    <string name="sync_notification_tag_three">Nas tags %1$s, %2$s e %3$s</string>
+    <string name="sync_notification_tag_more_prefix">Em %1$s, %2$s, %3$s</string>
+    <plurals name="sync_notification_tag_more_hidden">
+        <item quantity="one">e mais %1$d tag</item>
+        <item quantity="other">e mais %1$d tags</item>
+    </plurals>
+    <string name="sync_notification_rationale_title">Notificações de novos artigos</string>
+    <string name="sync_notification_rationale_body">Avisamos quando a sincronização em segundo plano encontrar artigos novos. Você pode desativar isso nas configurações.</string>
 </resources>

@@ -3,10 +3,11 @@
 Known MVP limitations and constraints. This file lists current known
 issues only; it is not a roadmap. Update it as milestones complete.
 
-- Feed refresh is manual or happens once when the app process starts; there
-  is no background refresh, timer, or automatic retry, and returning to an
-  already-running app does not refresh. A future background worker can reuse
-  `FeedRefreshService` but is not implemented.
+- Feed refresh is manual, happens once when the app process starts, or runs on
+  an opt-in WorkManager periodic schedule (15 minutes to 7 days). Returning to
+  an already-running app still does not refresh, and a failed launch refresh is
+  not retried automatically. WorkManager intervals are inexact and Doze can
+  delay them.
 - Feeds are downloaded in full on every refresh; no conditional GET/ETag or
   caching is implemented, so a manual refresh always uses the network.
 - Per-feed refresh failures are kept in memory for the current session. After
@@ -222,9 +223,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
   tests; it needs a device check. The slider's enabled state, accessible
   description and the ViewModel's seek mapping are covered by tests, but
   drag/tap gestures are not.
-- `POST_NOTIFICATIONS` is not requested. Media foreground-service notifications
-  are expected to be exempt from that runtime permission, but this assumption
-  still needs a device check.
+- `POST_NOTIFICATIONS` is requested contextually for downloads and for the
+  opt-in background-sync notification, each with its own one-time rationale.
+  Media foreground-service notifications are expected to be exempt from that
+  runtime permission, but this assumption still needs a device check. If the
+  user denies permission, downloads and sync still run silently.
 - Streamed audio uses ExoPlayer's default `HttpURLConnection` data source (with
   the Feedbil User-Agent and feed timeouts), not the shared OkHttp client.
   Streams are not cached by the app, so streaming playback needs a network
@@ -338,3 +341,18 @@ issues only; it is not a roadmap. Update it as milestones complete.
   JVM/Robolectric tests for the downloader, repository, notifications and
   mapping, but real background execution, notification taps, offline playback
   and TalkBack need a manual device check by the user.
+- Background sync runs only while the app has network connectivity and is not
+  force-stopped. It posts no notification on a failed run, on zero surviving
+  new articles, or when the notification permission/channel is disabled. A
+  manual or launch refresh that consumes the new articles first leaves the
+  background run with nothing to announce. Tag names are derived from feeds
+  (tags belong to feeds, not articles), so several articles in one tagged feed
+  share the same tag in the notification. Exact timing, Doze delay, reboot,
+  notification sound/tap, permission denial and TalkBack need a device check.
+  Changing the interval uses `REPLACE`, which can cancel a refresh already in
+  flight. Keeping periodic work pending also keeps WorkManager's boot receiver
+  active; because the app declares a media-playback foreground service, verify
+  podcast playback after a reboot with sync enabled (Android can block
+  restricted foreground services started from a boot-originated process). A
+  permanently denied notification permission only produces a snackbar; there is
+  no shortcut to Android's app settings from the sync page.

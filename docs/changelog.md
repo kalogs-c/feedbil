@@ -730,3 +730,15 @@ Switching clears cached article summaries with a DAO update (no migration).
 Decision recorded in `docs/decisions/`; 674 JVM tests pass and the debug APK
 assembles. The rebuilt debug APK was installed and launched on the user's
 device. Device verification of the page and file picker is pending.
+
+### Post-MVP - Periodic background feed sync (2026-11-28)
+
+The settings page's "Sincronização em segundo plano" placeholder is now a real
+two-step page: a top-bar switch (off by default), a preset interval (15 min to
+7 days) and an opt-in "notificar novos artigos" option. A WorkManager periodic
+worker reuses `FeedRefreshService`; `ArticleRepository.storeTracking` reports
+which new articles survived retention, and a dedicated notifier builds the
+pt-BR title/body with up to three feed-level tags. Notification permission has
+its own rationale flag and channel, separate from downloads. The enabling
+decision supersedes the M4 "no background work" rule for feed sync; 705 JVM
+tests pass and the debug sources compile. Device verification is pending.

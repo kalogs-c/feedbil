@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.data
 
 import androidx.room.withTransaction
+import com.kalogsc.feedbil.data.local.ArticleIdLinkAndGuid
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.local.entity.toDomain
 import com.kalogsc.feedbil.data.local.entity.toEntity
@@ -14,6 +15,12 @@ import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+
+/** Result of a store that also tracks which new articles survived retention. */
+data class StoreResult(
+    val insertedCount: Int,
+    val survivingNewIds: List<Long>,
+)
 
 /**
  * Stores articles and enforces retention. Callers never touch the database
@@ -43,7 +50,24 @@ class ArticleRepository(
         feedId: Long,
         articles: List<Article>,
         chaptersByIdentity: Map<String, List<ChapterDraft>> = emptyMap(),
-    ): Int {
+    ): Int = storeImpl(feedId, articles, chaptersByIdentity).insertedCount
+
+    /**
+     * Same write as [store], but also reports which inserted rows are still
+     * present after retention. The background-sync notification uses this so it
+     * never announces articles that were immediately trimmed away.
+     */
+    suspend fun storeTracking(
+        feedId: Long,
+        articles: List<Article>,
+        chaptersByIdentity: Map<String, List<ChapterDraft>> = emptyMap(),
+    ): StoreResult = storeImpl(feedId, articles, chaptersByIdentity)
+
+    private suspend fun storeImpl(
+        feedId: Long,
+        articles: List<Article>,
+        chaptersByIdentity: Map<String, List<ChapterDraft>>,
+    ): StoreResult {
         require(articles.all { it.feedId == feedId }) {
             "Every article must belong to feed $feedId"
         }
@@ -55,8 +79,17 @@ class ArticleRepository(
                 articleDao.insertAll(articles.map { it.toEntity() })
             }
             pruneFeed(feedId)
-            refreshArticleMetadata(feedId, articles, chaptersByIdentity)
-            rowIds.count { it != ROW_ID_REJECTED }
+            val rows = if (articles.isEmpty()) {
+                emptyList()
+            } else {
+                articleDao.findIdLinkAndGuidByFeed(feedId)
+            }
+            refreshArticleMetadata(articles, chaptersByIdentity, rows)
+            val survivingIds = rows.map { it.id }.toSet()
+            StoreResult(
+                insertedCount = rowIds.count { it != ROW_ID_REJECTED },
+                survivingNewIds = rowIds.filter { it != ROW_ID_REJECTED && it in survivingIds },
+            )
         }
     }
 
@@ -66,12 +99,11 @@ class ArticleRepository(
      * stored. An empty chapter list clears a set the publisher removed.
      */
     private suspend fun refreshArticleMetadata(
-        feedId: Long,
         articles: List<Article>,
         chaptersByIdentity: Map<String, List<ChapterDraft>>,
+        rows: List<ArticleIdLinkAndGuid>,
     ) {
         if (articles.isEmpty()) return
-        val rows = articleDao.findIdLinkAndGuidByFeed(feedId)
         val idsByGuid = rows.mapNotNull { row -> row.guid?.let { it to row.id } }.toMap()
         val idsByLink = rows.mapNotNull { row -> row.link?.let { it to row.id } }.toMap()
         articles.forEach { article ->

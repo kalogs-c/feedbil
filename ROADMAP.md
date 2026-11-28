@@ -707,8 +707,9 @@ resolved by removing regeneration — see the 2026-11-21 sparkles-icon entry in
 
 **Background work, audio, and on-device discovery**
 
-- Sync feeds in the background at a configurable interval (minutes, hours, or
-  days).
+- ~~Sync feeds in the background at a configurable interval (minutes, hours, or
+  days).~~ Implemented — see the 2026-11-28 entry in `docs/changelog.md` and the
+  periodic-background-feed-sync decision in `docs/decisions/`.
 - ~~Add a simple podcast player.~~ Approved and planned — see the 2026-11-21
   section in `docs/changelog.md`.
 - ~~Explore Gemma 2 embeddings for a daily scheduled recommendation of one

@@ -1,6 +1,9 @@
 package com.kalogsc.feedbil
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.kalogsc.feedbil.ai.LiteRtArticleSummarizer
@@ -8,6 +11,8 @@ import com.kalogsc.feedbil.ai.ModelFileImporter
 import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.contentDisplayName
 import com.kalogsc.feedbil.data.ArticleRepository
+import com.kalogsc.feedbil.data.BackgroundSyncPreferences
+import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
 import com.kalogsc.feedbil.data.ModelPreferences
 import com.kalogsc.feedbil.data.FeedRefreshService
 import com.kalogsc.feedbil.data.FeedRepository
@@ -34,6 +39,11 @@ import com.kalogsc.feedbil.data.remote.FeedDownloader
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp
 import com.kalogsc.feedbil.data.remote.FeedXmlSource
+import com.kalogsc.feedbil.data.sync.FeedSyncNotifier
+import com.kalogsc.feedbil.data.sync.FeedSyncScheduler
+import com.kalogsc.feedbil.data.sync.SyncNotificationPreferences
+import com.kalogsc.feedbil.data.sync.SyncNotificationPreferenceStore
+import com.kalogsc.feedbil.data.sync.WorkManagerFeedSyncScheduler
 import com.kalogsc.feedbil.playback.PlaybackController
 import com.prof18.rssparser.RssParserBuilder
 import okhttp3.OkHttpClient
@@ -136,6 +146,26 @@ class AppContainer(
             downloadRepository.pruneOrphanedFiles { id -> articleRepository.getById(id) != null }
         },
     )
+
+    /** Opt-in periodic sync; WorkManager persists the schedule across restarts. */
+    val backgroundSyncSettingsStore: BackgroundSyncSettingsStore =
+        BackgroundSyncPreferences(context.applicationContext)
+
+    val feedSyncScheduler: FeedSyncScheduler = WorkManagerFeedSyncScheduler {
+        WorkManager.getInstance(context.applicationContext)
+    }
+
+    val feedSyncNotifier = FeedSyncNotifier(context.applicationContext)
+
+    val syncNotificationPreferences: SyncNotificationPreferenceStore =
+        SyncNotificationPreferences(context.applicationContext)
+
+    val hasSyncNotificationPermission: () -> Boolean = {
+        ContextCompat.checkSelfPermission(
+            context.applicationContext,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
 
     val modelSelectionStore = ModelPreferences(context.applicationContext)
 

@@ -14,6 +14,8 @@ import androidx.navigation.navArgument
 import com.kalogsc.feedbil.AppContainer
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.articles.ArticleDetailRoute
+import com.kalogsc.feedbil.ui.settings.BackgroundSyncRoute
+import com.kalogsc.feedbil.ui.settings.BackgroundSyncViewModel
 import com.kalogsc.feedbil.ui.articles.ArticleDetailViewModel
 import com.kalogsc.feedbil.ui.articles.ArticleListRoute
 import com.kalogsc.feedbil.ui.articles.ArticleListViewModel
@@ -50,6 +52,7 @@ object FeedRoutes {
     const val SETTINGS = "settings"
     const val RETENTION = "retention"
     const val MODEL = "model"
+    const val BACKGROUND_SYNC = "backgroundSync"
     const val TAG_ID_ARG = "tagId"
     const val TAG_FORM = "tagForm?$TAG_ID_ARG={$TAG_ID_ARG}"
 
@@ -79,6 +82,15 @@ fun FeedbilNavHost(
             modelManager = container.modelManager,
             importer = container.modelFileImporter,
             downloadPreferences = container.downloadPreferences,
+        )
+    }
+    // Shared so the settings row summary updates when the detail page changes.
+    val backgroundSyncViewModel: BackgroundSyncViewModel = viewModel {
+        BackgroundSyncViewModel(
+            store = container.backgroundSyncSettingsStore,
+            scheduler = container.feedSyncScheduler,
+            notificationPreferences = container.syncNotificationPreferences,
+            hasNotificationPermission = container.hasSyncNotificationPermission,
         )
     }
 
@@ -133,9 +145,16 @@ fun FeedbilNavHost(
 
         composable(FeedRoutes.SETTINGS) {
             val modelConfig by modelConfigViewModel.uiState.collectAsStateWithLifecycle()
+            val backgroundSync by backgroundSyncViewModel.uiState.collectAsStateWithLifecycle()
             SettingsRoute(
                 viewModel = retentionViewModel,
                 modelSummary = modelSummary(modelConfig.selection, modelConfig.modelState),
+                backgroundSync = backgroundSync.settings,
+                onOpenBackgroundSync = {
+                    navController.navigate(FeedRoutes.BACKGROUND_SYNC) {
+                        launchSingleTop = true
+                    }
+                },
                 onOpenRetention = {
                     navController.navigate(FeedRoutes.RETENTION) {
                         launchSingleTop = true
@@ -160,6 +179,13 @@ fun FeedbilNavHost(
         composable(FeedRoutes.RETENTION) {
             RetentionRoute(
                 viewModel = retentionViewModel,
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(FeedRoutes.BACKGROUND_SYNC) {
+            BackgroundSyncRoute(
+                viewModel = backgroundSyncViewModel,
                 onBack = { navController.popBackStack() },
             )
         }

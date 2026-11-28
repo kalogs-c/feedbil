@@ -1,14 +1,13 @@
 package com.kalogsc.feedbil.ui.settings
 
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.kalogsc.feedbil.R
+import com.kalogsc.feedbil.domain.BackgroundSyncSettings
 import com.kalogsc.feedbil.domain.RetentionSettings
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
@@ -29,14 +28,16 @@ class SettingsScreenA11yTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun retentionRowShowsCurrentValuesAndOtherSectionsStayPlanned() {
+    fun rowsShowCurrentValues() {
         render()
 
         composeTestRule.onNodeWithTag("settings_retention").assertIsDisplayed()
         composeTestRule.onNodeWithText(appString(R.string.settings_retention)).assertIsDisplayed()
         composeTestRule.onNodeWithText("7 dias · 100 artigos").assertIsDisplayed()
         composeTestRule.onNodeWithText("Gemma 4 E2B · Não baixado").assertIsDisplayed()
-        composeTestRule.onAllNodesWithText(appString(R.string.settings_coming_soon)).assertCountEquals(1)
+        composeTestRule.onNodeWithTag("settings_background_sync").assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.settings_background_sync)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Desativada · 6 horas").assertIsDisplayed()
     }
 
     @Test
@@ -67,6 +68,28 @@ class SettingsScreenA11yTest {
     }
 
     @Test
+    fun backgroundSyncRowReportsNavigation() {
+        var opened = false
+        render(onOpenBackgroundSync = { opened = true })
+
+        composeTestRule.onNodeWithTag("settings_background_sync").performClick()
+
+        assertTrue(opened)
+    }
+
+    @Test
+    fun backgroundSyncRowShowsEnabledSummary() {
+        render(
+            backgroundSync = BackgroundSyncSettings(
+                enabled = true,
+                intervalMillis = 30 * 60 * 1000L,
+            ),
+        )
+
+        composeTestRule.onNodeWithText("Ativada · 30 minutos").assertIsDisplayed()
+    }
+
+    @Test
     fun backButtonReportsBack() {
         var backed = false
         render(onBack = { backed = true })
@@ -79,8 +102,10 @@ class SettingsScreenA11yTest {
     private fun render(
         settings: RetentionSettings = RetentionSettings.DEFAULT,
         modelSummary: String = "Gemma 4 E2B · Não baixado",
+        backgroundSync: BackgroundSyncSettings = BackgroundSyncSettings(),
         onOpenRetention: () -> Unit = {},
         onOpenModel: () -> Unit = {},
+        onOpenBackgroundSync: () -> Unit = {},
         onBack: () -> Unit = {},
     ) {
         composeTestRule.setContent {
@@ -88,8 +113,10 @@ class SettingsScreenA11yTest {
                 SettingsScreen(
                     retention = settings,
                     modelSummary = modelSummary,
+                    backgroundSync = backgroundSync,
                     onOpenRetention = onOpenRetention,
                     onOpenModel = onOpenModel,
+                    onOpenBackgroundSync = onOpenBackgroundSync,
                     onBack = onBack,
                 )
             }

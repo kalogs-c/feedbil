@@ -22,6 +22,10 @@ data class RefreshSummary(
     val feedCount: Int,
     val newArticleCount: Int,
     val failures: List<FeedRefreshFailure>,
+    /** New articles that survived retention; this is the number we announce. */
+    val survivingNewArticleCount: Int = 0,
+    /** Feeds that contributed those articles; the sync notifier resolves their tags. */
+    val newArticleFeedIds: Set<Long> = emptySet(),
 )
 
 /** One feed that could not be refreshed, kept for the UI's details list. */
@@ -39,6 +43,7 @@ sealed interface FeedRefreshError {
 
 private data class FeedRefreshOutcome(
     val newArticleCount: Int,
+    val survivingNewArticleCount: Int,
     val failure: FeedRefreshFailure?,
 )
 
@@ -80,7 +85,12 @@ class FeedRefreshService(
         RefreshSummary(
             feedCount = feeds.size,
             newArticleCount = outcomes.sumOf { it.newArticleCount },
+            survivingNewArticleCount = outcomes.sumOf { it.survivingNewArticleCount },
             failures = outcomes.mapNotNull { it.failure },
+            newArticleFeedIds = feeds.zip(outcomes)
+                .filter { (_, outcome) -> outcome.survivingNewArticleCount > 0 }
+                .map { (feed, _) -> feed.id }
+                .toSet(),
         )
     }
 
@@ -90,13 +100,17 @@ class FeedRefreshService(
                 is FeedFetchResult.Success -> {
                     val observedAt = clock()
                     val articles = FeedArticleMapper.map(feed.id, result.items, observedAt)
-                    val newArticles = articleRepository.store(
+                    val stored = articleRepository.storeTracking(
                         feedId = feed.id,
                         articles = articles,
                         chaptersByIdentity = result.chaptersByIdentity,
                     )
                     markFetched(feed.id, observedAt)
-                    FeedRefreshOutcome(newArticleCount = newArticles, failure = null)
+                    FeedRefreshOutcome(
+                        newArticleCount = stored.insertedCount,
+                        survivingNewArticleCount = stored.survivingNewIds.size,
+                        failure = null,
+                    )
                 }
 
                 else -> failed(feed, FeedRefreshError.Fetch(result))
@@ -110,6 +124,7 @@ class FeedRefreshService(
 
     private fun failed(feed: Feed, reason: FeedRefreshError) = FeedRefreshOutcome(
         newArticleCount = 0,
+        survivingNewArticleCount = 0,
         failure = FeedRefreshFailure(
             feedId = feed.id,
             feedName = feed.name,

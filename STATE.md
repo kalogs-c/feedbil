@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: AI model configuration (2026-11-28). The settings page's
+Last completed work: periodic background feed sync (2026-11-28). The settings
+row that used to say "Em breve" now opens a two-step page with a top-bar switch
+(off by default), a preset interval (15 min to 7 days) and an opt-in
+notification. A WorkManager periodic worker calls `FeedRefreshService` and posts
+a pt-BR notification counting articles that survived retention, with up to three
+feed-level tags. A dedicated decision file records that this supersedes the
+"no background work" part of the Milestone 4 refresh decision for feed sync.
+The suite has 705 JVM tests, all passing, and the debug sources compile.
+
+Previously on 2026-11-28: AI model configuration. The settings page's
 "Modelo de IA" row now opens `ui/settings/ModelConfigScreen`: Gemma 4 E2B stays
 the only downloadable model (existing WorkManager transfer and notification
 rationale), and other models are imported from a local `.litertlm` file with the
@@ -35,10 +44,19 @@ approved before writing feature code.
 ## Open questions
 
 - D1 (embedding runtime) and D2 (embedding model and delivery) are unresolved.
-- D3–D10 have recommendations in the plan but are not approved yet.
+- D3–D10 have recommendations in the plan but are not approved yet. Now that
+  periodic sync exists, revisit D5 (refresh before recommending) and D9
+  (scheduler) so the daily run does not duplicate a background refresh or a
+  notification.
+- The daily-recommendation plan's background findings (lines 55-59) are stale:
+  WorkManager and `POST_NOTIFICATIONS` already exist.
 
 ## Pending device verification (user)
 
+- Background sync: enabling/disabling the schedule, each preset interval,
+  Doze/battery delay, reboot, force-stop, notification sound/channel/tap,
+  permission rationale and denial, and TalkBack on the top-bar switch and
+  interval dialog (including large font scaling).
 - Background downloads: notifications, Doze behavior, offline playback and
   TalkBack.
 - Episode download icon: alignment, progress ring and TalkBack.

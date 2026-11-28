@@ -5,6 +5,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.kalogsc.feedbil.FeedbilApplication
+import com.kalogsc.feedbil.data.sync.FeedSyncWorker
 
 /**
  * Connects WorkManager's workers to the app's manually constructed objects.
@@ -20,14 +21,29 @@ class FeedbilWorkerFactory(appContext: Context) : WorkerFactory() {
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? {
-        if (workerClassName != DownloadWorker::class.java.name) return null
         val container = application.container
-        return DownloadWorker(
-            context = appContext,
-            params = workerParameters,
-            repository = container.downloadRepository,
-            notifier = container.downloadNotifier,
-            downloader = container.backgroundFileDownloader,
-        )
+        return when (workerClassName) {
+            DownloadWorker::class.java.name -> DownloadWorker(
+                context = appContext,
+                params = workerParameters,
+                repository = container.downloadRepository,
+                notifier = container.downloadNotifier,
+                downloader = container.backgroundFileDownloader,
+            )
+
+            FeedSyncWorker::class.java.name -> FeedSyncWorker(
+                context = appContext,
+                params = workerParameters,
+                refreshAll = container.feedRefreshService::refreshAll,
+                tagNamesForFeed = { feedId ->
+                    container.tagRepository.getByFeed(feedId).map { it.name }
+                },
+                settings = container.backgroundSyncSettingsStore::load,
+                notifier = container.feedSyncNotifier,
+                hasNotificationPermission = container.hasSyncNotificationPermission,
+            )
+
+            else -> null
+        }
     }
 }

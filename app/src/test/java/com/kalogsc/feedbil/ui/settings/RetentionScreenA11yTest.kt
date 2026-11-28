@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
+import com.kalogsc.feedbil.domain.BackgroundSyncSettings
 import com.kalogsc.feedbil.domain.RetentionSettings
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
@@ -145,8 +146,10 @@ class RetentionScreenA11yTest {
                     SettingsRoute(
                         viewModel = viewModel,
                         modelSummary = "Gemma 4 E2B · Não baixado",
+                        backgroundSync = BackgroundSyncSettings(),
                         onOpenRetention = { showRetention.value = true },
                         onOpenModel = {},
+                        onOpenBackgroundSync = {},
                         onBack = {},
                     )
                 }

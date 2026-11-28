@@ -74,6 +74,8 @@ class FeedRefreshServiceTest {
 
         assertEquals(1, summary.feedCount)
         assertEquals(2, summary.newArticleCount)
+        assertEquals(2, summary.survivingNewArticleCount)
+        assertEquals(setOf(feed.id), summary.newArticleFeedIds)
         assertTrue(summary.failures.isEmpty())
         assertEquals(2, articleRepository.countByFeed(feed.id))
         assertEquals(currentTime, feedRepository.findById(feed.id)?.lastFetchedAt)
@@ -97,6 +99,7 @@ class FeedRefreshServiceTest {
 
         assertEquals(2, summary.feedCount)
         assertEquals(1, summary.newArticleCount)
+        assertEquals(setOf(good.id), summary.newArticleFeedIds)
         assertEquals(listOf(bad.id), summary.failures.map { it.feedId })
         assertEquals(FeedRefreshError.Fetch(FeedFetchResult.Network), summary.failures.single().reason)
         assertEquals(1, articleRepository.countByFeed(good.id))
@@ -120,6 +123,8 @@ class FeedRefreshServiceTest {
 
         assertEquals(1, first.newArticleCount)
         assertEquals(0, second.newArticleCount)
+        assertEquals(0, second.survivingNewArticleCount)
+        assertEquals(emptySet<Long>(), second.newArticleFeedIds)
         assertEquals(1, articleRepository.countByFeed(feed.id))
     }
 
@@ -137,6 +142,8 @@ class FeedRefreshServiceTest {
         val summary = service().refreshAll()
 
         assertEquals(105, summary.newArticleCount)
+        assertEquals(100, summary.survivingNewArticleCount)
+        assertEquals(setOf(feed.id), summary.newArticleFeedIds)
         assertEquals(100, articleRepository.countByFeed(feed.id))
     }
 

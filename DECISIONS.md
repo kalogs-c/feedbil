@@ -44,6 +44,7 @@ kept for history and must not be implemented.
 - [Refresh orchestration, concurrency, and failure UX](docs/decisions/2026-11-19-refresh-orchestration-concurrency-and-failure-ux.md) — 2026-11-19
 - [Combined article query and ordering](docs/decisions/2026-11-19-combined-article-query-and-ordering.md) — 2026-11-19
 - [Two-step add-feed flow](docs/decisions/2026-11-20-two-step-add-feed-flow.md) — 2026-11-20
+- [Periodic background feed sync](docs/decisions/2026-11-28-periodic-background-feed-sync.md) — 2026-11-28
 
 ## Article rendering
 

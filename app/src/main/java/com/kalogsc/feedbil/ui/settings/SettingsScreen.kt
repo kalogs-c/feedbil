@@ -1,6 +1,5 @@
 package com.kalogsc.feedbil.ui.settings
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,19 +23,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
+import com.kalogsc.feedbil.domain.BackgroundSyncSettings
 import com.kalogsc.feedbil.domain.RetentionSettings
-
-/** Sections that still have no behavior. */
-private val plannedSections = listOf(
-    R.string.settings_background_sync,
-)
 
 @Composable
 fun SettingsRoute(
     viewModel: RetentionSettingsViewModel,
     modelSummary: String,
+    backgroundSync: BackgroundSyncSettings,
     onOpenRetention: () -> Unit,
     onOpenModel: () -> Unit,
+    onOpenBackgroundSync: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -45,21 +42,25 @@ fun SettingsRoute(
     SettingsScreen(
         retention = state.retention,
         modelSummary = modelSummary,
+        backgroundSync = backgroundSync,
         onOpenRetention = onOpenRetention,
         onOpenModel = onOpenModel,
+        onOpenBackgroundSync = onOpenBackgroundSync,
         onBack = onBack,
         modifier = modifier,
     )
 }
 
-/** Settings page: entries for the model, retention and still-planned sections. */
+/** Settings page: entries for the model, retention and background sync. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     retention: RetentionSettings,
     modelSummary: String,
+    backgroundSync: BackgroundSyncSettings,
     onOpenRetention: () -> Unit,
     onOpenModel: () -> Unit,
+    onOpenBackgroundSync: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -114,17 +115,17 @@ fun SettingsScreen(
                         onClick = onOpenRetention,
                     ),
             )
-            plannedSections.forEach { labelRes ->
-                PlannedSection(labelRes)
-            }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_background_sync)) },
+                supportingContent = { Text(backgroundSyncSummary(backgroundSync)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_background_sync")
+                    .clickable(
+                        onClickLabel = stringResource(R.string.settings_background_sync_open),
+                        onClick = onOpenBackgroundSync,
+                    ),
+            )
         }
     }
-}
-
-@Composable
-private fun PlannedSection(@StringRes labelRes: Int) {
-    ListItem(
-        headlineContent = { Text(stringResource(labelRes)) },
-        supportingContent = { Text(stringResource(R.string.settings_coming_soon)) },
-    )
 }
