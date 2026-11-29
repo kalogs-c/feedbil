@@ -6,12 +6,14 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.room.Room
 import androidx.work.WorkManager
+import com.kalogsc.feedbil.ai.EmbeddingCacheService
 import com.kalogsc.feedbil.ai.LiteRtArticleEmbedder
 import com.kalogsc.feedbil.ai.LiteRtArticleSummarizer
 import com.kalogsc.feedbil.ai.ModelFileImporter
 import com.kalogsc.feedbil.ai.ModelIdentity
 import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.contentDisplayName
+import com.kalogsc.feedbil.data.ArticleEmbeddingRepository
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.BackgroundSyncPreferences
 import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
@@ -39,6 +41,7 @@ import com.kalogsc.feedbil.data.local.MIGRATION_6_7
 import com.kalogsc.feedbil.data.local.MIGRATION_7_8
 import com.kalogsc.feedbil.data.local.MIGRATION_8_9
 import com.kalogsc.feedbil.data.local.MIGRATION_9_10
+import com.kalogsc.feedbil.data.local.MIGRATION_10_11
 import com.kalogsc.feedbil.data.remote.FeedDownloader
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp
@@ -73,6 +76,7 @@ class AppContainer(
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
+            MIGRATION_10_11,
         )
         .build()
 
@@ -198,6 +202,16 @@ class AppContainer(
             ModelIdentity(file.path, "embedding:${file.length()}")
         },
         cacheDir = context.applicationContext.cacheDir,
+    )
+
+    val articleEmbeddingRepository = ArticleEmbeddingRepository(database)
+
+    /** Used by the daily run; it never posts a notification itself. */
+    val embeddingCacheService = EmbeddingCacheService(
+        articles = { articleRepository.all() },
+        cache = articleEmbeddingRepository,
+        embedder = articleEmbedder,
+        clock = clock,
     )
 
     /** Built on first use; the media service is not started at app launch. */

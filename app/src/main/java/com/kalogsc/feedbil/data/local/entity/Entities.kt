@@ -171,6 +171,26 @@ data class RecommendationEntity(
     val skipReason: String? = null,
 )
 
+/** Reusable semantic vector for one article; removed with that article. */
+@Entity(
+    tableName = "article_embeddings",
+    foreignKeys = [
+        ForeignKey(
+            entity = ArticleEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["articleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class ArticleEmbeddingEntity(
+    @PrimaryKey val articleId: Long,
+    val modelId: String,
+    val dimension: Int,
+    val vector: ByteArray,
+    val createdAt: Long,
+)
+
 /**
  * Read model for the combined article list: the article, its feed name, and
  * the tags attached to that feed. The relation is re-queried when either

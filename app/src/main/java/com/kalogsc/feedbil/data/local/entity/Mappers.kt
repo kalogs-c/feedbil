@@ -1,10 +1,12 @@
 package com.kalogsc.feedbil.data.local.entity
 
 import com.kalogsc.feedbil.domain.model.Article
+import com.kalogsc.feedbil.domain.model.ArticleEmbedding
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Chapter
 import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.ChapterSource
+import com.kalogsc.feedbil.domain.model.VectorCodec
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
 import com.kalogsc.feedbil.domain.model.Recommendation
@@ -121,4 +123,24 @@ fun Recommendation.toEntity(): RecommendationEntity = RecommendationEntity(
     explanation = explanation,
     score = score,
     skipReason = skipReason,
+)
+
+/** Null when the stored BLOB is malformed, so the cache can treat it as missing. */
+fun ArticleEmbeddingEntity.toDomain(): ArticleEmbedding? =
+    VectorCodec.decode(vector, dimension)?.let { decoded ->
+        ArticleEmbedding(
+            articleId = articleId,
+            modelId = modelId,
+            dimension = dimension,
+            vector = decoded,
+            createdAt = createdAt,
+        )
+    }
+
+fun ArticleEmbedding.toEntity(): ArticleEmbeddingEntity = ArticleEmbeddingEntity(
+    articleId = articleId,
+    modelId = modelId,
+    dimension = dimension,
+    vector = VectorCodec.encode(vector),
+    createdAt = createdAt,
 )

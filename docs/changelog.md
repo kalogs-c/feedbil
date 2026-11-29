@@ -840,3 +840,12 @@ and closes its engine after each batch. The suite has 754 JVM tests, all
 passing, and both APKs assemble. A temporary device check on SM-S928B embedded
 real text in 819 ms with a 768-dim result; the throwaway activity was removed.
 Decisions D1/D2 are in `DECISIONS.md`.
+
+### Post-MVP — Daily-recommendation embedding cache (2026-11-29)
+
+Step 5 of the active plan adds a v11 `article_embeddings` table with cascade
+delete, model id, dimension and a validated FloatArray BLOB, plus a repository,
+sanitizing text builder and bounded cache service. At most 10 prefixed vectors
+are stored per run; model or dimension changes make rows stale. The suite has
+772 JVM tests, all passing, and both APKs assemble. Decision D7 and
+alternatives: `DECISIONS.md`.

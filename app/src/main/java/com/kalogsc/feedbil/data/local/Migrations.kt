@@ -205,3 +205,23 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
         )
     }
 }
+
+/**
+ * Cached article vectors cascade with their article, so retention cannot leave
+ * an embedding row pointing at content that no longer exists.
+ */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `article_embeddings` (" +
+                "`articleId` INTEGER NOT NULL, " +
+                "`modelId` TEXT NOT NULL, " +
+                "`dimension` INTEGER NOT NULL, " +
+                "`vector` BLOB NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`articleId`), " +
+                "FOREIGN KEY(`articleId`) REFERENCES `articles`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+    }
+}

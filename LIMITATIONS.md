@@ -101,9 +101,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
   page; other models must be imported as a local `.litertlm` file. Validation
   checks the extension, a non-empty file and the recorded byte count, not model
   compatibility. An incompatible file fails with a typed error when LiteRT
-  first loads it. The approved daily-recommendation feature will add a separate
-  anonymous download for the ~165 MB embedding model (D2); it is not shipped
-  yet.
+  first loads it. The embedding model now has its own spec, private file and
+  transfer id, but its enablement UI is not shipped yet (D3). The daily cache
+  stores at most 10 vectors per run, so a large backlog is filled over several
+  days; vectors from another model or dimension are deleted at the start of a
+  run.
 - The whole feed-provided article text is used without a dedicated AI input
   limit. The M5 HTML sanitizer still caps input at 200,000 characters, so
   extremely long articles are shortened at that point, and longer articles may

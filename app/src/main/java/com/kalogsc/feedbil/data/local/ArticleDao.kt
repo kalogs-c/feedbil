@@ -23,6 +23,10 @@ interface ArticleDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(articles: List<ArticleEntity>): List<Long>
 
+    /** All retained articles, newest first; used by the embedding cache. */
+    @Query("SELECT * FROM articles ORDER BY publishedAt DESC, id DESC")
+    suspend fun all(): List<ArticleEntity>
+
     @Query("SELECT * FROM articles WHERE feedId = :feedId ORDER BY publishedAt DESC, id DESC")
     suspend fun getByFeed(feedId: Long): List<ArticleEntity>
 

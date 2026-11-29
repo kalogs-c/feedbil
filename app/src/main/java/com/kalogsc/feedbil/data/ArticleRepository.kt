@@ -134,6 +134,9 @@ class ArticleRepository(
         }
     }
 
+    /** All retained articles; the embedding cache uses this to find candidates. */
+    suspend fun all(): List<Article> = articleDao.all().map { it.toDomain() }
+
     suspend fun getByFeed(feedId: Long): List<Article> =
         articleDao.getByFeed(feedId).map { it.toDomain() }
 

@@ -1,8 +1,8 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Steps 2–4 completed 2026-11-29; Steps 5–11 not implemented.
-D1/D2/D4/D5/D8/D9 are approved and recorded.
+2026-11-29, Steps 2–5 completed 2026-11-29; Steps 6–11 not implemented.
+D1/D2/D4/D5/D7/D8/D9 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
 > Active plan. Update the step checkboxes below as work progresses; `STATE.md`
@@ -154,7 +154,7 @@ JVM tests.
   existing summary tests unchanged, debug/release builds pass, and a device
   smoke test embeds real text and reports time/memory.
 
-- [ ] **Step 5 — Embedding cache pipeline (schema v11, D7).**
+- [x] **Step 5 — Embedding cache pipeline (schema v11, D7).**
   **Scope:** add an `article_embeddings` table (article id primary key and
   cascade, model id, dimension, vector BLOB, created time), DAO/repository,
   and a service that selects eligible articles with missing or stale

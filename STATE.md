@@ -8,7 +8,14 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 4 of the daily-recommendation plan — the embedding
+Last completed work: Step 5 of the daily-recommendation plan — the embedding
+cache pipeline. A v11 `article_embeddings` table (article id, cascade, model id,
+dimension, BLOB vector) plus repository, text builder and service cache bounded,
+task-prefixed article vectors; model/dimension changes make rows stale and at
+most 10 vectors are computed per run. The suite has 772 JVM tests, all passing,
+and both APKs assemble. D7 is recorded in `DECISIONS.md`.
+
+Previously on 2026-11-29: Step 4 of the daily-recommendation plan — the embedding
 inference wrapper and spec-driven model delivery. `ModelManager` now uses one
 `ModelDownloadSlot` per model spec, so the embedding model has its own private
 file, transfer id `-2` and state while summary behavior is unchanged.
@@ -117,12 +124,13 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 5 — embedding cache pipeline
-(schema v11, D7). D7 needs approval before writing that feature code.
+`docs/plans/daily-recommendation.md`, Step 6 — candidate selection and ranking
+(pure). No decision gate is pending for this step. Steps 1–4 are committed;
+Step 5 is uncommitted pending the user's device check.
 
 ## Open questions
 
-- D3, D6, D7 and D10 have recommendations in the plan but are not approved yet.
+- D3, D6 and D10 have recommendations in the plan but are not approved yet.
   Resolve each just before its step, as the working agreement requires.
 - D5 and D9 are approved — see `DECISIONS.md`: always best-effort refresh with
   no required-network constraint, and an isolated one-time 08:30 chain.

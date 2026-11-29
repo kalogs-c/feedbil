@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.kalogsc.feedbil.data.local.entity.ArticleEmbeddingEntity
 import com.kalogsc.feedbil.data.local.entity.ArticleEntity
 import com.kalogsc.feedbil.data.local.entity.ChapterEntity
 import com.kalogsc.feedbil.data.local.entity.DownloadEntity
@@ -25,8 +26,9 @@ import com.kalogsc.feedbil.data.local.entity.TagEntity
         FeedTagEntity::class,
         DownloadEntity::class,
         RecommendationEntity::class,
+        ArticleEmbeddingEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class FeedbilDatabase : RoomDatabase() {
@@ -43,4 +45,6 @@ abstract class FeedbilDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
 
     abstract fun recommendationDao(): RecommendationDao
+
+    abstract fun articleEmbeddingDao(): ArticleEmbeddingDao
 }
