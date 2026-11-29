@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-11-28
+**Updated:** 2026-11-29
 
 ## Where the project is
 
@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the article list no longer has a top-bar refresh icon. A
+Last completed work: enabling background sync now shows a "Bateria e
+sincronização" dialog warning that OEM battery restrictions can silently stop
+the periodic job. "Entendi" dismisses it; "Abrir bateria" opens the system
+battery-optimisation allowlist, falling back to the app details page. The
+warning appears on every activation; settings and scheduling are unchanged. A
+decision file records the choice. A review added intent/fallback tests and kept
+the dialog open when no settings screen can be launched. The suite has 723 JVM
+tests, all passing, and the debug APK assembles.
+
+Previously on 2026-11-28: the article list no longer has a top-bar refresh icon. A
 downward swipe on the list triggers the existing refresh path through
 Material3's `PullToRefreshBox`, and an "Atualizar" overflow-menu entry keeps an
 accessible tap path; empty, loading and error states keep their retry buttons.
@@ -74,11 +83,13 @@ approved before writing feature code.
 
 ## Pending device verification (user)
 
-- Background sync: enabling/disabling the schedule, each preset interval,
-  Doze/battery delay, reboot, force-stop, notification sound/channel/tap,
-  permission rationale and denial, and TalkBack on the top-bar switch and
-  interval dialog (including large font scaling). Also check that launching
-  with sync enabled shows stored articles without a refresh. Pull-to-refresh:
+- Background sync: the battery warning on every activation ("Entendi" and
+  "Abrir bateria", including TalkBack and large font scaling), enabling/disabling
+  the schedule, each preset interval, Doze/battery delay, reboot, force-stop,
+  notification sound/channel/tap, permission rationale and denial, and TalkBack
+  on the top-bar switch and interval dialog (including large font scaling).
+  Also check that launching with sync enabled shows stored articles without a
+  refresh. Pull-to-refresh:
   swipe down from the top of the list, threshold/indicator feel, overlapping
   swipes while refreshing, the "Atualizar" overflow item, and TalkBack. Check
   the new notification body with 1, 2, 3 and 4+

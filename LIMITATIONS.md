@@ -342,7 +342,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
   mapping, but real background execution, notification taps, offline playback
   and TalkBack need a manual device check by the user.
 - Background sync runs only while the app has network connectivity and is not
-  force-stopped. It posts no notification on a failed run, on zero surviving
+  force-stopped. OEM battery restrictions (confirmed on Samsung One UI) can
+  suppress the job even without a force-stop or reboot: Feedbil must be set to
+  "Sem restrições" and kept out of sleeping-app lists. The settings page shows a
+  warning on activation, but the app cannot detect those restrictions itself.
+  It posts no notification on a failed run, on zero surviving
   new articles, or when the notification permission/channel is disabled. A
   manual refresh that consumes the new articles first leaves the background run
   with nothing to announce. While background sync is on the launch refresh is

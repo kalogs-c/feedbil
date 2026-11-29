@@ -1,6 +1,11 @@
 package com.kalogsc.feedbil.ui.settings
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -124,6 +129,7 @@ fun BackgroundSyncRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val savedMessage = stringResource(R.string.settings_background_sync_saved)
     val deniedMessage = stringResource(R.string.settings_background_sync_notification_denied)
@@ -155,6 +161,9 @@ fun BackgroundSyncRoute(
         onEnabledChange = viewModel::setEnabled,
         onIntervalChange = viewModel::setInterval,
         onNotifyChange = viewModel::setNotify,
+        showBatteryWarning = state.showBatteryWarning,
+        onBatteryWarningDismissed = viewModel::onBatteryWarningDismissed,
+        onOpenBatterySettings = { openBatterySettings(context) },
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
@@ -179,6 +188,9 @@ fun BackgroundSyncScreen(
     onIntervalChange: (Long) -> Unit,
     onNotifyChange: (Boolean) -> Unit,
     snackbarHostState: SnackbarHostState,
+    showBatteryWarning: Boolean = false,
+    onBatteryWarningDismissed: () -> Unit = {},
+    onOpenBatterySettings: () -> Boolean = { true },
     modifier: Modifier = Modifier,
 ) {
     var showIntervalDialog by remember { mutableStateOf(false) }
@@ -267,6 +279,62 @@ fun BackgroundSyncScreen(
             onDismiss = { showIntervalDialog = false },
         )
     }
+
+    if (showBatteryWarning) {
+        AlertDialog(
+            onDismissRequest = onBatteryWarningDismissed,
+            title = { Text(stringResource(R.string.settings_background_sync_battery_title)) },
+            text = {
+                // Long pt-BR text can overflow at large font scales.
+                Text(
+                    stringResource(R.string.settings_background_sync_battery_body),
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onBatteryWarningDismissed) {
+                    Text(stringResource(R.string.action_understood))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        // Keep the warning retryable if no settings screen opens.
+                        if (onOpenBatterySettings()) onBatteryWarningDismissed()
+                    },
+                ) {
+                    Text(stringResource(R.string.settings_background_sync_battery_open))
+                }
+            },
+        )
+    }
+}
+
+/**
+ * Opens the system allowlist; some OEMs omit it, so fall back to app details.
+ * Returns false when neither screen can be opened, so the dialog stays visible.
+ */
+internal fun openBatterySettings(context: Context): Boolean {
+    val allowlist = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (tryStartActivity(context, allowlist)) return true
+    return tryStartActivity(
+        context,
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}
+
+private fun tryStartActivity(context: Context, intent: Intent): Boolean = try {
+    context.startActivity(intent)
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
+    false
 }
 
 @Composable

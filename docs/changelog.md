@@ -772,3 +772,16 @@ old icon. The new decision supersedes the old top-bar/no-pull-to-refresh rule.
 The suite has 715 JVM tests, all passing, and the debug APK assembles; the
 Robolectric gesture test covers the threshold but real-device swipe feel and
 TalkBack behavior remain for the user to verify.
+
+### Post-MVP — Battery warning for background sync (2026-11-29)
+
+Enabling background sync now shows a "Bateria e sincronização" dialog explaining
+that OEM battery restrictions can silently stop the periodic job. "Entendi"
+dismisses it; "Abrir bateria" opens the system battery-optimisation allowlist,
+with a fallback to the app's details page. The warning appears on every
+activation; no permission or schedule behavior changed. A device test confirmed
+that One UI's "Unrestricted" setting was the missing piece. Review feedback
+added intent/fallback tests and kept the dialog open when no settings screen
+can be launched. The suite has 723 JVM tests, all passing, and the debug APK
+assembles. Decision and alternatives: `DECISIONS.md`; dialog and deep-link
+device checks remain pending.

@@ -159,6 +159,7 @@
     <string name="error_articles_storage">Não foi possível salvar os artigos.</string>
     <string name="action_details">Detalhes</string>
     <string name="action_close">Fechar</string>
+    <string name="action_understood">Entendi</string>
 
     <!-- Article date group headers -->
     <string name="date_group_today">Hoje</string>
@@ -277,6 +278,9 @@
     <string name="settings_background_sync_notify_summary">Avisa quando a sincronização encontrar artigos novos.</string>
     <string name="settings_background_sync_saved">Configuração salva.</string>
     <string name="settings_background_sync_notification_denied">A sincronização continuará, mas sem notificações.</string>
+    <string name="settings_background_sync_battery_title">Bateria e sincronização</string>
+    <string name="settings_background_sync_battery_body">Com o app fechado, a otimização de bateria pode impedir a sincronização. Ative \"Sem restrições\" para o Feedbil e evite a lista de apps suspendidos.</string>
+    <string name="settings_background_sync_battery_open">Abrir bateria</string>
     <plurals name="settings_sync_interval_minutes">
         <item quantity="one">%1$d minuto</item>
         <item quantity="other">%1$d minutos</item>

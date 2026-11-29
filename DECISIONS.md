@@ -47,6 +47,7 @@ kept for history and must not be implemented.
 - [Two-step add-feed flow](docs/decisions/2026-11-20-two-step-add-feed-flow.md) — 2026-11-20
 - [Periodic background feed sync](docs/decisions/2026-11-28-periodic-background-feed-sync.md) — 2026-11-28 — **partly superseded** (see file)
 - [Skip launch refresh when background sync is enabled](docs/decisions/2026-11-28-skip-launch-refresh-when-background-sync-enabled.md) — 2026-11-28
+- [Battery warning when enabling background sync](docs/decisions/2026-11-29-background-sync-battery-warning.md) — 2026-11-29
 
 ## Article rendering
 

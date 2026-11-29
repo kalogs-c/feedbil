@@ -16,6 +16,7 @@ import com.kalogsc.feedbil.domain.BackgroundSyncSettings
 import com.kalogsc.feedbil.ui.appString
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -93,6 +94,61 @@ class BackgroundSyncScreenA11yTest {
     }
 
     @Test
+    fun `battery warning explains the restriction and offers a settings shortcut`() {
+        var opened = false
+        var dismissed = false
+        render(
+            showBatteryWarning = true,
+            onOpenBatterySettings = { opened = true; true },
+            onBatteryWarningDismissed = { dismissed = true },
+        )
+
+        composeTestRule
+            .onNodeWithText(appString(R.string.settings_background_sync_battery_title))
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText(appString(R.string.settings_background_sync_battery_body))
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText(appString(R.string.settings_background_sync_battery_open))
+            .performClick()
+
+        assertTrue(opened)
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun `battery warning stays when no settings screen can be opened`() {
+        var dismissed = false
+        render(
+            showBatteryWarning = true,
+            onOpenBatterySettings = { false },
+            onBatteryWarningDismissed = { dismissed = true },
+        )
+
+        composeTestRule
+            .onNodeWithText(appString(R.string.settings_background_sync_battery_open))
+            .performClick()
+
+        assertFalse(dismissed)
+    }
+
+    @Test
+    fun `battery warning can be acknowledged`() {
+        var dismissed = false
+        render(
+            showBatteryWarning = true,
+            onBatteryWarningDismissed = { dismissed = true },
+        )
+
+        composeTestRule
+            .onNodeWithText(appString(R.string.action_understood))
+            .performClick()
+
+        assertTrue(dismissed)
+    }
+
+    @Test
     fun `back button reports back`() {
         var backed = false
         render(onBack = { backed = true })
@@ -110,6 +166,9 @@ class BackgroundSyncScreenA11yTest {
         onEnabledChange: (Boolean) -> Unit = {},
         onIntervalChange: (Long) -> Unit = {},
         onNotifyChange: (Boolean) -> Unit = {},
+        showBatteryWarning: Boolean = false,
+        onBatteryWarningDismissed: () -> Unit = {},
+        onOpenBatterySettings: () -> Boolean = { true },
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
@@ -120,6 +179,9 @@ class BackgroundSyncScreenA11yTest {
                     onIntervalChange = onIntervalChange,
                     onNotifyChange = onNotifyChange,
                     snackbarHostState = SnackbarHostState(),
+                    showBatteryWarning = showBatteryWarning,
+                    onBatteryWarningDismissed = onBatteryWarningDismissed,
+                    onOpenBatterySettings = onOpenBatterySettings,
                 )
             }
         }

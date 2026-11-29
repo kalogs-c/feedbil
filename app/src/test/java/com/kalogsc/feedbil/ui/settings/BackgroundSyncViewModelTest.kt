@@ -88,6 +88,36 @@ class BackgroundSyncViewModelTest {
     }
 
     @Test
+    fun `battery warning appears on every activation and can be dismissed`() = runBlocking {
+        val viewModel = viewModel()
+
+        viewModel.setEnabled(true)
+        assertTrue(viewModel.uiState.first().showBatteryWarning)
+
+        viewModel.onBatteryWarningDismissed()
+        assertFalse(viewModel.uiState.first().showBatteryWarning)
+
+        viewModel.setEnabled(false)
+        assertFalse(viewModel.uiState.first().showBatteryWarning)
+
+        viewModel.setEnabled(true)
+        assertTrue(viewModel.uiState.first().showBatteryWarning)
+    }
+
+    @Test
+    fun `changing settings while enabled does not show the battery warning`() = runBlocking {
+        val viewModel = viewModel(
+            store = FakeSettingsStore(BackgroundSyncSettings(enabled = true)),
+            permissionGranted = { true },
+        )
+
+        viewModel.setInterval(3 * 60 * 60 * 1000L)
+        viewModel.setNotify(true)
+
+        assertFalse(viewModel.uiState.first().showBatteryWarning)
+    }
+
+    @Test
     fun `changing the interval reschedules but changing notify does not`() = runBlocking {
         val scheduler = FakeScheduler()
         val viewModel = viewModel(

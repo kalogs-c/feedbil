@@ -25,6 +25,7 @@ data class BackgroundSyncUiState(
     val settings: BackgroundSyncSettings,
     val showNotificationRationale: Boolean = false,
     val requestNotificationPermission: Boolean = false,
+    val showBatteryWarning: Boolean = false,
 )
 
 /**
@@ -48,7 +49,20 @@ class BackgroundSyncViewModel(
 
     private var pendingNotify = false
 
-    fun setEnabled(enabled: Boolean) = save(_uiState.value.settings.copy(enabled = enabled))
+    fun setEnabled(enabled: Boolean) {
+        val wasEnabled = _uiState.value.settings.enabled
+        save(_uiState.value.settings.copy(enabled = enabled))
+        // Battery restrictions are invisible to the app and can silently stop
+        // background work, so warn on every activation rather than only once.
+        if (enabled && !wasEnabled) {
+            _uiState.update { it.copy(showBatteryWarning = true) }
+        }
+    }
+
+    /** Dismisses the battery warning without changing sync settings. */
+    fun onBatteryWarningDismissed() {
+        _uiState.update { it.copy(showBatteryWarning = false) }
+    }
 
     fun setInterval(intervalMillis: Long) {
         val interval = BackgroundSyncSettings.sanitizeInterval(intervalMillis)
