@@ -1,7 +1,8 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29; Steps 2–11 not implemented. D1/D2/D5/D9 are approved and recorded.
+2026-11-29, Step 2 completed 2026-11-29; Steps 3–11 not implemented.
+D1/D2/D4/D5/D9 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
 > Active plan. Update the step checkboxes below as work progresses; `STATE.md`
@@ -110,18 +111,18 @@ JVM tests.
   dependency/toolchain change; the spike runs on a physical device and its
   numbers are recorded. Delete throwaway spike code before proceeding.
 
-- [ ] **Step 2 — Recommendation history storage (schema v9, D4).**
+- [x] **Step 2 — Recommendation history storage (schema v10, D4).**
   **Scope:** add a `recommendations` entity/table (article id with cascade,
   selected/delivered/opened timestamps, generated explanation, applied score
   or skip reason for debugging), DAO, domain model/mappers, and a small
   `RecommendationRepository` with methods to record, query, and mark
   delivery/open. Keep `ArticleRepository` focused on feed data rather than
-  growing it into a catch-all. Add `MIGRATION_8_9` and export the schema. No
-  scheduler, notification, or ranking code.
+  growing it into a catch-all. Add `MIGRATION_9_10` (v9 was already taken by
+  downloads) and export the schema. No scheduler, notification, or ranking code.
   **Outcome:** the app can durably remember what was recommended and whether
   it was delivered or opened, so duplicates and retries are safe.
   **Verify:** storage tests for insert, duplicate `articleId`, cascade delete,
-  timestamps, and the v8→v9 migration preserving existing data; full suite
+  timestamps, and the v9→v10 migration preserving existing data; full suite
   and debug build pass.
 
 - [ ] **Step 3 — Interaction model and interest profile (D8).**
@@ -153,7 +154,7 @@ JVM tests.
   existing summary tests unchanged, debug/release builds pass, and a device
   smoke test embeds real text and reports time/memory.
 
-- [ ] **Step 5 — Embedding cache pipeline (schema v10, D7).**
+- [ ] **Step 5 — Embedding cache pipeline (schema v11, D7).**
   **Scope:** add an `article_embeddings` table (article id primary key and
   cascade, model id, dimension, vector BLOB, created time), DAO/repository,
   and a service that selects eligible articles with missing or stale
@@ -161,12 +162,13 @@ JVM tests.
   in batches, and stores results. A changed model id or dimension invalidates
   old rows. Empty/insufficient content is skipped, not embedded. Cap the
   number of embeddings computed per run so a large first run cannot stall the
-  worker; the rest are completed on later runs.
+  worker; the rest are completed on later runs. Add `MIGRATION_10_11` and
+  export the schema.
   **Outcome:** each eligible article has one reusable semantic vector; later
   daily runs avoid recomputation.
   **Verify:** tests for missing/stale selection, cache reuse, model-version
   invalidation, malformed vectors, empty content, cascade delete, and the
-  v9→v10 migration; fake embedder only.
+  v10→v11 migration; fake embedder only.
 
 - [ ] **Step 6 — Candidate selection and ranking (pure).**
   **Scope:** implement `RecommendationRanker` over candidates that are

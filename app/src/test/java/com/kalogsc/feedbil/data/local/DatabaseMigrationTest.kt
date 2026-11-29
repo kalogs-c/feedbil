@@ -6,6 +6,7 @@ import androidx.room.Room
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import com.kalogsc.feedbil.data.TagRepository
+import com.kalogsc.feedbil.data.local.entity.RecommendationEntity
 import com.kalogsc.feedbil.domain.model.Chapter
 import com.kalogsc.feedbil.domain.model.ChapterSource
 import kotlinx.coroutines.runBlocking
@@ -92,7 +93,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         try {
@@ -133,7 +134,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         try {
@@ -176,7 +177,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         try {
@@ -250,7 +251,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         try {
@@ -303,7 +304,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         try {
@@ -381,7 +382,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         try {
@@ -471,7 +472,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         try {
@@ -546,7 +547,7 @@ class DatabaseMigrationTest {
         legacy.close()
 
         val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
-            .addMigrations(MIGRATION_8_9)
+            .addMigrations(MIGRATION_8_9, MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         try {
@@ -568,6 +569,109 @@ class DatabaseMigrationTest {
                 ),
             )
             assertEquals(1, dao.all().size)
+
+            migrated.articleDao().deleteExpiredEverywhere(Long.MAX_VALUE)
+            assertTrue(dao.all().isEmpty())
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `version 9 data survives the migration and recommendations cascade with articles`() = runBlocking {
+        val legacy = SQLiteDatabase.openOrCreateDatabase(databaseFile(), null)
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS feeds (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, " +
+                "url TEXT NOT NULL, addedAt INTEGER NOT NULL, lastFetchedAt INTEGER)",
+        )
+        legacy.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_feeds_url ON feeds (url)")
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS articles (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, feedId INTEGER NOT NULL, " +
+                "guid TEXT, link TEXT, title TEXT, description TEXT, contentHtml TEXT, " +
+                "author TEXT, publishedAt INTEGER NOT NULL, lastReadAt INTEGER, " +
+                "summary TEXT, audioUrl TEXT, imageUrl TEXT, " +
+                "FOREIGN KEY(feedId) REFERENCES feeds(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_articles_feedId_link ON articles (feedId, link)")
+        legacy.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_articles_feedId_guid ON articles (feedId, guid)")
+        legacy.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_articles_feedId_publishedAt ON articles (feedId, publishedAt)",
+        )
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS chapters (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, articleId INTEGER NOT NULL, " +
+                "startMs INTEGER NOT NULL, title TEXT NOT NULL, source TEXT NOT NULL, " +
+                "FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL("CREATE INDEX IF NOT EXISTS index_chapters_articleId_startMs ON chapters (articleId, startMs)")
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS playback_positions (" +
+                "articleId INTEGER NOT NULL, positionMs INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                "PRIMARY KEY(articleId), " +
+                "FOREIGN KEY(articleId) REFERENCES articles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS tags (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "name TEXT NOT NULL COLLATE NOCASE, color TEXT NOT NULL)",
+        )
+        legacy.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_tags_name ON tags (name)")
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS feed_tags (" +
+                "feedId INTEGER NOT NULL, tagId INTEGER NOT NULL, PRIMARY KEY(feedId, tagId), " +
+                "FOREIGN KEY(feedId) REFERENCES feeds(id) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(tagId) REFERENCES tags(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        legacy.execSQL("CREATE INDEX IF NOT EXISTS index_feed_tags_tagId ON feed_tags (tagId)")
+        legacy.execSQL(
+            "INSERT INTO feeds (id, name, url, addedAt) VALUES (1, 'Blog', 'https://example.com/feed.xml', 1000)",
+        )
+        legacy.execSQL(
+            "INSERT INTO articles (id, feedId, guid, link, title, publishedAt) " +
+                "VALUES (1, 1, 'guid-1', 'https://example.com/post', 'Post', 2000)",
+        )
+        legacy.execSQL(
+            "CREATE TABLE IF NOT EXISTS `downloads` (" +
+                "`id` INTEGER PRIMARY KEY NOT NULL, " +
+                "`kind` TEXT NOT NULL, " +
+                "`articleId` INTEGER, " +
+                "`url` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`relativePath` TEXT NOT NULL, " +
+                "`expectedBytes` INTEGER, " +
+                "`status` TEXT NOT NULL, " +
+                "`bytes` INTEGER NOT NULL, " +
+                "`total` INTEGER, " +
+                "`failure` TEXT, " +
+                "`failureDetail` INTEGER, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`articleId`) REFERENCES `articles`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        legacy.execSQL("CREATE INDEX IF NOT EXISTS `index_downloads_articleId` ON `downloads` (`articleId`)")
+        legacy.version = 9
+        legacy.close()
+
+        val migrated = Room.databaseBuilder(context, FeedbilDatabase::class.java, DATABASE_NAME)
+            .addMigrations(MIGRATION_9_10)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals("Post", migrated.articleDao().findById(1)?.title)
+            val dao = migrated.recommendationDao()
+            dao.insert(
+                RecommendationEntity(
+                    articleId = 1L,
+                    selectedAt = 5_000L,
+                    explanation = "Pode interessar",
+                    score = 0.8,
+                ),
+            )
+            assertEquals(1, dao.all().size)
+            assertEquals(0.8, dao.get(1)?.score)
 
             migrated.articleDao().deleteExpiredEverywhere(Long.MAX_VALUE)
             assertTrue(dao.all().isEmpty())

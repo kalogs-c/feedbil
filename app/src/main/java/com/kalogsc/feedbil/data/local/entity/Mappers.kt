@@ -7,6 +7,7 @@ import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.ChapterSource
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
+import com.kalogsc.feedbil.domain.model.Recommendation
 import com.kalogsc.feedbil.domain.model.Tag
 
 fun FeedEntity.toDomain(): Feed = Feed(
@@ -100,4 +101,24 @@ fun PlaybackPosition.toEntity(): PlaybackPositionEntity = PlaybackPositionEntity
     articleId = articleId,
     positionMs = positionMs,
     updatedAt = updatedAt,
+)
+
+fun RecommendationEntity.toDomain(): Recommendation = Recommendation(
+    articleId = articleId,
+    selectedAt = selectedAt,
+    deliveredAt = deliveredAt,
+    openedAt = openedAt,
+    explanation = explanation,
+    score = score,
+    skipReason = skipReason,
+)
+
+fun Recommendation.toEntity(): RecommendationEntity = RecommendationEntity(
+    articleId = articleId,
+    selectedAt = selectedAt,
+    deliveredAt = deliveredAt,
+    openedAt = openedAt,
+    explanation = explanation,
+    score = score,
+    skipReason = skipReason,
 )

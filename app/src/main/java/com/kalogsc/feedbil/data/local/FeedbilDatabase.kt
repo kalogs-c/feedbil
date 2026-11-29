@@ -8,6 +8,7 @@ import com.kalogsc.feedbil.data.local.entity.DownloadEntity
 import com.kalogsc.feedbil.data.local.entity.FeedEntity
 import com.kalogsc.feedbil.data.local.entity.FeedTagEntity
 import com.kalogsc.feedbil.data.local.entity.PlaybackPositionEntity
+import com.kalogsc.feedbil.data.local.entity.RecommendationEntity
 import com.kalogsc.feedbil.data.local.entity.TagEntity
 
 /**
@@ -23,8 +24,9 @@ import com.kalogsc.feedbil.data.local.entity.TagEntity
         TagEntity::class,
         FeedTagEntity::class,
         DownloadEntity::class,
+        RecommendationEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class FeedbilDatabase : RoomDatabase() {
@@ -39,4 +41,6 @@ abstract class FeedbilDatabase : RoomDatabase() {
     abstract fun tagDao(): TagDao
 
     abstract fun downloadDao(): DownloadDao
+
+    abstract fun recommendationDao(): RecommendationDao
 }

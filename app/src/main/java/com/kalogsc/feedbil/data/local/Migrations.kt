@@ -183,3 +183,25 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_downloads_articleId` ON `downloads` (`articleId`)")
     }
 }
+
+/**
+ * Daily recommendation attempts cascade with their article, so retention can
+ * never leave a record pointing at content that no longer exists.
+ */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `recommendations` (" +
+                "`articleId` INTEGER NOT NULL, " +
+                "`selectedAt` INTEGER NOT NULL, " +
+                "`deliveredAt` INTEGER, " +
+                "`openedAt` INTEGER, " +
+                "`explanation` TEXT, " +
+                "`score` REAL, " +
+                "`skipReason` TEXT, " +
+                "PRIMARY KEY(`articleId`), " +
+                "FOREIGN KEY(`articleId`) REFERENCES `articles`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+    }
+}

@@ -812,3 +812,12 @@ SM-S928B and was then removed. No feature code shipped. The suite has 727 JVM
 tests, all passing, and both debug and release APKs assemble. Decisions D1,
 D2, D5 and D9 are in `DECISIONS.md`; summary generation with the new runtime
 still needs a device check.
+
+### Post-MVP — Daily-recommendation history storage (2026-11-29)
+
+Step 2 of the active plan adds a `recommendations` Room table keyed by article
+id with cascade delete, delivery/open timestamps, explanation, score and skip
+reason, plus a small repository. It ships in schema v10 (`MIGRATION_9_10`,
+because v9 was taken by downloads) with an exported schema and migration tests.
+The suite has 733 JVM tests, all passing, and both APKs assemble. Decision D4
+and alternatives: `DECISIONS.md`.

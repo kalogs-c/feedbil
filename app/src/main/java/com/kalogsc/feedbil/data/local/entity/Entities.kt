@@ -147,6 +147,31 @@ data class PlaybackPositionEntity(
 )
 
 /**
+ * One daily recommendation attempt. The unique article id prevents repeats and
+ * the cascade keeps history aligned with retention and feed deletion.
+ */
+@Entity(
+    tableName = "recommendations",
+    foreignKeys = [
+        ForeignKey(
+            entity = ArticleEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["articleId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class RecommendationEntity(
+    @PrimaryKey val articleId: Long,
+    val selectedAt: Long,
+    val deliveredAt: Long? = null,
+    val openedAt: Long? = null,
+    val explanation: String? = null,
+    val score: Double? = null,
+    val skipReason: String? = null,
+)
+
+/**
  * Read model for the combined article list: the article, its feed name, and
  * the tags attached to that feed. The relation is re-queried when either
  * `tags` or `feed_tags` changes, so the filter stays in step with edits.

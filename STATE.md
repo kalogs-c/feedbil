@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 1 of the daily-recommendation plan — the embedding
+Last completed work: Step 2 of the daily-recommendation plan — recommendation
+history storage. A `recommendations` Room table (unique `articleId`, cascade to
+articles, selection/delivery/open timestamps, explanation, score and skip
+reason) ships in schema v10 with `MIGRATION_9_10` and an exported schema; the
+small `RecommendationRepository` is wired in `AppContainer`. The plan assumed
+v9, which was already used by downloads. The suite has 733 JVM tests, all
+passing; debug and release APKs assemble. D4 is recorded in `DECISIONS.md`.
+No scheduler, ranking or notification code was added.
+
+Previously on 2026-11-29: Step 1 of the daily-recommendation plan — the embedding
 runtime spike. LiteRT-LM moved to 0.20.0 and Kotlin to 2.4.21 (KSP unchanged);
 all 727 JVM tests pass and both debug and release APKs assemble. The spike ran on the
 SM-S928B with the text EmbeddingGemma 2 file and recorded load time, batch cost,
@@ -90,14 +99,15 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 2 — recommendation history storage
-(schema v9, D4). D4 needs approval before writing that feature code.
+`docs/plans/daily-recommendation.md`, Step 3 — interaction model and interest
+profile (D8). D8 is approved and recorded; implementation starts in the next
+session, after the user checks the Step 2 build on the device. Step 2 is still
+uncommitted for that reason.
 
 ## Open questions
 
-- D3, D4, D6, D7, D8 and D10 have recommendations in the plan but are not
-  approved yet. Resolve each just before its step, as the working agreement
-  requires.
+- D3, D6, D7 and D10 have recommendations in the plan but are not approved yet.
+  Resolve each just before its step, as the working agreement requires.
 - D5 and D9 are approved — see `DECISIONS.md`: always best-effort refresh with
   no required-network constraint, and an isolated one-time 08:30 chain.
 

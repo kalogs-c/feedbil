@@ -18,6 +18,7 @@ import com.kalogsc.feedbil.data.FeedRefreshService
 import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.RetentionPreferences
 import com.kalogsc.feedbil.data.RetentionSettingsStore
+import com.kalogsc.feedbil.data.RecommendationRepository
 import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.download.BackgroundFileDownloader
 import com.kalogsc.feedbil.data.download.DownloadNotifier
@@ -35,6 +36,7 @@ import com.kalogsc.feedbil.data.local.MIGRATION_5_6
 import com.kalogsc.feedbil.data.local.MIGRATION_6_7
 import com.kalogsc.feedbil.data.local.MIGRATION_7_8
 import com.kalogsc.feedbil.data.local.MIGRATION_8_9
+import com.kalogsc.feedbil.data.local.MIGRATION_9_10
 import com.kalogsc.feedbil.data.remote.FeedDownloader
 import com.kalogsc.feedbil.data.remote.FeedFetcher
 import com.kalogsc.feedbil.data.remote.FeedHttp
@@ -68,6 +70,7 @@ class AppContainer(
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
+            MIGRATION_9_10,
         )
         .build()
 
@@ -77,6 +80,8 @@ class AppContainer(
     val retentionSettingsStore: RetentionSettingsStore = RetentionPreferences(context.applicationContext)
 
     val articleRepository = ArticleRepository(database, clock, retentionSettingsStore)
+
+    val recommendationRepository = RecommendationRepository(database, clock)
 
     val tagRepository = TagRepository(database)
 
