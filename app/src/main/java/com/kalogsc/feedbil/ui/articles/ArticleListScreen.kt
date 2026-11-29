@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +46,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -202,6 +203,7 @@ fun ArticleListScreen(
         else -> null
     }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val pullRefreshState = rememberPullToRefreshState()
     val drawerScope = rememberCoroutineScope()
     val hamburgerFocus = remember { FocusRequester() }
     var drawerSessionOpened by remember { mutableStateOf(false) }
@@ -253,21 +255,6 @@ fun ArticleListScreen(
                     },
                     title = { Text(stringResource(R.string.articles_title)) },
                     actions = {
-                        IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
-                            if (state.isRefreshing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .semantics { contentDescription = refreshingLabel },
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Filled.Refresh,
-                                    contentDescription = stringResource(R.string.action_refresh),
-                                )
-                            }
-                        }
                         val tagFilterStateLabel = stringResource(
                             if (state.tagsExpanded) {
                                 R.string.tag_filter_expanded
@@ -288,6 +275,12 @@ fun ArticleListScreen(
                         }
                         TopBarOverflowMenu(
                             items = listOf(
+                                TopBarMenuItem(
+                                    labelRes = R.string.action_refresh,
+                                    iconRes = R.drawable.ic_refresh,
+                                    onClick = onRefresh,
+                                    enabled = !state.isRefreshing,
+                                ),
                                 TopBarMenuItem(
                                     labelRes = R.string.action_open_feeds,
                                     iconRes = R.drawable.ic_rss_feed,
@@ -380,12 +373,21 @@ fun ArticleListScreen(
                         }
                     }
 
-                    else -> ArticleList(
-                        articles = state.articles,
-                        onOpenArticle = onOpenArticle,
-                        now = now,
-                        zoneId = zoneId,
-                    )
+                    else -> PullToRefreshBox(
+                        state = pullRefreshState,
+                        isRefreshing = state.isRefreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("article_pull_refresh"),
+                    ) {
+                        ArticleList(
+                            articles = state.articles,
+                            onOpenArticle = onOpenArticle,
+                            now = now,
+                            zoneId = zoneId,
+                        )
+                    }
                 }
             }
         }

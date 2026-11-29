@@ -1,11 +1,13 @@
 package com.kalogsc.feedbil.ui.articles
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kalogsc.feedbil.R
@@ -58,13 +61,71 @@ class ArticleListScreenA11yTest {
     fun topBarActionsHaveAccessibleNames() {
         render(ArticleListUiState(isLoading = false, hasFeeds = true))
 
-        composeTestRule.onNodeWithContentDescription(appString(R.string.action_refresh))
-            .assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(appString(R.string.action_open_menu))
             .assertIsDisplayed()
         composeTestRule.onNode(
             hasStateDescription(appString(R.string.overflow_menu_collapsed)),
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun topBarMenuOffersRefreshAction() {
+        var refreshed = false
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                articles = listOf(article(id = 1, read = false)),
+            ),
+            onRefresh = { refreshed = true },
+        )
+
+        composeTestRule
+            .onNodeWithContentDescription(appString(R.string.action_open_menu))
+            .performClick()
+        composeTestRule.onNodeWithText(appString(R.string.action_refresh)).performClick()
+
+        assertTrue(refreshed)
+    }
+
+    @Test
+    fun refreshMenuItemIsDisabledWhileRefreshing() {
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                isRefreshing = true,
+                articles = listOf(article(id = 1, read = false)),
+            ),
+        )
+
+        composeTestRule
+            .onNodeWithContentDescription(appString(R.string.action_open_menu))
+            .performClick()
+        composeTestRule.onNodeWithText(appString(R.string.action_refresh)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun pullingDownTheListRefreshes() {
+        var refreshed = false
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                articles = listOf(article(id = 1, read = false)),
+            ),
+            onRefresh = { refreshed = true },
+        )
+
+        composeTestRule.onNodeWithTag("article_pull_refresh").performTouchInput {
+            down(Offset(center.x, top + 1))
+            moveBy(Offset(0f, 24f)) // pass touch slop
+            moveBy(Offset(0f, 600f)) // drag past the pull threshold
+            up()
+        }
+        composeTestRule.waitForIdle()
+
+        assertTrue(refreshed)
     }
 
     @Test
@@ -464,9 +525,9 @@ class ArticleListScreenA11yTest {
             ),
         )
 
-        // The top-bar spinner and the linear bar both announce the same state.
+        // The linear bar announces the refresh state while the list is visible.
         composeTestRule.onAllNodesWithContentDescription(appString(R.string.articles_refreshing))
-            .assertCountEquals(2)
+            .assertCountEquals(1)
     }
 
     @Test
@@ -554,6 +615,7 @@ class ArticleListScreenA11yTest {
         tags: List<Tag> = emptyList(),
         tagsExpanded: Boolean = false,
         activeFilter: ArticleFilter = ArticleFilter.All,
+        onRefresh: () -> Unit = {},
         onOpenFeeds: () -> Unit = {},
         onOpenTags: () -> Unit = {},
         onOpenSettings: () -> Unit = {},
@@ -572,7 +634,7 @@ class ArticleListScreenA11yTest {
                         tagsExpanded = tagsExpanded,
                         activeFilter = activeFilter,
                     ),
-                    onRefresh = {},
+                    onRefresh = onRefresh,
                     onDismissFailure = {},
                     onRetryLoad = {},
                     onOpenFeeds = onOpenFeeds,

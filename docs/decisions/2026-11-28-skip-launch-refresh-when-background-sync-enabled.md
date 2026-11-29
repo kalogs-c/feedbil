@@ -5,8 +5,9 @@
 **Decision:** The one-time automatic refresh on app launch runs only when
 periodic background sync is disabled. Turning on "Sincronização em segundo
 plano" makes a cold launch show the articles already stored; feeds are refreshed
-by the scheduled worker instead. The manual top-bar refresh is unchanged, and
-so is `FeedRefreshService.refreshAll()` used by the worker. The check is made in
+by the scheduled worker instead. The manual trigger is now pull-to-refresh with
+an overflow-menu fallback; the `FeedRefreshService.refreshAll()` logic used by
+the worker is unchanged. The check is made in
 `ArticleListViewModel.maybeAutoRefresh`, at the existing launch trigger, and
 still marks the trigger as consumed so later list emissions cannot restart it.
 

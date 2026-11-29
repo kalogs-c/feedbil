@@ -8,7 +8,14 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the sync notification body now puts tag names first —
+Last completed work: the article list no longer has a top-bar refresh icon. A
+downward swipe on the list triggers the existing refresh path through
+Material3's `PullToRefreshBox`, and an "Atualizar" overflow-menu entry keeps an
+accessible tap path; empty, loading and error states keep their retry buttons.
+The new decision supersedes the old top-bar/no-pull-to-refresh rule. The suite
+has 715 JVM tests, all passing, and the debug APK assembles.
+
+Previously on 2026-11-28: the sync notification body now puts tag names first —
 "Em x", "Em x e y", "Em x, y e z", and "Em x, y, z e mais" for more than three
 tags. The old "Na tag"/"Nas tags" strings and the plural tail were replaced by
 four reusable pt-BR pieces and a pure join helper with JVM tests. The suite has
@@ -71,8 +78,10 @@ approved before writing feature code.
   Doze/battery delay, reboot, force-stop, notification sound/channel/tap,
   permission rationale and denial, and TalkBack on the top-bar switch and
   interval dialog (including large font scaling). Also check that launching
-  with sync enabled shows stored articles without a refresh, and that manual
-  refresh still works. Check the new notification body with 1, 2, 3 and 4+
+  with sync enabled shows stored articles without a refresh. Pull-to-refresh:
+  swipe down from the top of the list, threshold/indicator feel, overlapping
+  swipes while refreshing, the "Atualizar" overflow item, and TalkBack. Check
+  the new notification body with 1, 2, 3 and 4+
   tags (including untagged feeds) on the device.
 - Background downloads: notifications, Doze behavior, offline playback and
   TalkBack.

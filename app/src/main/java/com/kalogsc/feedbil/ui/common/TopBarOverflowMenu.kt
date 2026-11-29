@@ -36,6 +36,7 @@ data class TopBarMenuItem(
     @StringRes val labelRes: Int,
     @DrawableRes val iconRes: Int,
     val onClick: () -> Unit,
+    val enabled: Boolean = true,
 )
 
 /** Keeps the menu wider than its text content. */
@@ -105,6 +106,7 @@ fun TopBarOverflowMenu(items: List<TopBarMenuItem>) {
             items.forEach { item ->
                 DropdownMenuItem(
                     text = { Text(stringResource(item.labelRes)) },
+                    enabled = item.enabled,
                     leadingIcon = {
                         Icon(
                             painter = painterResource(item.iconRes),

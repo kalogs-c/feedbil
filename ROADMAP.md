@@ -667,7 +667,9 @@ resolved by removing regeneration — see the 2026-11-21 sparkles-icon entry in
 - Show the feed name instead of "Artigo" in the article detail top bar.
 - Show "Feedbil" instead of "Artigos" in the article list top bar.
 - Show an end-of-news indicator when the reader reaches the last article.
-- Replace the refresh button with pull-to-refresh.
+- ~~Replace the refresh button with pull-to-refresh.~~ Implemented — see the
+  2026-11-28 entry in `docs/changelog.md` (swipe down on the article list, with
+  an "Atualizar" overflow item as the accessible fallback).
 - ~~Group articles by date in the list, in the style of a Nubank card
   section.~~ Implemented — see the 2026-11-21 post-MVP entry in
   `docs/changelog.md` (sticky day headers with a rounded card per day).
@@ -698,7 +700,8 @@ resolved by removing regeneration — see the 2026-11-21 sparkles-icon entry in
   available when editing).
 - ~~Replace the refresh button with a filter control that opens an accordion to
   filter by one or more tags.~~ Implemented — see the 2026-11-22 tags entry in
-  `docs/changelog.md` (a new button beside refresh, which is kept).
+  `docs/changelog.md` (a new button beside the then-present refresh icon; that
+  icon was later replaced by pull-to-refresh).
 - ~~Filter articles by a specific feed.~~ Implemented — see the 2026-11-22
   post-MVP entry in `docs/changelog.md` (hamburger filter drawer, clear-filter
   banner, `ArticleFilter`). Session-only; tags filtering is implemented

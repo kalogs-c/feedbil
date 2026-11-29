@@ -760,3 +760,15 @@ The notification body now puts the tag names first: "Em x", "Em x e y",
 The old "Na tag"/"Nas tags" strings and the plural tail were removed; the join
 rule is a pure helper with JVM tests. Presentation-only change; the suite has
 712 JVM tests, all passing, and the debug sources compile.
+
+### Post-MVP - Pull-to-refresh on the article list (2026-11-28)
+
+The top-bar refresh icon was removed; pulling down on the article list now
+triggers the same `ArticleListViewModel.refresh` path via Material3's
+`PullToRefreshBox`. An "Atualizar" overflow-menu entry keeps an accessible tap
+path, and the empty, loading and error states keep their existing retry
+buttons. The menu item is disabled while a refresh is in progress, matching the
+old icon. The new decision supersedes the old top-bar/no-pull-to-refresh rule.
+The suite has 715 JVM tests, all passing, and the debug APK assembles; the
+Robolectric gesture test covers the threshold but real-device swipe feel and
+TalkBack behavior remain for the user to verify.

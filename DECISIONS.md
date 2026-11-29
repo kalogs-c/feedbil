@@ -39,6 +39,7 @@ kept for history and must not be implemented.
 - [Strict add-feed validation before saving](docs/decisions/2026-11-19-strict-add-feed-validation-before-saving.md) — 2026-11-19
 - [Cleartext HTTP feeds are allowed](docs/decisions/2026-11-19-cleartext-http-feeds-are-allowed.md) — 2026-11-19
 - [Refresh triggers: launch plus manual, no background](docs/decisions/2026-11-19-refresh-triggers-launch-plus-manual-no-background.md) — 2026-11-19 — **partly superseded** (see file)
+- [Pull-to-refresh replaces the top-bar refresh button](docs/decisions/2026-11-28-pull-to-refresh-replaces-top-bar-refresh.md) — 2026-11-28
 - [Store initial articles on add and URL change](docs/decisions/2026-11-19-store-initial-articles-on-add-and-url-change.md) — 2026-11-19
 - [Feed item mapping and missing fields](docs/decisions/2026-11-19-feed-item-mapping-and-missing-fields.md) — 2026-11-19
 - [Refresh orchestration, concurrency, and failure UX](docs/decisions/2026-11-19-refresh-orchestration-concurrency-and-failure-ux.md) — 2026-11-19
