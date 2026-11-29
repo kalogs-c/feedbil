@@ -47,7 +47,7 @@ class DownloadRepository(
                 articleId = spec.articleId,
                 url = spec.url,
                 title = spec.title,
-                relativePath = pathFor(spec.id, spec.kind),
+                relativePath = pathFor(spec.id, spec.kind, spec.fileName),
                 expectedBytes = spec.expectedBytes,
                 status = DownloadStatus.QUEUED.name,
                 createdAt = now,
@@ -154,8 +154,19 @@ class DownloadRepository(
 
         fun episodePath(articleId: Long) = "$EPISODE_DIRECTORY/episode-$articleId.bin"
 
-        /** Paths are derived from stable ids, never taken from feed input. */
-        fun pathFor(id: Long, kind: DownloadKind): String =
-            if (kind == DownloadKind.MODEL) MODEL_FILE_NAME else episodePath(id)
+        /**
+         * Paths are derived from stable ids or a trusted model spec, never from
+         * feed input. [fileName] lets several model downloads share this
+         * repository without pointing at the same private file.
+         */
+        fun pathFor(id: Long, kind: DownloadKind, fileName: String? = null): String {
+            if (kind != DownloadKind.MODEL) return episodePath(id)
+            return fileName?.let { name ->
+                require(name.isNotBlank() && name == File(name).name) {
+                    "Model file name must be a plain file name"
+                }
+                name
+            } ?: MODEL_FILE_NAME
+        }
     }
 }

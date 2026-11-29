@@ -830,3 +830,13 @@ interest vectors and feed weights. Missing, zero or malformed vectors are
 skipped and cold start returns `InsufficientHistory`. No Android, Room or AI
 dependencies. The suite has 743 JVM tests, all passing, and both APKs assemble.
 Decision D8 and alternatives: `DECISIONS.md`.
+
+### Post-MVP — Daily-recommendation embedding wrapper (2026-11-29)
+
+Step 4 of the active plan generalizes `ModelManager` into spec-driven download
+slots, giving the embedding model its own file and transfer id while summary
+behavior stays unchanged. `ArticleEmbedder` wraps LiteRT-LM with typed failures
+and closes its engine after each batch. The suite has 754 JVM tests, all
+passing, and both APKs assemble. A temporary device check on SM-S928B embedded
+real text in 819 ms with a 768-dim result; the throwaway activity was removed.
+Decisions D1/D2 are in `DECISIONS.md`.

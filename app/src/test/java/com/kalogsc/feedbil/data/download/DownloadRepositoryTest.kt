@@ -1,5 +1,6 @@
 package com.kalogsc.feedbil.data.download
 
+import com.kalogsc.feedbil.ai.ModelSpec
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.entity.DownloadEntity
 import com.kalogsc.feedbil.domain.model.DownloadKind
@@ -166,6 +167,38 @@ class DownloadRepositoryTest {
         repository.resumeInterrupted()
 
         assertEquals(listOf(7L, 8L, 7L), scheduler.enqueued)
+    }
+
+    @Test
+    fun `two model specs use distinct private files`() = runBlocking {
+        repository.enqueue(
+            DownloadSpec(
+                id = DownloadEntity.MODEL_ID,
+                kind = DownloadKind.MODEL,
+                articleId = null,
+                url = "https://example.com/gemma.litertlm",
+                title = "Resumo",
+                expectedBytes = 10L,
+                fileName = ModelSpec.GEMMA.fileName,
+            ),
+        )
+        repository.enqueue(
+            DownloadSpec(
+                id = DownloadEntity.EMBEDDING_MODEL_ID,
+                kind = DownloadKind.MODEL,
+                articleId = null,
+                url = "https://example.com/embedding.litertlm",
+                title = "Embeddings",
+                expectedBytes = 20L,
+                fileName = ModelSpec.EMBEDDING.fileName,
+            ),
+        )
+
+        assertEquals(ModelSpec.GEMMA.fileName, repository.get(DownloadEntity.MODEL_ID)?.relativePath)
+        assertEquals(
+            ModelSpec.EMBEDDING.fileName,
+            repository.get(DownloadEntity.EMBEDDING_MODEL_ID)?.relativePath,
+        )
     }
 
     private class FakeScheduler : DownloadScheduler {

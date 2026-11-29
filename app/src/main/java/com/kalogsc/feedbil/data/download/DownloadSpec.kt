@@ -10,4 +10,6 @@ data class DownloadSpec(
     val url: String,
     val title: String,
     val expectedBytes: Long? = null,
+    /** Model files only; episode paths stay derived from their article id. */
+    val fileName: String? = null,
 )

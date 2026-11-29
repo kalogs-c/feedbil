@@ -41,7 +41,14 @@ class ModelManagerTest {
         expectedBytes: Long = CONTENT.length.toLong(),
         selectionStore: FakeModelSelectionStore? = null,
         onChanged: suspend () -> Unit = {},
-    ) = ModelManager(directory, downloads, expectedBytes, selectionStore, onChanged)
+    ) = ModelManager(
+        filesDir = directory,
+        downloads = downloads,
+        expectedBytes = expectedBytes,
+        selectionStore = selectionStore,
+        onActiveModelChanged = onChanged,
+        embeddingSpec = ModelSpec.EMBEDDING.copy(expectedBytes = CONTENT.length.toLong()),
+    )
 
     private suspend fun awaitState(
         manager: ModelManager,
@@ -55,6 +62,13 @@ class ModelManagerTest {
         predicate: (ModelSelection) -> Boolean,
     ) = withContext(Dispatchers.Default) {
         withTimeout(1_000) { manager.selection.first(predicate) }
+    }
+
+    private suspend fun awaitEmbedding(
+        manager: ModelManager,
+        predicate: (ModelState) -> Boolean,
+    ): ModelState = withContext(Dispatchers.Default) {
+        withTimeout(1_000) { manager.embeddingState.first(predicate) }
     }
 
     @Test
@@ -165,6 +179,9 @@ class ModelManagerTest {
         manager.modelFile.writeText(CONTENT)
         downloads.state.value = DownloadState.Completed(manager.modelFile.path)
         awaitSelection(manager) { it == ModelSelection.Gemma }
+        withTimeout(1_000) {
+            while (clears < 3) kotlinx.coroutines.delay(10)
+        }
 
         assertEquals(3, clears)
     }
@@ -217,6 +234,54 @@ class ModelManagerTest {
 
         assertEquals(first.path, manager.activeIdentity.path)
         assertNotEquals(first.key, manager.activeIdentity.key)
+    }
+
+    @Test
+    fun `embedding model has its own file spec and state`() = runBlocking {
+        val manager = manager()
+        assertFalse(manager.isEmbeddingAvailable())
+        assertEquals(ModelSpec.EMBEDDING.fileName, manager.embeddingFile.name)
+
+        manager.downloadEmbedding()
+
+        val spec = downloads.enqueued.single()
+        assertEquals(DownloadEntity.EMBEDDING_MODEL_ID, spec.id)
+        assertEquals(ModelSpec.EMBEDDING.fileName, spec.fileName)
+        assertEquals(CONTENT.length.toLong(), spec.expectedBytes)
+        assertEquals(ModelSpec.EMBEDDING.url, spec.url)
+
+        manager.embeddingFile.writeText(CONTENT)
+        downloads.embeddingState.value = DownloadState.Completed(manager.embeddingFile.path)
+
+        assertTrue(manager.isEmbeddingAvailable())
+        assertEquals(ModelState.Ready, awaitEmbedding(manager) { it is ModelState.Ready })
+    }
+
+    @Test
+    fun `embedding cancellation does not touch the summary download`() = runBlocking {
+        val manager = manager()
+
+        manager.downloadEmbedding()
+        manager.cancelEmbeddingDownload()
+        manager.download()
+
+        assertTrue(DownloadEntity.EMBEDDING_MODEL_ID in downloads.cancelled)
+        assertEquals(
+            listOf(DownloadEntity.EMBEDDING_MODEL_ID, DownloadEntity.MODEL_ID),
+            downloads.enqueued.map { it.id },
+        )
+        assertFalse(DownloadEntity.MODEL_ID in downloads.cancelled)
+    }
+
+    @Test
+    fun `a truncated embedding file is deleted on restart`() = runBlocking {
+        val path = manager().embeddingFile
+        path.writeText("short")
+
+        val restarted = manager()
+
+        assertFalse(restarted.isEmbeddingAvailable())
+        assertFalse(path.exists())
     }
 
     private companion object {

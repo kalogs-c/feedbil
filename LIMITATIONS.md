@@ -142,7 +142,7 @@ issues only; it is not a roadmap. Update it as milestones complete.
   not replayed to a later collector.
 - The model is downloaded from Hugging Face, which requires network access the
   first time. Inference itself is offline; the feed text is never uploaded.
-  The expected byte count is pinned in `ModelManager`; if the publisher
+  The expected byte count is pinned in `ModelSpec`; if the publisher
   replaces the model file, that constant must be updated or downloads will be
   rejected as the wrong size. Integrity checking is size-only, not a checksum:
   a corrupted file of exactly the pinned size would pass.

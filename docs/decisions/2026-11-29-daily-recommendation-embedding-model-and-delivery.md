@@ -36,4 +36,8 @@ requires a user-provided file fallback if anonymous download is not possible.
 separate private file slot; the summary model selection, UI and cached
 summaries stay unchanged. Engine lifetime and concurrency follow the runtime
 decision (D1 in `DECISIONS.md`). The 768-dim default is kept for quality;
-storage cost is ~3 KB per article under 7-day retention.
+storage cost is ~3 KB per article under 7-day retention. `ArticleEmbedder`
+takes plain text; Step 5 owns trimming and the task prefixes. Cache rows source
+the model id from `ModelSpec`, not from the embedder's identity key. The
+embedding download needs its own pt-BR notification strings when D3 enablement
+lands, and the user-file import fallback stays deferred to D3.

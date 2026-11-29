@@ -1,12 +1,7 @@
 package com.kalogsc.feedbil.ai
 
 import com.kalogsc.feedbil.data.ModelSelectionStore
-import com.kalogsc.feedbil.data.download.DownloadRepository
-import com.kalogsc.feedbil.data.download.DownloadSpec
 import com.kalogsc.feedbil.data.download.EpisodeDownloadStore
-import com.kalogsc.feedbil.data.local.entity.DownloadEntity
-import com.kalogsc.feedbil.domain.model.DownloadKind
-import com.kalogsc.feedbil.domain.model.DownloadState
 import com.kalogsc.feedbil.domain.model.ModelSelection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 
-/** Observable state of the on-device model file. */
+/** Observable state of any on-device model file. */
 sealed interface ModelState {
     data object NotDownloaded : ModelState
     data class Downloading(val bytes: Long, val total: Long) : ModelState
@@ -34,20 +29,38 @@ sealed interface ModelState {
 }
 
 /**
- * Owns the model files' identity and validation. Gemma is downloaded by the
- * shared background transfer; a custom model is copied into one local slot.
- * Only one of them is active, and the summarizer reads [activeIdentity] per run.
+ * Owns the identity and validation of the on-device model files. Each model is
+ * a spec-driven [ModelDownloadSlot] over the shared download store; summary
+ * selection and its cached-summary invalidation stay exactly as before, while
+ * the embedding model gets its own file and transfer id.
  */
 open class ModelManager(
     filesDir: File,
-    private val downloads: EpisodeDownloadStore,
-    private val expectedBytes: Long = EXPECTED_BYTES,
+    downloads: EpisodeDownloadStore,
+    expectedBytes: Long = ModelSpec.GEMMA.expectedBytes,
     private val selectionStore: ModelSelectionStore? = null,
     private val onActiveModelChanged: suspend () -> Unit = {},
     private val customFileName: String = CUSTOM_MODEL_FILE_NAME,
+    embeddingSpec: ModelSpec = ModelSpec.EMBEDDING,
 ) {
-    val modelFile = File(filesDir, DownloadRepository.MODEL_FILE_NAME)
+    private val stateScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val gemmaSlot = ModelDownloadSlot(
+        filesDir = filesDir,
+        downloads = downloads,
+        spec = ModelSpec.GEMMA.copy(expectedBytes = expectedBytes),
+        scope = stateScope,
+    )
+    private val embeddingSlot = ModelDownloadSlot(
+        filesDir = filesDir,
+        downloads = downloads,
+        spec = embeddingSpec,
+        scope = stateScope,
+    )
+
+    val modelFile get() = gemmaSlot.file
     val customModelFile = File(filesDir, customFileName)
+    val embeddingFile get() = embeddingSlot.file
 
     private val _selection = MutableStateFlow(selectionStore?.load() ?: ModelSelection.Gemma)
     val selection: StateFlow<ModelSelection> = _selection.asStateFlow()
@@ -70,38 +83,16 @@ open class ModelManager(
         get() = ModelIdentity(activePath, "${_selection.value}:${_revision.value}")
 
     private val selectionMutex = Mutex()
-    private val stateScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var activationJob: Job? = null
 
-    /** Gemma's transfer status, independent of which model is active. */
-    private val _gemmaState: StateFlow<ModelState> = downloads.observe(DownloadEntity.MODEL_ID)
-        .map { state ->
-            when (state) {
-                DownloadState.Queued -> ModelState.Downloading(0L, expectedBytes)
-                is DownloadState.Downloading -> ModelState.Downloading(
-                    state.bytes,
-                    state.total ?: expectedBytes,
-                )
-                is DownloadState.Completed, DownloadState.NotDownloaded ->
-                    if (isAvailable(ModelSelection.Gemma)) ModelState.Ready else ModelState.NotDownloaded
-                is DownloadState.Failed -> ModelState.Failed
-            }
-        }
-        .stateIn(
-            scope = stateScope,
-            started = SharingStarted.Eagerly,
-            initialValue = if (isAvailable(ModelSelection.Gemma)) {
-                ModelState.Ready
-            } else {
-                ModelState.NotDownloaded
-            },
-        )
+    /** Gemma's transfer status, independent of which summary model is active. */
+    open val gemmaState: StateFlow<ModelState> get() = gemmaSlot.state
 
-    /** Open so tests can drive the status without a native engine. */
-    open val gemmaState: StateFlow<ModelState> get() = _gemmaState
+    /** Transfer status of the daily-recommendation embedding model. */
+    open val embeddingState: StateFlow<ModelState> get() = embeddingSlot.state
 
     open val state: StateFlow<ModelState> = _selection.flatMapLatest { current ->
-        _gemmaState.map { downloadState ->
+        gemmaSlot.state.map { downloadState ->
             if (current is ModelSelection.Custom) {
                 if (isAvailable(current)) ModelState.Ready else ModelState.NotDownloaded
             } else {
@@ -115,7 +106,8 @@ open class ModelManager(
     )
 
     init {
-        if (modelFile.exists() && !isAvailable(ModelSelection.Gemma)) modelFile.delete()
+        gemmaSlot.deleteIfInvalid()
+        embeddingSlot.deleteIfInvalid()
         val current = _selection.value
         if (current is ModelSelection.Custom) {
             if (customModelFile.exists() && !isAvailable(current)) customModelFile.delete()
@@ -128,42 +120,41 @@ open class ModelManager(
         }
     }
 
-    /** A truncated or replaced file must never be given to the engine. */
+    /** A truncated or replaced summary model file must never reach the engine. */
     fun isAvailable(): Boolean = isAvailable(_selection.value)
 
     private fun isAvailable(selection: ModelSelection): Boolean = when (selection) {
-        ModelSelection.Gemma -> modelFile.isFile && modelFile.length() == expectedBytes
+        ModelSelection.Gemma -> gemmaSlot.isAvailable()
         is ModelSelection.Custom -> customModelFile.isFile && customModelFile.length() == selection.bytes
     }
+
+    /** A truncated or replaced embedding model file must never reach the engine. */
+    fun isEmbeddingAvailable(): Boolean = embeddingSlot.isAvailable()
 
     /**
      * Enqueues the Gemma download. An absent Gemma file is not made active
      * until the transfer completes, so cancelling cannot strand a dead model.
      */
     open suspend fun download() {
-        if (isAvailable(ModelSelection.Gemma)) {
+        if (gemmaSlot.isAvailable()) {
             activationJob?.cancel()
             changeSelection(ModelSelection.Gemma)
             return
         }
         if (activationJob?.isActive == true) return
         activationJob = stateScope.launch {
-            _gemmaState.first { it is ModelState.Ready }
+            gemmaSlot.state.first { it is ModelState.Ready }
             changeSelection(ModelSelection.Gemma)
         }
-        downloads.enqueue(
-            DownloadSpec(
-                id = DownloadEntity.MODEL_ID,
-                kind = DownloadKind.MODEL,
-                articleId = null,
-                url = MODEL_URL,
-                title = "",
-                expectedBytes = expectedBytes,
-            ),
-        )
+        gemmaSlot.download()
     }
 
-    /** Activates an imported file. A new file always invalidates old summaries. */
+    /** Enqueues the embedding-model download; it has no active selection. */
+    open suspend fun downloadEmbedding() {
+        embeddingSlot.download()
+    }
+
+    /** Activates an imported summary model. A new file always invalidates summaries. */
     suspend fun activateCustom(selection: ModelSelection.Custom) {
         activationJob?.cancel()
         _custom.value = selection
@@ -173,7 +164,11 @@ open class ModelManager(
     /** Explicit cancellation for an in-flight Gemma transfer. */
     suspend fun cancelDownload() {
         activationJob?.cancel()
-        downloads.cancel(DownloadEntity.MODEL_ID)
+        gemmaSlot.cancel()
+    }
+
+    suspend fun cancelEmbeddingDownload() {
+        embeddingSlot.cancel()
     }
 
     private suspend fun changeSelection(next: ModelSelection, force: Boolean = false) {
@@ -184,12 +179,5 @@ open class ModelManager(
             _revision.value++
             onActiveModelChanged()
         }
-    }
-
-    private companion object {
-        const val MODEL_URL =
-            "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/" +
-                "resolve/main/gemma-4-E2B-it.litertlm"
-        const val EXPECTED_BYTES = 2_588_147_712L
     }
 }

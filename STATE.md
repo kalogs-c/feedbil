@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 3 of the daily-recommendation plan — a pure domain
+Last completed work: Step 4 of the daily-recommendation plan — the embedding
+inference wrapper and spec-driven model delivery. `ModelManager` now uses one
+`ModelDownloadSlot` per model spec, so the embedding model has its own private
+file, transfer id `-2` and state while summary behavior is unchanged.
+`ArticleEmbedder` / `LiteRtArticleEmbedder` create and close an engine per batch
+and return typed failures. A temporary debug activity proved the production
+wrapper on SM-S928B: 768-dim vector in 819 ms; it was removed afterwards. The
+suite has 754 JVM tests, all passing, and both APKs assemble.
+
+Previously on 2026-11-29: Step 3 of the daily-recommendation plan — a pure domain
 interest profile. `domain/recommendation` now models interactions (opens,
 recommendation opens, meaningful podcast progress), applies 7-day filtering and
 3-day-half-life decay, ignores missing/zero/malformed vectors and returns
@@ -108,9 +117,8 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 4 — embedding inference wrapper and
-model delivery (D2, already approved). Step 2 is committed; Step 3 is still
-uncommitted pending the user's confirmation.
+`docs/plans/daily-recommendation.md`, Step 5 — embedding cache pipeline
+(schema v11, D7). D7 needs approval before writing that feature code.
 
 ## Open questions
 

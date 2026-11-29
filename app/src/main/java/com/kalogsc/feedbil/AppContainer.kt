@@ -6,8 +6,10 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.room.Room
 import androidx.work.WorkManager
+import com.kalogsc.feedbil.ai.LiteRtArticleEmbedder
 import com.kalogsc.feedbil.ai.LiteRtArticleSummarizer
 import com.kalogsc.feedbil.ai.ModelFileImporter
+import com.kalogsc.feedbil.ai.ModelIdentity
 import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.contentDisplayName
 import com.kalogsc.feedbil.data.ArticleRepository
@@ -188,6 +190,15 @@ class AppContainer(
     )
 
     val articleSummarizer = LiteRtArticleSummarizer { modelManager.activeIdentity }
+
+    /** Separate engine and file from the summary model; no LLM is loaded here. */
+    val articleEmbedder = LiteRtArticleEmbedder(
+        modelProvider = {
+            val file = modelManager.embeddingFile
+            ModelIdentity(file.path, "embedding:${file.length()}")
+        },
+        cacheDir = context.applicationContext.cacheDir,
+    )
 
     /** Built on first use; the media service is not started at app launch. */
     val playbackController = PlaybackController(context.applicationContext)

@@ -1,7 +1,7 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Steps 2–3 completed 2026-11-29; Steps 4–11 not implemented.
+2026-11-29, Steps 2–4 completed 2026-11-29; Steps 5–11 not implemented.
 D1/D2/D4/D5/D8/D9 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
@@ -139,7 +139,7 @@ JVM tests.
   opens, podcast progress, normalization, zero/missing vectors, and the cold
   start threshold.
 
-- [ ] **Step 4 — Embedding inference wrapper and model delivery (D2).**
+- [x] **Step 4 — Embedding inference wrapper and model delivery (D2).**
   **Scope:** add an `ArticleEmbedder` interface and an on-device
   implementation for the approved EmbeddingGemma model. Generalize the
   single-model `ModelManager` into a spec-driven downloader (file name, URL,

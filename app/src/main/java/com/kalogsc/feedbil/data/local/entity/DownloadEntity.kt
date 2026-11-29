@@ -7,8 +7,9 @@ import androidx.room.PrimaryKey
 
 /**
  * One background transfer. Episode rows use their article id as the primary
- * key; the single model row uses [DownloadEntity.MODEL_ID]. Keeping the key
- * deterministic prevents duplicate downloads without a partial unique index.
+ * key; model rows use fixed negative ids ([DownloadEntity.MODEL_ID] for
+ * summaries, [DownloadEntity.EMBEDDING_MODEL_ID] for embeddings). Keeping the
+ * key deterministic prevents duplicate downloads without a partial unique index.
  */
 @Entity(
     tableName = "downloads",
@@ -40,5 +41,6 @@ data class DownloadEntity(
 ) {
     companion object {
         const val MODEL_ID = -1L
+        const val EMBEDDING_MODEL_ID = -2L
     }
 }

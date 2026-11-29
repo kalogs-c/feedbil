@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.ai
 
 import com.kalogsc.feedbil.data.download.DownloadSpec
 import com.kalogsc.feedbil.data.download.EpisodeDownloadStore
+import com.kalogsc.feedbil.data.local.entity.DownloadEntity
 import com.kalogsc.feedbil.domain.model.DownloadState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -14,12 +15,19 @@ import java.io.File
 /** Download store fake shared by the AI tests. */
 internal class FakeDownloadStore : EpisodeDownloadStore {
     val state = MutableStateFlow<DownloadState>(DownloadState.NotDownloaded)
+    val embeddingState = MutableStateFlow<DownloadState>(DownloadState.NotDownloaded)
     val enqueued = mutableListOf<DownloadSpec>()
-    override fun observe(id: Long): Flow<DownloadState> = state
+    val cancelled = mutableListOf<Long>()
+
+    override fun observe(id: Long): Flow<DownloadState> =
+        if (id == DownloadEntity.EMBEDDING_MODEL_ID) embeddingState else state
+
     override suspend fun enqueue(spec: DownloadSpec) {
         enqueued.add(spec)
     }
-    override suspend fun cancel(id: Long) = Unit
+    override suspend fun cancel(id: Long) {
+        cancelled.add(id)
+    }
     override suspend fun removeCompleted(id: Long) = Unit
     override suspend fun completedPath(id: Long): String? = null
 }
