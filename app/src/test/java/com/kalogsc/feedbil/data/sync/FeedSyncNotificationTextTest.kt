@@ -37,23 +37,22 @@ class FeedSyncNotificationTextTest {
     }
 
     @Test
-    fun `one two and three tags are listed`() {
+    fun `one two and three tags are listed after Em`() {
+        // Literal expectations catch grammar errors that deriving the text from
+        // the same resources would hide.
+        assertEquals("Em Tech", FeedSyncNotificationText.body(resources, listOf("Tech")))
         assertEquals(
-            appString(R.string.sync_notification_tag_one, "Tech"),
-            FeedSyncNotificationText.body(resources, listOf("Tech")),
-        )
-        assertEquals(
-            appString(R.string.sync_notification_tag_two, "Tech", "Games"),
+            "Em Tech e Games",
             FeedSyncNotificationText.body(resources, listOf("Tech", "Games")),
         )
         assertEquals(
-            appString(R.string.sync_notification_tag_three, "Tech", "Games", "Música"),
+            "Em Tech, Games e Música",
             FeedSyncNotificationText.body(resources, listOf("Tech", "Games", "Música")),
         )
     }
 
     @Test
-    fun `more than three tags are summarised with a plural tail`() {
+    fun `more than three tags end with e mais and no count`() {
         val fourTags = FeedSyncNotificationText.body(
             resources,
             listOf("Tech", "Games", "Música", "Notícias"),
@@ -63,10 +62,27 @@ class FeedSyncNotificationTextTest {
             listOf("Tech", "Games", "Música", "Notícias", "Esportes"),
         )
 
-        // Literal pt-BR expectations catch grammar errors that deriving the
-        // expected text from the same resource would hide.
-        assertEquals("Em Tech, Games, Música e mais 1 tag", fourTags)
-        assertEquals("Em Tech, Games, Música e mais 2 tags", fiveTags)
+        assertEquals("Em Tech, Games, Música e mais", fourTags)
+        assertEquals("Em Tech, Games, Música e mais", fiveTags)
+    }
+
+    @Test
+    fun `duplicates are removed before the overflow suffix is chosen`() {
+        assertEquals(
+            "Em Tech, Games e Música",
+            FeedSyncNotificationText.body(
+                resources,
+                listOf("Tech", "Games", "Música", "Tech"),
+            ),
+        )
+    }
+
+    @Test
+    fun `format markers in a tag name stay literal`() {
+        assertEquals(
+            "Em 100% e Games",
+            FeedSyncNotificationText.body(resources, listOf("100%", "Games")),
+        )
     }
 
     @Test
@@ -77,10 +93,7 @@ class FeedSyncNotificationTextTest {
             listOf("  Tech\nNews  ", "Tech News", "", longName),
         )
 
-        assertEquals(
-            appString(R.string.sync_notification_tag_two, "Tech News", longName.take(40)),
-            body,
-        )
+        assertEquals("Em Tech News e ${longName.take(40)}", body)
         assertFalse(body.contains('\n'))
     }
 }

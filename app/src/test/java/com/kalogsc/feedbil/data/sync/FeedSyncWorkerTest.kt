@@ -98,7 +98,7 @@ class FeedSyncWorkerTest {
             notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString(),
         )
         assertEquals(
-            "Nas tags Tech e Games",
+            "Em Tech e Games",
             notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
         )
     }

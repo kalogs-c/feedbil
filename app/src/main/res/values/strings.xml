@@ -321,14 +321,10 @@
         <item quantity="other">Você tem %1$d novos artigos</item>
     </plurals>
     <string name="sync_notification_open">Toque para ler as novidades.</string>
-    <string name="sync_notification_tag_one">Na tag %1$s</string>
-    <string name="sync_notification_tag_two">Nas tags %1$s e %2$s</string>
-    <string name="sync_notification_tag_three">Nas tags %1$s, %2$s e %3$s</string>
-    <string name="sync_notification_tag_more_prefix">Em %1$s, %2$s, %3$s</string>
-    <plurals name="sync_notification_tag_more_hidden">
-        <item quantity="one">e mais %1$d tag</item>
-        <item quantity="other">e mais %1$d tags</item>
-    </plurals>
+    <string name="sync_notification_tags">Em %1$s</string>
+    <string name="sync_notification_tags_separator">", "</string>
+    <string name="sync_notification_tags_last_separator">" e "</string>
+    <string name="sync_notification_tags_more">" e mais"</string>
     <string name="sync_notification_rationale_title">Notificações de novos artigos</string>
     <string name="sync_notification_rationale_body">Avisamos quando a sincronização em segundo plano encontrar artigos novos. Você pode desativar isso nas configurações.</string>
 </resources>

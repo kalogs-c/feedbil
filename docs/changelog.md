@@ -752,3 +752,11 @@ still call `FeedRefreshService.refreshAll()` directly. A decision file records
 the change and supersedes the unconditional launch rule; `LIMITATIONS.md` notes
 that a cold launch can show articles up to one interval stale. 706 JVM tests pass
 and the debug APK assembles. Device verification is pending.
+
+### Post-MVP - Sync notification wording (2026-11-28)
+
+The notification body now puts the tag names first: "Em x", "Em x e y",
+"Em x, y e z", and "Em x, y, z e mais" for more than three tags (no count).
+The old "Na tag"/"Nas tags" strings and the plural tail were removed; the join
+rule is a pure helper with JVM tests. Presentation-only change; the suite has
+712 JVM tests, all passing, and the debug sources compile.

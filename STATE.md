@@ -8,7 +8,13 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the one-time launch refresh is now skipped when periodic
+Last completed work: the sync notification body now puts tag names first —
+"Em x", "Em x e y", "Em x, y e z", and "Em x, y, z e mais" for more than three
+tags. The old "Na tag"/"Nas tags" strings and the plural tail were replaced by
+four reusable pt-BR pieces and a pure join helper with JVM tests. The suite has
+712 JVM tests, all passing, and the debug sources compile.
+
+Previously on 2026-11-28: the one-time launch refresh is now skipped when periodic
 background sync is enabled. `ArticleListViewModel` checks
 `BackgroundSyncSettingsStore` at its existing launch trigger; with the schedule
 off, launch refresh, manual refresh and the worker are unchanged. A decision
@@ -24,7 +30,7 @@ notification. A WorkManager periodic worker calls `FeedRefreshService` and posts
 a pt-BR notification counting articles that survived retention, with up to three
 feed-level tags. A dedicated decision file records that this supersedes the
 "no background work" part of the Milestone 4 refresh decision for feed sync.
-The suite has 705 JVM tests, all passing, and the debug sources compile.
+The suite has 709 JVM tests, all passing, and the debug sources compile.
 
 Previously on 2026-11-28: AI model configuration. The settings page's
 "Modelo de IA" row now opens `ui/settings/ModelConfigScreen`: Gemma 4 E2B stays
@@ -66,7 +72,8 @@ approved before writing feature code.
   permission rationale and denial, and TalkBack on the top-bar switch and
   interval dialog (including large font scaling). Also check that launching
   with sync enabled shows stored articles without a refresh, and that manual
-  refresh still works.
+  refresh still works. Check the new notification body with 1, 2, 3 and 4+
+  tags (including untagged feeds) on the device.
 - Background downloads: notifications, Doze behavior, offline playback and
   TalkBack.
 - Episode download icon: alignment, progress ring and TalkBack.

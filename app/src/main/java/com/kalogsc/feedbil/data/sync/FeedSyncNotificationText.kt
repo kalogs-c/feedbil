@@ -15,39 +15,40 @@ object FeedSyncNotificationText {
 
     fun body(resources: Resources, tagNames: List<String>): String {
         val tags = tagNames.map(::sanitize).filter { it.isNotEmpty() }.distinct()
-        val shown = tags.take(MAX_TAGS)
-        val hidden = tags.size - shown.size
-        return when {
-            tags.isEmpty() -> resources.getString(R.string.sync_notification_open)
-            tags.size == 1 -> resources.getString(R.string.sync_notification_tag_one, shown[0])
-            tags.size == 2 -> resources.getString(
-                R.string.sync_notification_tag_two,
-                shown[0],
-                shown[1],
-            )
-            hidden > 0 -> resources.getString(
-                R.string.sync_notification_tag_more_prefix,
-                shown[0],
-                shown[1],
-                shown[2],
-            ) + " " + resources.getQuantityString(
-                R.plurals.sync_notification_tag_more_hidden,
-                hidden,
-                hidden,
-            )
-            else -> resources.getString(
-                R.string.sync_notification_tag_three,
-                shown[0],
-                shown[1],
-                shown[2],
-            )
-        }
+        if (tags.isEmpty()) return resources.getString(R.string.sync_notification_open)
+        val joined = joinTagNames(
+            names = tags,
+            separator = resources.getString(R.string.sync_notification_tags_separator),
+            lastSeparator = resources.getString(R.string.sync_notification_tags_last_separator),
+            moreLabel = resources.getString(R.string.sync_notification_tags_more),
+        )
+        return resources.getString(R.string.sync_notification_tags, joined)
     }
 
     /**
-     * Tag names come from the feed and are untrusted: keep them on one line and
-     * bounded so a malicious name cannot fill the notification shade.
+     * Joins up to three names in pt-BR ("x", "x e y", "x, y e z"). A fourth or
+     * later tag replaces the exact count with the [moreLabel] suffix, so the
+     * focus stays on the names. The separators are arguments to keep this rule
+     * testable on the JVM without Android resources. Callers must pass already
+     * sanitized, non-blank, deduplicated names: this function does no cleanup
+     * and counts duplicates towards the overflow suffix.
      */
+    internal fun joinTagNames(
+        names: List<String>,
+        separator: String,
+        lastSeparator: String,
+        moreLabel: String,
+    ): String {
+        val shown = names.take(MAX_TAGS)
+        if (names.size > MAX_TAGS) return shown.joinToString(separator) + moreLabel
+        return when (shown.size) {
+            0 -> ""
+            1 -> shown[0]
+            else -> shown.dropLast(1).joinToString(separator) + lastSeparator + shown.last()
+        }
+    }
+
+    /** Tag names are user input: keep them on one line and bounded. */
     private fun sanitize(name: String): String = name
         .map { if (it.isISOControl() || it.isWhitespace()) ' ' else it }
         .joinToString("")
