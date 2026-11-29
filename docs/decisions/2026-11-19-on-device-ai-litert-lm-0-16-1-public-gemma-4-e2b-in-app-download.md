@@ -1,6 +1,9 @@
 # 2026-11-19 — On-device AI: LiteRT-LM 0.16.1, public Gemma 4 E2B, in-app download
 
-**Status:** Active
+**Status:** Partly superseded — the 0.16.1 runtime pin is replaced by
+[the 2026-11-29 embedding runtime decision](2026-11-29-daily-recommendation-embedding-runtime.md);
+the Gemma 4 E2B model choice and its anonymous download remain active; the
+same download pattern is reused by the D2 embedding model.
 
 **Decision:** Summaries run locally through the LiteRT-LM Kotlin API
 (`com.google.ai.edge.litertlm:litertlm-android:0.16.1`) on the CPU backend.

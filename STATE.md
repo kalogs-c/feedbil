@@ -8,8 +8,17 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the article list top bar now shows "Feedbil" instead of
-"Artigos". It reuses the existing `app_name` string and the unused
+Last completed work: Step 1 of the daily-recommendation plan — the embedding
+runtime spike. LiteRT-LM moved to 0.20.0 and Kotlin to 2.4.21 (KSP unchanged);
+all 727 JVM tests pass and both debug and release APKs assemble. The spike ran on the
+SM-S928B with the text EmbeddingGemma 2 file and recorded load time, batch cost,
+memory and cosine-similarity sanity in
+`docs/decisions/2026-11-29-daily-recommendation-embedding-runtime.md`. Gate
+decisions D1, D2, D5 and D9 are approved and recorded; throwaway spike code is
+removed. No feature code was added.
+
+Previously on 2026-11-29: the article list top bar now shows "Feedbil" instead
+of "Artigos". It reuses the existing `app_name` string and the unused
 `articles_title` resource was removed; no behavior changed. Presentation-only
 change. The suite has 727 JVM tests, all passing, and the debug APK assembles.
 The app was installed and launched on the SM-S928B device; visible-title and
@@ -81,18 +90,16 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`. Step 1 (embedding runtime and model
-spike) has not started and is blocked on decisions D1 and D2. Get those
-approved before writing feature code.
+`docs/plans/daily-recommendation.md`, Step 2 — recommendation history storage
+(schema v9, D4). D4 needs approval before writing that feature code.
 
 ## Open questions
 
-- D1 (embedding runtime) and D2 (embedding model and delivery) are unresolved.
-- D3–D10 have recommendations in the plan but are not approved yet. Now that
-  periodic sync exists, revisit D5 (refresh before recommending) and D9
-  (scheduler) so the daily run does not duplicate a background refresh or a
-  notification. The launch refresh is now also skipped while background sync
-  is on, so a daily run cannot rely on it either.
+- D3, D4, D6, D7, D8 and D10 have recommendations in the plan but are not
+  approved yet. Resolve each just before its step, as the working agreement
+  requires.
+- D5 and D9 are approved — see `DECISIONS.md`: always best-effort refresh with
+  no required-network constraint, and an isolated one-time 08:30 chain.
 
 ## Pending device verification (user)
 

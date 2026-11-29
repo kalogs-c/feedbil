@@ -1,7 +1,8 @@
 # Daily personalized article recommendation
 
-**Status:** Approved 2026-11-23, not implemented. Step 1 (embedding spike) is
-blocked on decisions D1/D2. Baseline at planning time: 503 JVM tests passing.
+**Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
+2026-11-29; Steps 2–11 not implemented. D1/D2/D5/D9 are approved and recorded.
+Baseline at planning time: 503 JVM tests passing.
 
 > Active plan. Update the step checkboxes below as work progresses; `STATE.md`
 > carries the current pointer. On completion, add one short entry to
@@ -28,6 +29,9 @@ beyond the one embedding model needed here. The ranking code should leave
 room for these without adding their abstractions now.
 
 ### Findings from the existing project (2026-11-23 audit)
+
+> Snapshot at planning time. Step 1 supersedes the LiteRT-LM/Kotlin findings;
+> see the runtime decision in `DECISIONS.md` for the verified versions.
 
 - **Storage:** Room schema v8 (`app/schemas/.../8.json`). Entities are
   `feeds`, `articles`, `tags`, `feed_tags`, `chapters`, and
@@ -74,7 +78,7 @@ decisions.
 
 | Gate | Needed before | Options | Recommendation |
 | --- | --- | --- | --- |
-| **D1 — Embedding runtime** | Step 1 | (a) Upgrade LiteRT-LM to a release with an embedding API, which likely requires a Kotlin/AGP upgrade and re-verifying the rssparser, Coil, and summary pins. (b) Use a separate maintained on-device embedding path (for example MediaPipe/TFLite) with EmbeddingGemma and its tokenizer. (c) Defer embeddings: derive topics with the existing LLM and rank lexically. | Prove (a) with a time-boxed spike. If the toolchain cascade is too large, evaluate (b) before accepting (c). Do not merge feature code until the spike builds and runs on a device. |
+| **D1 — Embedding runtime** | Step 1 | (a) Upgrade LiteRT-LM to a release with an embedding API, which required a Kotlin upgrade (AGP unchanged) and re-verifying the rssparser, Coil, and summary pins. (b) Use a separate maintained on-device embedding path (for example MediaPipe/TFLite) with EmbeddingGemma and its tokenizer. (c) Defer embeddings: derive topics with the existing LLM and rank lexically. | Prove (a) with a time-boxed spike. If the toolchain cascade is too large, evaluate (b) before accepting (c). Do not merge feature code until the spike builds and runs on a device. |
 | **D2 — Embedding model and delivery** | Step 1 | Text-only EmbeddingGemma 2 270M (~165 MB, 768-dim) vs multimodal 740M (~485 MB); bundle vs anonymous on-demand download. | Use the text-only model: feed content is text. Deliver it with the existing anonymous-download pattern, after explicit enablement, with the same `.part` + size validation rules. Record the URL, byte count, license, and output dimension. |
 | **D3 — Enablement and notification permission** | Step 9 | (a) Default-on, requesting `POST_NOTIFICATIONS` at launch. (b) A minimal "Recomendação diária" entry in the existing three-dots menu that explains the feature, requests permission, and starts the model download. (c) No scheduling until permission is granted. | (b), because a ~165 MB model plus daily notifications need consent. If you want zero new UI, (a) with a launch rationale dialog is the fallback. Persist the choice; never re-prompt after a denial. |
 | **D4 — Recommendation history** | Step 2 | (a) Room table keyed by `articleId` with cascade delete and delivery/open timestamps. (b) A history table without a foreign key that survives article deletion. (c) One preference value holding the last article id. | (a): 7-day retention makes permanent history unnecessary, and the unique `articleId` prevents repeats. Document the deletion behavior. |
@@ -92,7 +96,7 @@ add deterministic JVM tests. The manual device checks are run by the user,
 because native model inference and notification timing cannot be proven by
 JVM tests.
 
-- [ ] **Step 1 — Spike the embedding runtime and model (D1, D2).**
+- [x] **Step 1 — Spike the embedding runtime and model (D1, D2).**
   **Scope:** a time-boxed spike, not production feature code. Confirm which
   LiteRT-LM or alternative API can load the chosen EmbeddingGemma file with
   the current or a controlled upgraded toolchain. Measure model load time,
@@ -200,8 +204,8 @@ JVM tests.
   empty/failed results. No device inference is required for these tests.
 
 - [ ] **Step 8 — Daily recommendation orchestrator (D5).**
-  **Scope:** a UI-independent `DailyRecommendationService` that optionally
-  performs the best-effort refresh, builds the profile, ensures embeddings,
+  **Scope:** a UI-independent `DailyRecommendationService` that attempts a
+  bounded best-effort refresh (D5), builds the profile, ensures embeddings,
   ranks, generates the explanation, and persists the selection/delivery state.
   Persist the selection before returning `Ready`, so a process death between
   selection and notification leaves a recoverable pending record rather than

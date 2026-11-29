@@ -62,9 +62,9 @@ kept for history and must not be implemented.
 
 ## On-device AI summaries
 
-- [On-device AI: LiteRT-LM 0.16.1, public Gemma 4 E2B, in-app download](docs/decisions/2026-11-19-on-device-ai-litert-lm-0-16-1-public-gemma-4-e2b-in-app-download.md) — 2026-11-19
+- [On-device AI: LiteRT-LM 0.16.1, public Gemma 4 E2B, in-app download](docs/decisions/2026-11-19-on-device-ai-litert-lm-0-16-1-public-gemma-4-e2b-in-app-download.md) — 2026-11-19 — **partly superseded** (runtime pin only; superseded by D1 below; Gemma download broadened by D2)
 - [Persist AI summaries as an article cache](docs/decisions/2026-11-21-persist-ai-summaries-as-an-article-cache.md) — 2026-11-21 — **partly superseded** (see file)
-- [AI model configuration: Gemma download, local file import, summary clearing](docs/decisions/2026-11-28-ai-model-configuration.md) — 2026-11-28
+- [AI model configuration: Gemma download, local file import, summary clearing](docs/decisions/2026-11-28-ai-model-configuration.md) — 2026-11-28 — **partly superseded** (embedding download added by D2)
 - [Stream AI summaries as the model writes them](docs/decisions/2026-11-21-stream-ai-summaries-as-the-model-writes-them.md) — 2026-11-21
 - [Sparkles icon is the only summary action](docs/decisions/2026-11-21-sparkles-icon-is-the-only-summary-action.md) — 2026-11-21
 - [Loading icon replaces the generating status text](docs/decisions/2026-11-21-loading-icon-replaces-the-generating-status-text.md) — 2026-11-21
@@ -98,6 +98,13 @@ kept for history and must not be implemented.
 - [OPML import/export and supporting refactors](docs/decisions/2026-11-23-opml-import-export-and-supporting-refactors.md) — 2026-11-23 — **partly superseded** (see file)
 - [OPML import preview](docs/decisions/2026-11-24-opml-import-preview.md) — 2026-11-24
 - [Tags in OPML import and export](docs/decisions/2026-11-25-tags-in-opml-import-and-export.md) — 2026-11-25
+
+## Daily recommendation
+
+- [D1 — LiteRT-LM 0.20.0 embedding runtime](docs/decisions/2026-11-29-daily-recommendation-embedding-runtime.md) — 2026-11-29
+- [D2 — EmbeddingGemma 2 Text 270M model and delivery](docs/decisions/2026-11-29-daily-recommendation-embedding-model-and-delivery.md) — 2026-11-29
+- [D5 — Best-effort refresh before ranking](docs/decisions/2026-11-29-daily-recommendation-refresh.md) — 2026-11-29
+- [D9 — Isolated 08:30 work chain](docs/decisions/2026-11-29-daily-recommendation-scheduler.md) — 2026-11-29
 
 ## Quality and accessibility
 

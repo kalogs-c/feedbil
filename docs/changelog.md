@@ -802,3 +802,13 @@ removed. Presentation-only change: no navigation, refresh, or filter behavior
 changed. The suite has 727 JVM tests, all passing, and the debug APK assembles.
 The app was installed and launched on SM-S928B; visual and TalkBack verification
 is pending with the user.
+
+### Post-MVP - Daily-recommendation runtime spike (2026-11-29)
+
+Step 1 of the active plan upgraded LiteRT-LM to 0.20.0 and Kotlin to 2.4.21
+(KSP and AGP unchanged); all other library pins stayed put. A temporary
+debug-only activity verified EmbeddingEngine with EmbeddingGemma 2 Text 270M on
+SM-S928B and was then removed. No feature code shipped. The suite has 727 JVM
+tests, all passing, and both debug and release APKs assemble. Decisions D1,
+D2, D5 and D9 are in `DECISIONS.md`; summary generation with the new runtime
+still needs a device check.

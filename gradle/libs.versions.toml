@@ -6,7 +6,8 @@ junitVersion = "1.3.0"
 espressoCore = "3.7.0"
 lifecycle = "2.11.0"
 activityCompose = "1.8.0"
-kotlin = "2.2.10"
+# LiteRT-LM 0.20 ships Kotlin 2.4 metadata; KSP 2.3.14 supports KGP 2.4.x.
+kotlin = "2.4.21"
 composeBom = "2026.02.01"
 ksp = "2.3.14"
 room = "2.8.5"
@@ -14,19 +15,21 @@ coroutines = "1.11.0"
 robolectric = "4.18.1"
 testCore = "1.7.0"
 okhttp = "5.5.1"
-# Newest release whose Kotlin metadata (2.3) the Kotlin 2.2 compiler bundled
-# with AGP 9.5.1 can read; newer releases need Kotlin 2.4 metadata.
+# Kept at 6.1.2; verified against Kotlin 2.4.21. Newer releases would need
+# re-verification, so the toolchain bump deliberately did not change this pin.
 rssparser = "6.1.2"
 navigation = "2.10.2"
-# 3.3.0 targets Kotlin 2.2; newer Coil releases require Kotlin 2.4 metadata.
+# Kept at 3.3.0; verified against Kotlin 2.4.21. No current need to upgrade.
 coil = "3.3.0"
-# 0.16.1 carries Kotlin 2.3 metadata; 0.17+ requires Kotlin 2.3/2.4 metadata.
-litertlm = "0.16.1"
-# Pinned to the newest stable 1.x line that compiles with this Kotlin 2.2
-# toolchain (verified by the build); 1.12.x is preview and not used.
+# 0.20.0 is the newest stable release with EmbeddingEngine; Kotlin
+# EmbeddingGemma 2 support is documented from 0.18.0 onward. Requires Kotlin
+# 2.4 metadata; verified on the device on 2026-11-29.
+litertlm = "0.20.0"
+# Kept at the newest stable 1.x line from planning time; 1.12.x is preview.
+# Verified against Kotlin 2.4.21.
 media3 = "1.11.1"
 # WorkManager 2.12.0 is the current stable line; minSdk 24 and compileSdk 33+
-# fit this project. Verified to compile with this Kotlin 2.2 toolchain.
+# fit this project. Kept unchanged and verified against Kotlin 2.4.21.
 work = "2.12.0"
 
 [libraries]

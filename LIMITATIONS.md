@@ -97,10 +97,13 @@ issues only; it is not a roadmap. Update it as milestones complete.
   1.7 GB peak RAM on CPU. A supported 64-bit Android device with enough free
   storage and memory is required; smaller/older devices may fail to load it.
   The APK does not include the model.
-- Gemma 4 E2B is the only model the app downloads. Other models must be
-  imported as a local `.litertlm` file; validation checks the extension, a
-  non-empty file and the recorded byte count, not model compatibility. An
-  incompatible file fails with a typed error when LiteRT first loads it.
+- In the shipped app, Gemma 4 E2B is the only model on the model-configuration
+  page; other models must be imported as a local `.litertlm` file. Validation
+  checks the extension, a non-empty file and the recorded byte count, not model
+  compatibility. An incompatible file fails with a typed error when LiteRT
+  first loads it. The approved daily-recommendation feature will add a separate
+  anonymous download for the ~165 MB embedding model (D2); it is not shipped
+  yet.
 - The whole feed-provided article text is used without a dedicated AI input
   limit. The M5 HTML sanitizer still caps input at 200,000 characters, so
   extremely long articles are shortened at that point, and longer articles may

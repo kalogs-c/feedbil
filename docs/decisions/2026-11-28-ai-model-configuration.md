@@ -1,6 +1,9 @@
 # 2026-11-28 — AI model configuration: Gemma download only, other models from local files
 
-**Status:** Active
+**Status:** Partly superseded — Gemma remains the only model offered on the
+model-configuration page, but
+[the 2026-11-29 D2 decision](2026-11-29-daily-recommendation-embedding-model-and-delivery.md)
+adds a separate anonymous download for the daily-recommendation embedding model.
 
 **Decision:** Settings gains a model-configuration page. Gemma 4 E2B remains
 the only model the app downloads, through the existing anonymous Hugging Face

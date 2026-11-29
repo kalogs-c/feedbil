@@ -403,7 +403,8 @@ with the real 2.59 GB model was verified on a physical device during milestone
 - [x] 157 JVM tests pass on Windows (2026-11-19).
 
 **Decision gate** — Resolved 2026-11-19 (`DECISIONS.md`): LiteRT-LM Kotlin API
-pinned to 0.16.1 for Kotlin 2.2 compatibility; fixed public Gemma 4 E2B model
+pinned to 0.16.1 for Kotlin 2.2 compatibility (runtime pin superseded
+2026-11-29 by D1; see `DECISIONS.md`); fixed public Gemma 4 E2B model
 with anonymous in-app download into `filesDir` and size validation; CPU
 backend; entire article text as input with no truncation for now; pt-BR output
 of ~2–3 sentences; untrusted article text may not issue instructions. A model
