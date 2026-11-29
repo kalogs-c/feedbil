@@ -38,13 +38,14 @@ kept for history and must not be implemented.
 - [One OkHttp client for all feed requests](docs/decisions/2026-11-19-one-okhttp-client-for-all-feed-requests.md) — 2026-11-19
 - [Strict add-feed validation before saving](docs/decisions/2026-11-19-strict-add-feed-validation-before-saving.md) — 2026-11-19
 - [Cleartext HTTP feeds are allowed](docs/decisions/2026-11-19-cleartext-http-feeds-are-allowed.md) — 2026-11-19
-- [Refresh triggers: launch plus manual, no background](docs/decisions/2026-11-19-refresh-triggers-launch-plus-manual-no-background.md) — 2026-11-19
+- [Refresh triggers: launch plus manual, no background](docs/decisions/2026-11-19-refresh-triggers-launch-plus-manual-no-background.md) — 2026-11-19 — **partly superseded** (see file)
 - [Store initial articles on add and URL change](docs/decisions/2026-11-19-store-initial-articles-on-add-and-url-change.md) — 2026-11-19
 - [Feed item mapping and missing fields](docs/decisions/2026-11-19-feed-item-mapping-and-missing-fields.md) — 2026-11-19
 - [Refresh orchestration, concurrency, and failure UX](docs/decisions/2026-11-19-refresh-orchestration-concurrency-and-failure-ux.md) — 2026-11-19
 - [Combined article query and ordering](docs/decisions/2026-11-19-combined-article-query-and-ordering.md) — 2026-11-19
 - [Two-step add-feed flow](docs/decisions/2026-11-20-two-step-add-feed-flow.md) — 2026-11-20
-- [Periodic background feed sync](docs/decisions/2026-11-28-periodic-background-feed-sync.md) — 2026-11-28
+- [Periodic background feed sync](docs/decisions/2026-11-28-periodic-background-feed-sync.md) — 2026-11-28 — **partly superseded** (see file)
+- [Skip launch refresh when background sync is enabled](docs/decisions/2026-11-28-skip-launch-refresh-when-background-sync-enabled.md) — 2026-11-28
 
 ## Article rendering
 

@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.ui.articles
 
 import com.kalogsc.feedbil.MainDispatcherRule
+import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
 import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import com.kalogsc.feedbil.data.FeedRefreshError
 import com.kalogsc.feedbil.data.FeedRefreshFailure
@@ -13,6 +14,7 @@ import com.kalogsc.feedbil.data.local.articleEntity
 import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.testContext
 import com.kalogsc.feedbil.data.remote.FeedFetchResult
+import com.kalogsc.feedbil.domain.BackgroundSyncSettings
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
@@ -35,6 +37,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+private class FakeBackgroundSyncSettingsStore : BackgroundSyncSettingsStore {
+    var settings = BackgroundSyncSettings()
+
+    override fun load(): BackgroundSyncSettings = settings
+
+    override fun save(value: BackgroundSyncSettings) {
+        settings = value
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 class ArticleListViewModelTest {
 
@@ -49,6 +61,8 @@ class ArticleListViewModelTest {
         retentionSettings = FakeRetentionSettingsStore(),
     )
     private val tagRepository = TagRepository(database, kotlin.random.Random(7))
+
+    private val backgroundSyncSettingsStore = FakeBackgroundSyncSettingsStore()
 
     private var refreshCalls = 0
     private var refreshAction: suspend () -> RefreshSummary = {
@@ -65,6 +79,7 @@ class ArticleListViewModelTest {
         articleRepository = articleRepository,
         feedRepository = feedRepository,
         tagRepository = tagRepository,
+        backgroundSyncSettingsStore = backgroundSyncSettingsStore,
         refreshAll = {
             refreshCalls += 1
             refreshAction()
@@ -119,6 +134,23 @@ class ArticleListViewModelTest {
         val updated = viewModel.awaitState { it.articles.size == 2 }
 
         assertEquals(2, updated.articles.size)
+        assertEquals(1, refreshCalls)
+    }
+
+    @Test
+    fun `enabled background sync skips the launch refresh but keeps manual refresh`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        // A fixed feed list removes Room emission timing from this assertion.
+        observeList = { flowOf(emptyList<ArticleListItem>() to listOf(feed)) }
+        backgroundSyncSettingsStore.settings = BackgroundSyncSettings(enabled = true)
+
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading }
+
+        assertEquals(0, refreshCalls)
+
+        viewModel.refresh()
+
         assertEquals(1, refreshCalls)
     }
 

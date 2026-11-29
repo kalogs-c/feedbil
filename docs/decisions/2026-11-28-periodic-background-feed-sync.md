@@ -1,6 +1,6 @@
 # 2026-11-28 — Periodic background feed sync
 
-**Status:** Active
+**Status:** Partly superseded by [Skip launch refresh when background sync is enabled](2026-11-28-skip-launch-refresh-when-background-sync-enabled.md): the launch refresh no longer runs while this feature is on. The schedule, worker and notification rules still apply.
 
 **Decision:** Feed sync can run periodically in the background, opt-in from a
 new "Sincronização em segundo plano" settings page. The page follows the
@@ -11,7 +11,8 @@ disabled.
 
 Scheduling uses the existing WorkManager dependency with a unique periodic
 request, a `CONNECTED` network constraint, and an initial delay of one full
-interval so enabling does not immediately repeat the launch refresh. Changing
+interval, so the first scheduled run happens a full interval after enabling.
+Changing
 the interval uses `ExistingPeriodicWorkPolicy.REPLACE`; turning the feature off
 cancels the request. Timing is best-effort: WorkManager intervals are inexact
 and Doze can delay them.
@@ -53,7 +54,8 @@ when retention trims a large batch.
 **Supersedes:** the "no timer, no refresh on returning to a still-running app,
 no WorkManager job" part of
 [2026-11-19-refresh-triggers-launch-plus-manual-no-background](2026-11-19-refresh-triggers-launch-plus-manual-no-background.md),
-for feed sync only. Launch refresh and the manual action remain unchanged. It
+for feed sync only. A later decision made launch refresh conditional on this
+feature being off; the manual action remains unchanged. It
 also resolves the "Background work" decision gate in `ROADMAP.md` §2 and the
 "Sync feeds in the background at a configurable interval" proposal in §9.
 

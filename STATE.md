@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: periodic background feed sync (2026-11-28). The settings
+Last completed work: the one-time launch refresh is now skipped when periodic
+background sync is enabled. `ArticleListViewModel` checks
+`BackgroundSyncSettingsStore` at its existing launch trigger; with the schedule
+off, launch refresh, manual refresh and the worker are unchanged. A decision
+file records the change and supersedes the unconditional launch rule, and
+`LIMITATIONS.md` notes that a cold launch can show stored articles up to one
+interval stale. The suite has 706 JVM tests, all passing, and the debug APK
+assembles.
+
+Previously on 2026-11-28: periodic background feed sync. The settings
 row that used to say "Em breve" now opens a two-step page with a top-bar switch
 (off by default), a preset interval (15 min to 7 days) and an opt-in
 notification. A WorkManager periodic worker calls `FeedRefreshService` and posts
@@ -47,16 +56,17 @@ approved before writing feature code.
 - D3–D10 have recommendations in the plan but are not approved yet. Now that
   periodic sync exists, revisit D5 (refresh before recommending) and D9
   (scheduler) so the daily run does not duplicate a background refresh or a
-  notification.
-- The daily-recommendation plan's background findings (lines 55-59) are stale:
-  WorkManager and `POST_NOTIFICATIONS` already exist.
+  notification. The launch refresh is now also skipped while background sync
+  is on, so a daily run cannot rely on it either.
 
 ## Pending device verification (user)
 
 - Background sync: enabling/disabling the schedule, each preset interval,
   Doze/battery delay, reboot, force-stop, notification sound/channel/tap,
   permission rationale and denial, and TalkBack on the top-bar switch and
-  interval dialog (including large font scaling).
+  interval dialog (including large font scaling). Also check that launching
+  with sync enabled shows stored articles without a refresh, and that manual
+  refresh still works.
 - Background downloads: notifications, Doze behavior, offline playback and
   TalkBack.
 - Episode download icon: alignment, progress ring and TalkBack.

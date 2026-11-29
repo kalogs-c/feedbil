@@ -1,6 +1,6 @@
 # 2026-11-19 — Refresh triggers: launch plus manual, no background
 
-**Status:** Active
+**Status:** Partly superseded by [Skip launch refresh when background sync is enabled](2026-11-28-skip-launch-refresh-when-background-sync-enabled.md): the launch refresh is conditional on background sync being off. Manual refresh and the rest of this decision still apply.
 
 **Decision:** All saved feeds are refreshed automatically once when the
 article list first appears after the app process starts. Every later refresh

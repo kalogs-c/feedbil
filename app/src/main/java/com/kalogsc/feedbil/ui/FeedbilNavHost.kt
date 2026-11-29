@@ -116,6 +116,7 @@ fun FeedbilNavHost(
                     articleRepository = container.articleRepository,
                     feedRepository = container.feedRepository,
                     tagRepository = container.tagRepository,
+                    backgroundSyncSettingsStore = container.backgroundSyncSettingsStore,
                     refreshAll = container.feedRefreshService::refreshAll,
                 )
             }

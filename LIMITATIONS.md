@@ -3,11 +3,11 @@
 Known MVP limitations and constraints. This file lists current known
 issues only; it is not a roadmap. Update it as milestones complete.
 
-- Feed refresh is manual, happens once when the app process starts, or runs on
-  an opt-in WorkManager periodic schedule (15 minutes to 7 days). Returning to
-  an already-running app still does not refresh, and a failed launch refresh is
-  not retried automatically. WorkManager intervals are inexact and Doze can
-  delay them.
+- Feed refresh is manual, happens once when the app process starts if
+  background sync is off, or runs on an opt-in WorkManager periodic schedule
+  (15 minutes to 7 days). Returning to an already-running app still does not
+  refresh, and a failed launch refresh is not retried automatically. WorkManager
+  intervals are inexact and Doze can delay them.
 - Feeds are downloaded in full on every refresh; no conditional GET/ETag or
   caching is implemented, so a manual refresh always uses the network.
 - Per-feed refresh failures are kept in memory for the current session. After
@@ -344,8 +344,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
 - Background sync runs only while the app has network connectivity and is not
   force-stopped. It posts no notification on a failed run, on zero surviving
   new articles, or when the notification permission/channel is disabled. A
-  manual or launch refresh that consumes the new articles first leaves the
-  background run with nothing to announce. Tag names are derived from feeds
+  manual refresh that consumes the new articles first leaves the background run
+  with nothing to announce. While background sync is on the launch refresh is
+  skipped, so a cold launch shows stored articles; the first scheduled run is a
+  full interval after enabling and a failed run is not retried at launch. Tag
+  names are derived from feeds
   (tags belong to feeds, not articles), so several articles in one tagged feed
   share the same tag in the notification. Exact timing, Doze delay, reboot,
   notification sound/tap, permission denial and TalkBack need a device check.

@@ -742,3 +742,13 @@ pt-BR title/body with up to three feed-level tags. Notification permission has
 its own rationale flag and channel, separate from downloads. The enabling
 decision supersedes the M4 "no background work" rule for feed sync; 705 JVM
 tests pass and the debug sources compile. Device verification is pending.
+
+### Post-MVP — no launch refresh with background sync (2026-11-28)
+
+`ArticleListViewModel` now reads the background-sync setting at its one-time
+launch trigger and skips the automatic refresh when the schedule is enabled;
+when it is off, behavior is unchanged. Manual refresh and the periodic worker
+still call `FeedRefreshService.refreshAll()` directly. A decision file records
+the change and supersedes the unconditional launch rule; `LIMITATIONS.md` notes
+that a cold launch can show articles up to one interval stale. 706 JVM tests pass
+and the debug APK assembles. Device verification is pending.

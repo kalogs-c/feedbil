@@ -52,11 +52,13 @@ room for these without adding their abstractions now.
   The pinned runtime therefore cannot run EmbeddingGemma, and the project's
   Kotlin 2.2 toolchain cannot read LiteRT-LM releases that currently expose
   it. This is the main technical risk and the first decision to resolve.
-- **Background work:** no WorkManager or other background scheduler exists.
-  Feed refresh is launch-once plus manual (Milestone 4). The only notification
-  code is Media3's media notification. `POST_NOTIFICATIONS` is not declared
-  or requested. Navigation uses plain string routes in `FeedbilNavHost`; the
-  article detail route already takes an `articleId`.
+- **Background work:** WorkManager is already used for opt-in periodic feed
+  sync and model downloads, with `FeedbilWorkerFactory`, notification channels
+  and one-time `POST_NOTIFICATIONS` rationales. Feed refresh runs once on launch
+  only when background sync is off; with it on, the periodic worker is the
+  automatic refresh path and the manual action remains. Navigation uses plain
+  string routes in `FeedbilNavHost`; the article detail route already takes an
+  `articleId`.
 - **Architecture:** single `:app` module, manual construction in
   `AppContainer`, UI → ViewModel → repository, with small pure domain helpers
   for testable rules. Keep this shape: no new module or DI framework.

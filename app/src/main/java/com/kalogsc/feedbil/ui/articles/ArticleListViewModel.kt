@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.ui.articles
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kalogsc.feedbil.data.ArticleRepository
+import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
 import com.kalogsc.feedbil.data.FeedRefreshFailure
 import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.RefreshSummary
@@ -47,7 +48,8 @@ data class ArticleListUiState(
 
 /**
  * Observes the combined article list and refreshes feeds once when the app
- * launches. After that the only refresh trigger is the user's explicit action.
+ * launches, unless periodic background sync is enabled. After that the only
+ * in-app refresh trigger is the user's explicit action.
  *
  * [observeList] defaults to the repositories' combined flow and can be
  * substituted in tests to drive loading and database-failure states.
@@ -56,6 +58,7 @@ class ArticleListViewModel(
     private val articleRepository: ArticleRepository,
     private val feedRepository: FeedRepository,
     private val tagRepository: TagRepository,
+    private val backgroundSyncSettingsStore: BackgroundSyncSettingsStore,
     private val refreshAll: suspend () -> RefreshSummary,
     private val observeList: () -> Flow<Pair<List<ArticleListItem>, List<Feed>>> = {
         combine(
@@ -80,7 +83,7 @@ class ArticleListViewModel(
         observeArticlesAndFeeds()
     }
 
-    /** Manual refresh; also used once for the automatic launch refresh. */
+    /** Manual refresh; also used once for launch when background sync is off. */
     fun refresh() {
         if (_uiState.value.isRefreshing) return
         viewModelScope.launch {
@@ -193,6 +196,8 @@ class ArticleListViewModel(
     private fun maybeAutoRefresh(hasFeeds: Boolean) {
         if (autoRefreshStarted) return
         autoRefreshStarted = true
-        if (hasFeeds) refresh()
+        // Background sync already refreshes feeds on its schedule, so a launch
+        // refresh would duplicate that work and the opt-in sync notification.
+        if (hasFeeds && !backgroundSyncSettingsStore.load().enabled) refresh()
     }
 }
