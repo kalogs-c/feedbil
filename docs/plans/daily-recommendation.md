@@ -1,8 +1,8 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Step 2 completed 2026-11-29; Steps 3–11 not implemented.
-D1/D2/D4/D5/D9 are approved and recorded.
+2026-11-29, Steps 2–3 completed 2026-11-29; Steps 4–11 not implemented.
+D1/D2/D4/D5/D8/D9 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
 > Active plan. Update the step checkboxes below as work progresses; `STATE.md`
@@ -125,7 +125,7 @@ JVM tests.
   timestamps, and the v9→v10 migration preserving existing data; full suite
   and debug build pass.
 
-- [ ] **Step 3 — Interaction model and interest profile (D8).**
+- [x] **Step 3 — Interaction model and interest profile (D8).**
   **Scope:** pure domain types for an interaction (article, feed, timestamp,
   signal type and weight) and a builder that turns the last 7 days of
   interactions into a weighted interest profile with exponential time decay

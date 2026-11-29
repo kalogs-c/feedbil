@@ -26,5 +26,9 @@ later, without building their tracking or UI now.
 The pure domain layer must handle missing article vectors and expose an
 `InsufficientHistory` result for cold start. Recommendation-open signals will
 be absent until notification tap recording lands in Step 9; the domain type is
-ready for them. Weights and time decay are verified with deterministic unit
-tests, not device data.
+ready for them. Repeated opens count as separate events, but Step 8 should emit
+at most one podcast-progress interaction per article (latest position wins) so
+polling cannot sum fractions. The first usable vector fixes the dimension and
+later mismatches are skipped, so Step 5 must invalidate cached vectors when the
+embedding model or its dimension changes. Weights and time decay are verified
+with deterministic unit tests, not device data.

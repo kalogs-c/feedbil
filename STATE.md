@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 2 of the daily-recommendation plan — recommendation
+Last completed work: Step 3 of the daily-recommendation plan — a pure domain
+interest profile. `domain/recommendation` now models interactions (opens,
+recommendation opens, meaningful podcast progress), applies 7-day filtering and
+3-day-half-life decay, ignores missing/zero/malformed vectors and returns
+`InsufficientHistory` below three usable interactions. The normalized vector
+also carries total weight and feed weights for the later ranker. No Android,
+Room or AI dependencies were added. The suite has 743 JVM tests, all passing,
+and both APKs assemble. D8 is recorded in `DECISIONS.md`.
+
+Previously on 2026-11-29: Step 2 of the daily-recommendation plan — recommendation
 history storage. A `recommendations` Room table (unique `articleId`, cascade to
 articles, selection/delivery/open timestamps, explanation, score and skip
 reason) ships in schema v10 with `MIGRATION_9_10` and an exported schema; the
@@ -99,10 +108,9 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 3 — interaction model and interest
-profile (D8). D8 is approved and recorded; implementation starts in the next
-session, after the user checks the Step 2 build on the device. Step 2 is still
-uncommitted for that reason.
+`docs/plans/daily-recommendation.md`, Step 4 — embedding inference wrapper and
+model delivery (D2, already approved). Step 2 is committed; Step 3 is still
+uncommitted pending the user's confirmation.
 
 ## Open questions
 

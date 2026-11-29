@@ -821,3 +821,12 @@ reason, plus a small repository. It ships in schema v10 (`MIGRATION_9_10`,
 because v9 was taken by downloads) with an exported schema and migration tests.
 The suite has 733 JVM tests, all passing, and both APKs assemble. Decision D4
 and alternatives: `DECISIONS.md`.
+
+### Post-MVP — Daily-recommendation interest profile (2026-11-29)
+
+Step 3 of the active plan adds a pure `domain/recommendation` layer: typed
+interaction signals, a 7-day window with 3-day-half-life decay, unit-normalized
+interest vectors and feed weights. Missing, zero or malformed vectors are
+skipped and cold start returns `InsufficientHistory`. No Android, Room or AI
+dependencies. The suite has 743 JVM tests, all passing, and both APKs assemble.
+Decision D8 and alternatives: `DECISIONS.md`.
