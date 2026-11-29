@@ -8,7 +8,13 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: enabling background sync now shows a "Bateria e
+Last completed work: the article detail top bar now shows the feed's current
+name instead of "Artigo". The name is loaded from storage in
+`ArticleDetailViewModel` and falls back to the generic title on a missing or
+failed lookup. The suite has 727 JVM tests, all passing, and the debug APK
+assembles; device verification is pending.
+
+Previously on 2026-11-29: enabling background sync now shows a "Bateria e
 sincronização" dialog warning that OEM battery restrictions can silently stop
 the periodic job. "Entendi" dismisses it; "Abrir bateria" opens the system
 battery-optimisation allowlist, falling back to the app details page. The

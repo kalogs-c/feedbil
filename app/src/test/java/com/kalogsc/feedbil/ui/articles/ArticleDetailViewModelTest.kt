@@ -85,14 +85,18 @@ class ArticleDetailViewModelTest {
         loadChapters = loadChapters,
         loadPlaybackPosition = loadPlaybackPosition,
         savePlaybackPosition = savePlaybackPosition,
+        loadFeedName = { id -> database.feedDao().findById(id)?.name },
     )
 
-    private fun storeArticle(lastReadAt: Long? = null): Long = runBlocking {
+    private fun storeArticle(
+        lastReadAt: Long? = null,
+        link: String = "https://example.com/story",
+    ): Long = runBlocking {
         database.articleDao().insertAll(
             listOf(
                 articleEntity(
                     feedId = feedId,
-                    link = "https://example.com/story",
+                    link = link,
                     publishedAt = NOW,
                     lastReadAt = lastReadAt,
                 ),
@@ -113,6 +117,36 @@ class ArticleDetailViewModelTest {
         val stored = awaitReadArticle(articleId)
         assertTrue(stored.isRead)
         assertEquals(NOW, stored.lastReadAt)
+    }
+
+    @Test
+    fun `loads the current feed name with the article`() = runBlocking {
+        // A first article keeps the target article id distinct from the feed id,
+        // so a lookup keyed by article id could not pass this test.
+        storeArticle(link = "https://example.com/first-story")
+        database.feedDao().update(feedId, "Feed renomeado", "https://example.com/rss")
+        val articleId = storeArticle()
+
+        val state = viewModel(articleId).awaitState { !it.isLoading }
+
+        assertEquals("Feed renomeado", state.feedName)
+    }
+
+    @Test
+    fun `a failed feed name lookup does not hide the article`() = runBlocking {
+        val articleId = storeArticle()
+        val vm = ArticleDetailViewModel(
+            loadArticle = repository::getById,
+            markRead = {},
+            articleId = articleId,
+            loadFeedName = { error("Feed unavailable") },
+        )
+
+        val state = vm.awaitState { !it.isLoading }
+
+        assertNotNull(state.article)
+        assertNull(state.feedName)
+        assertFalse(state.loadFailed)
     }
 
     @Test

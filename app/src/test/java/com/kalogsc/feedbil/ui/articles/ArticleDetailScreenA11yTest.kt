@@ -65,6 +65,27 @@ class ArticleDetailScreenA11yTest {
     }
 
     @Test
+    fun topBarShowsTheFeedName() {
+        render(
+            ArticleDetailUiState(
+                isLoading = false,
+                article = article(),
+                feedName = "Feed do dia",
+            ),
+        )
+
+        composeTestRule.onNodeWithText("Feed do dia").assertIsDisplayed()
+        assertAbsentText(appString(R.string.article_detail_title))
+    }
+
+    @Test
+    fun topBarFallsBackToTheGenericTitleWithoutAFeedName() {
+        render(ArticleDetailUiState(isLoading = false, article = article()))
+
+        composeTestRule.onNodeWithText(appString(R.string.article_detail_title)).assertIsDisplayed()
+    }
+
+    @Test
     fun shareMenuExposesExpandedState() {
         render(ArticleDetailUiState(isLoading = false, article = article()))
 

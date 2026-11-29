@@ -205,7 +205,9 @@ fun ArticleDetailScreen(
         },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.article_detail_title)) },
+                title = {
+                    Text(state.feedName ?: stringResource(R.string.article_detail_title))
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(

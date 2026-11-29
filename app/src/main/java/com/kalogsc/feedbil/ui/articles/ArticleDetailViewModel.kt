@@ -41,6 +41,8 @@ import java.io.File
 data class ArticleDetailUiState(
     val isLoading: Boolean = true,
     val article: Article? = null,
+    /** Feed name resolved when the article was loaded; null when unavailable. */
+    val feedName: String? = null,
     val notFound: Boolean = false,
     val loadFailed: Boolean = false,
     val modelState: ModelState = ModelState.NotDownloaded,
@@ -103,6 +105,7 @@ class ArticleDetailViewModel(
     private val downloads: EpisodeDownloadStore? = null,
     private val downloadPreferences: DownloadPreferenceStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val loadFeedName: suspend (Long) -> String? = { null },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -597,6 +600,7 @@ class ArticleDetailViewModel(
             it.copy(
                 isLoading = true,
                 article = null,
+                feedName = null,
                 notFound = false,
                 loadFailed = false,
                 summary = null,
@@ -627,6 +631,7 @@ class ArticleDetailViewModel(
                 // Visibility is controlled separately by summaryVisible. A failed
                 // cache read must not hide the article.
                 val cachedSummary = runCatching { loadSummary(articleId) }.getOrNull()
+                val feedName = runCatching { loadFeedName(article.feedId) }.getOrNull()
                 val chapters = runCatching { loadChapters(articleId) }.getOrDefault(emptyList())
                 val savedPosition = runCatching { loadPlaybackPosition(articleId) }.getOrNull()
                 // Finishing this write matters for retention and read state, even if the
@@ -660,6 +665,7 @@ class ArticleDetailViewModel(
                     it.copy(
                         isLoading = false,
                         article = article,
+                        feedName = feedName,
                         summary = cachedSummary,
                         chapters = chapters,
                         savedPositionMs = savedPosition?.takeIf { position -> position > 0L },

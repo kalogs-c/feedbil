@@ -785,3 +785,11 @@ added intent/fallback tests and kept the dialog open when no settings screen
 can be launched. The suite has 723 JVM tests, all passing, and the debug APK
 assembles. Decision and alternatives: `DECISIONS.md`; dialog and deep-link
 device checks remain pending.
+
+### Post-MVP - Feed name in the article top bar (2026-11-29)
+
+The article detail top bar now shows the current name of the feed instead of
+the generic "Artigo". The name is read from storage when the article opens, so
+renames are reflected; a missing or failing lookup falls back to the generic
+title. Presentation-only change. The suite has 727 JVM tests, all passing, and
+the debug APK assembles. Device verification is pending.

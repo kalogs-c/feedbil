@@ -212,6 +212,7 @@ fun FeedbilNavHost(
                         container.articleRepository.getPlaybackPosition(id)?.positionMs
                     },
                     savePlaybackPosition = container.articleRepository::savePlaybackPosition,
+                    loadFeedName = { feedId -> container.feedRepository.findById(feedId)?.name },
                     downloads = container.downloadRepository,
                     downloadPreferences = container.downloadPreferences,
                 )
