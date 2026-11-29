@@ -793,3 +793,12 @@ the generic "Artigo". The name is read from storage when the article opens, so
 renames are reflected; a missing or failing lookup falls back to the generic
 title. Presentation-only change. The suite has 727 JVM tests, all passing, and
 the debug APK assembles. Device verification is pending.
+
+### Post-MVP - Feedbil title in the article list (2026-11-29)
+
+The article list top bar now shows "Feedbil" instead of "Artigos". It reuses
+the existing `app_name` string; the unused `articles_title` resource was
+removed. Presentation-only change: no navigation, refresh, or filter behavior
+changed. The suite has 727 JVM tests, all passing, and the debug APK assembles.
+The app was installed and launched on SM-S928B; visual and TalkBack verification
+is pending with the user.

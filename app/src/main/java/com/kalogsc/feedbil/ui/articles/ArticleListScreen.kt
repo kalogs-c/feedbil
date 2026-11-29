@@ -253,7 +253,7 @@ fun ArticleListScreen(
                             )
                         }
                     },
-                    title = { Text(stringResource(R.string.articles_title)) },
+                    title = { Text(stringResource(R.string.app_name)) },
                     actions = {
                         val tagFilterStateLabel = stringResource(
                             if (state.tagsExpanded) {

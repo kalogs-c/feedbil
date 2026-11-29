@@ -101,7 +101,6 @@
     <string name="error_storage">Não foi possível salvar o feed.</string>
 
     <!-- Article list -->
-    <string name="articles_title">Artigos</string>
     <string name="action_refresh">Atualizar</string>
     <string name="action_open_menu">Mais opções</string>
     <string name="overflow_menu_expanded">Menu de opções expandido</string>

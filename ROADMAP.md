@@ -665,7 +665,8 @@ resolved by removing regeneration — see the 2026-11-21 sparkles-icon entry in
 **Reader and article list**
 
 - Show the feed name instead of "Artigo" in the article detail top bar.
-- Show "Feedbil" instead of "Artigos" in the article list top bar.
+- ~~Show "Feedbil" instead of "Artigos" in the article list top bar.~~
+  Implemented — see the 2026-11-29 entry in `docs/changelog.md`.
 - Show an end-of-news indicator when the reader reaches the last article.
 - ~~Replace the refresh button with pull-to-refresh.~~ Implemented — see the
   2026-11-28 entry in `docs/changelog.md` (swipe down on the article list, with

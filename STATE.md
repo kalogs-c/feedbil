@@ -8,7 +8,14 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the article detail top bar now shows the feed's current
+Last completed work: the article list top bar now shows "Feedbil" instead of
+"Artigos". It reuses the existing `app_name` string and the unused
+`articles_title` resource was removed; no behavior changed. Presentation-only
+change. The suite has 727 JVM tests, all passing, and the debug APK assembles.
+The app was installed and launched on the SM-S928B device; visible-title and
+TalkBack checks are pending with the user.
+
+Previously on 2026-11-29: the article detail top bar now shows the feed's current
 name instead of "Artigo". The name is loaded from storage in
 `ArticleDetailViewModel` and falls back to the generic title on a missing or
 failed lookup. The suite has 727 JVM tests, all passing, and the debug APK
@@ -89,6 +96,8 @@ approved before writing feature code.
 
 ## Pending device verification (user)
 
+- Article list top bar shows "Feedbil", including with TalkBack and large font
+  scaling.
 - Background sync: the battery warning on every activation ("Entendi" and
   "Abrir bateria", including TalkBack and large font scaling), enabling/disabling
   the schedule, each preset interval, Doze/battery delay, reboot, force-stop,
