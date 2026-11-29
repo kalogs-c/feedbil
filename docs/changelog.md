@@ -849,3 +849,12 @@ sanitizing text builder and bounded cache service. At most 10 prefixed vectors
 are stored per run; model or dimension changes make rows stale. The suite has
 772 JVM tests, all passing, and both APKs assemble. Decision D7 and
 alternatives: `DECISIONS.md`.
+
+### Post-MVP — Daily-recommendation ranker (2026-11-29)
+
+Step 6 of the active plan adds a pure `RecommendationRanker`: it excludes read,
+recommended and short-text articles, scores semantic similarity, recency, feed
+novelty and quality, and returns a selected article with a score breakdown or a
+typed skip reason. The recalibrated 0.70 threshold and deterministic
+tie-breaking are covered by hand-built-vector tests. The suite has 782 JVM
+tests, all passing, and both APKs assemble.

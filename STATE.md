@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 5 of the daily-recommendation plan — the embedding
+Last completed work: Step 6 of the daily-recommendation plan — a pure
+`RecommendationRanker`. It filters unread, not-recently-recommended, substantial
+candidates among the retained articles supplied by callers, scores semantic
+similarity (warm profile only), recency, feed novelty and text quality, applies
+the recalibrated 0.70 threshold and deterministic tie-breaking, and returns a
+selected article with a score breakdown or a typed skip reason. The suite has
+782 JVM tests, all passing, and both APKs assemble. The threshold decision is in
+`DECISIONS.md`.
+
+Previously on 2026-11-29: Step 5 of the daily-recommendation plan — the embedding
 cache pipeline. A v11 `article_embeddings` table (article id, cascade, model id,
 dimension, BLOB vector) plus repository, text builder and service cache bounded,
 task-prefixed article vectors; model/dimension changes make rows stale and at
@@ -124,9 +133,9 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 6 — candidate selection and ranking
-(pure). No decision gate is pending for this step. Steps 1–4 are committed;
-Step 5 is uncommitted pending the user's device check.
+`docs/plans/daily-recommendation.md`, Step 7 — explanation and notification
+text (D6, D10). Both gates need approval before writing feature code. Steps
+1–5 are committed; Step 6 is uncommitted pending the user's confirmation.
 
 ## Open questions
 

@@ -108,6 +108,7 @@ kept for history and must not be implemented.
 - [D7 — Article embedding cache in Room](docs/decisions/2026-11-29-daily-recommendation-embedding-cache.md) — 2026-11-29
 - [D8 — Interaction signals for the interest profile](docs/decisions/2026-11-29-daily-recommendation-interaction-signals.md) — 2026-11-29
 - [D9 — Isolated 08:30 work chain](docs/decisions/2026-11-29-daily-recommendation-scheduler.md) — 2026-11-29
+- [Ranking relevance threshold](docs/decisions/2026-11-29-daily-recommendation-ranking-threshold.md) — 2026-11-29
 
 ## Quality and accessibility
 

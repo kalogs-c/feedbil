@@ -1,7 +1,7 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Steps 2–5 completed 2026-11-29; Steps 6–11 not implemented.
+2026-11-29, Steps 2–6 completed 2026-11-29; Steps 7–11 not implemented.
 D1/D2/D4/D5/D7/D8/D9 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
@@ -170,12 +170,13 @@ JVM tests.
   invalidation, malformed vectors, empty content, cascade delete, and the
   v10→v11 migration; fake embedder only.
 
-- [ ] **Step 6 — Candidate selection and ranking (pure).**
+- [x] **Step 6 — Candidate selection and ranking (pure).**
   **Scope:** implement `RecommendationRanker` over candidates that are
   unread, retained, not recently recommended, and have enough text for an
   explanation. Score a weighted combination of semantic similarity to the
   interest profile, recency, novelty/feed diversity, and content quality.
-  Define a relevance threshold and deterministic tie-breaking. Cold start
+  Use a 0.70 relevance threshold and deterministic tie-breaking (newer
+  publication, then smaller article id). Cold start
   uses a recency/quality/diversity fallback with no semantic term, and still
   skips when the candidate is weak. Return either a selected article with a
   score breakdown or a typed `SkipReason`.
