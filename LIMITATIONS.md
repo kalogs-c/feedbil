@@ -12,6 +12,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
   caching is implemented, so a manual refresh always uses the network.
 - Per-feed refresh failures are kept in memory for the current session. After
   a restart, only an old `lastFetchedAt` hints that a feed has been failing.
+- If count retention trims an article row that the RSS feed still serves, the
+  next refresh can reinsert it as a fresh row with a new id. That loses read
+  state, podcast progress, cached summary, chapters, embeddings and
+  recommendation history. Date-only count trim removed the unread-first cycle,
+  but this resurrection case still needs a follow-up fix.
 - Cancelling a fetch (for example by leaving the add-feed screen) does not
   abort the in-flight HTTP request. rssparser runs its download and parse in
   internal coroutines with their own `Job`, so cancellation is observed only

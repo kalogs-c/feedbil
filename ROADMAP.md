@@ -21,7 +21,9 @@ features can be added without premature abstraction.
 - Retain only articles published within the last 7 days, with a
   maximum of 100 articles per feed.
 - Remember when the user last opened an article; when the 100-article
-  cap is applied, unread articles are kept in preference to read ones.
+  cap is applied, articles are trimmed by newest `publishedAt` first.
+  (Originally unread-first; changed to date-only count trim on 2026-11-30,
+  see `DECISIONS.md`.)
 - Store app data locally. No account or app-owned backend is required
   for the MVP.
 
@@ -210,8 +212,9 @@ persistence arrives with Milestone 3.
   supplied by RSS, publication date, and feed association as
   appropriate (`data/local/entity/Entities.kt`).
 - [x] Implement retention rules: remove articles older than 7 days and
-  enforce a maximum of 100 retained articles per feed, keeping unread
-  articles in preference to read ones.
+  enforce a maximum of 100 retained articles per feed by newest
+  `publishedAt` first. (Originally unread-first; changed to date-only
+  count trim on 2026-11-30, see `DECISIONS.md`.)
 - [x] Ensure retention runs after feed updates and when needed on app
   startup (`ArticleRepository.store`, `ArticleRepository.pruneAll`, and
   `FeedbilApplication`).
@@ -237,9 +240,9 @@ persistence arrives with Milestone 3.
 
 **Decision gate** — Resolved 2026-11-18 (`DECISIONS.md`): Room 2.8.5 with
 KSP; `Long` identities and two unique indexes for duplicate detection;
-publication date falling back to observation time; unread-first
-retention; separate domain models; exported schemas without destructive
-fallback; Robolectric-based storage tests.
+publication date falling back to observation time; count trim later changed
+to date-only (2026-11-30); separate domain models; exported schemas without
+destructive fallback; Robolectric-based storage tests.
 
 ### Milestone 3 — Feed management
 
@@ -488,8 +491,8 @@ decisions and their rationale are in `DECISIONS.md`.
       device (user, 2026-11-19).
 - [x] Check database migrations and retention edge cases: `DatabaseMigrationTest`,
       `ArticleStorageTest`, `ArticleRepositoryTest`, and `FeedRefreshServiceTest`
-      cover v1→v2, the 7-day cutoff, the unread-first 100-article cap, and
-      retention after restart/refresh.
+      cover v1→v2, the 7-day cutoff, the 100-article cap (count trim now
+      date-only, 2026-11-30), and retention after restart/refresh.
 - [x] Review app permissions: only `INTERNET` is declared and is required.
       Android Auto Backup was disabled so local data never leaves the device.
 - [x] Check startup, refresh, scrolling, and AI inference responsiveness —

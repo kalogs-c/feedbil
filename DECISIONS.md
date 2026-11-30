@@ -27,7 +27,8 @@ kept for history and must not be implemented.
 
 - [Article identity and duplicate detection](docs/decisions/2026-11-18-article-identity-and-duplicate-detection.md) — 2026-11-18 — **partly superseded** (see file)
 - [Publication date policy](docs/decisions/2026-11-18-publication-date-policy.md) — 2026-11-18
-- [Read tracking and unread-first retention (scope addition)](docs/decisions/2026-11-18-read-tracking-and-unread-first-retention-scope-addition.md) — 2026-11-18
+- [Read tracking and unread-first retention (scope addition)](docs/decisions/2026-11-18-read-tracking-and-unread-first-retention-scope-addition.md) — 2026-11-18 — **partly superseded** (count-trim ordering; see file)
+- [Retention count trim is date-only](docs/decisions/2026-11-30-retention-count-trim-date-only.md) — 2026-11-30
 - [Persist the last successful fetch time](docs/decisions/2026-11-19-persist-the-last-successful-fetch-time.md) — 2026-11-19
 - [Article identity: guid first, link fallback, linkless entries stored](docs/decisions/2026-11-23-article-identity-guid-first-link-fallback-linkless-entries-stored.md) — 2026-11-23
 - [Configurable global retention defaults](docs/decisions/2026-11-26-configurable-global-retention-defaults.md) — 2026-11-26

@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-11-29
+**Updated:** 2026-11-30
 
 ## Where the project is
 
@@ -8,7 +8,18 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 11 of the daily-recommendation plan — hardening and
+Last completed work: removed unread-first count retention. `ArticleDao.trimToLimit`
+now keeps the newest `maxArticlesPerFeed` by `publishedAt DESC, id DESC`,
+regardless of read state, to stop the refresh cycle where read articles were
+trimmed, reinserted from the feed as unread rows, and lost attached state. Tests
+were updated and a same-timestamp/id tie-breaker test was added. The decision is
+recorded in `docs/decisions/2026-11-30-retention-count-trim-date-only.md`, and the
+old read-tracking decision is marked partly superseded for count-trim ordering.
+Targeted storage/repository tests and `com.kalogsc.feedbil.data.*` unit tests
+passed (exit 0). Debug APK was assembled, installed, and launched on SM-S928B
+(`adb-RXGYA03WJ2N-zAwbAR._adb-tls-connect._tcp`). Not committed; user will test.
+
+Previously on 2026-11-29: Step 11 of the daily-recommendation plan — hardening and
 close-out. Startup now deletes undelivered, unopened recommendation rows from
 earlier local days (D13), so their articles can be recommended later; delivered
 history stays and embedding rows still cascade with retention. Delivery is now
@@ -188,8 +199,12 @@ file per decision under `docs/decisions/`, and open plans live in
 
 ## Next task
 
-No code task. The daily-recommendation plan is complete and committed through
-Step 11; the user runs the device checklist in `STATE.md`.
+Evaluate the follow-up fix for article resurrection: a trimmed article still
+served by the RSS feed can be reinserted as a fresh row, losing read state,
+podcast progress, summary, chapters, embeddings and recommendation history.
+Decide the preservation strategy (e.g. read/identity tombstone or avoiding
+delete/recreate for still-served items) before implementing. No code committed
+for the date-only trim change yet; user is testing it on device first.
 
 ## Open questions
 
@@ -209,6 +224,10 @@ Step 11; the user runs the device checklist in `STATE.md`.
 - Trade-off to revisit: a pending selection from a previous local day is not
   delivered late; it stays until the next startup cleanup, when its article
   becomes eligible again.
+- Article resurrection after retention trim is still possible: date-only count
+  trim removed the unread-first cycle, but a deleted row that the feed still
+  serves is reinserted as fresh (loses read/progress/summary/chapters/embeddings/
+  recommendation history). Needs a follow-up design decision.
 
 ## Pending device verification (user)
 

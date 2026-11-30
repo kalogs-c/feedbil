@@ -907,3 +907,15 @@ mid-process timezone change is applied at the next launch. New storage and
 service tests cover stale cleanup, delivery ordering, combined retention cascades
 and delivered-row idempotence. The suite has 879 JVM tests, all passing; the
 device checklist is user-run.
+
+### Post-MVP — Date-only retention count trim (2026-11-30)
+
+Count retention no longer prefers unread articles: `ArticleDao.trimToLimit` now
+keeps the newest `maxArticlesPerFeed` rows by `publishedAt DESC, id DESC`. This
+removes the refresh cycle where read rows were trimmed, reinserted from the feed
+as unread, and lost attached state. Storage/repository tests were updated and a
+same-timestamp id tie-breaker test added. The resurrection case (deleted row
+still served by feed, reinserted as fresh) remains a known follow-up; see
+`docs/decisions/2026-11-30-retention-count-trim-date-only.md` and
+`LIMITATIONS.md`. Targeted and `com.kalogsc.feedbil.data.*` unit tests passed;
+debug APK installed and launched on SM-S928B. Not committed.

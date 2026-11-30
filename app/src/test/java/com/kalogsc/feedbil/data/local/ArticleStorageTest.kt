@@ -224,16 +224,15 @@ class ArticleStorageTest {
     }
 
     @Test
-    fun `trimming keeps unread articles in preference to read ones`() = runBlocking {
+    fun `trimming keeps the newest articles regardless of read state`() = runBlocking {
         val feedId = createFeed()
-        val unreadCount = 30
         articleDao.insertAll(
             (0 until 120).map { index ->
                 articleEntity(
                     feedId = feedId,
                     link = "https://example.com/$index",
                     publishedAt = index.toLong(),
-                    lastReadAt = if (index < unreadCount) null else 9_000L,
+                    lastReadAt = if (index < 30) null else 9_000L,
                 )
             },
         )
@@ -242,10 +241,30 @@ class ArticleStorageTest {
 
         val remaining = articleDao.getByFeed(feedId)
         assertEquals(100, remaining.size)
-        assertEquals(unreadCount, remaining.count { it.lastReadAt == null })
-        assertEquals(70, remaining.count { it.lastReadAt != null })
-        assertTrue(remaining.filter { it.lastReadAt != null }.none { it.publishedAt < 50 })
-        assertTrue(remaining.filter { it.lastReadAt == null }.all { it.publishedAt < unreadCount })
+        assertEquals(20L, remaining.last().publishedAt)
+        assertEquals(119L, remaining.first().publishedAt)
+        assertTrue(remaining.none { it.publishedAt < 20L })
+    }
+
+    @Test
+    fun `trimming with equal publishedAt keeps higher ids`() = runBlocking {
+        val feedId = createFeed()
+        articleDao.insertAll(
+            (1..5).map { index ->
+                articleEntity(
+                    feedId = feedId,
+                    link = "https://example.com/$index",
+                    publishedAt = 1_000L,
+                )
+            },
+        )
+
+        articleDao.trimToLimit(feedId = feedId, maxArticles = 3)
+
+        assertEquals(
+            listOf("https://example.com/5", "https://example.com/4", "https://example.com/3"),
+            articleDao.getByFeed(feedId).map { it.link },
+        )
     }
 
     @Test

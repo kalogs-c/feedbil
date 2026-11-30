@@ -14,7 +14,8 @@ rename), and read/unread filtering (not in the MVP scope).
 **Rationale:** Room invalidates the joined query when articles or feeds
 change, so refresh, renames, deletes, and later read-state updates all appear
 without manual reloads. Retention ordering is intentionally different: the
-storage trim keeps unread articles first, while the list orders purely by date.
+count trim keeps the newest articles by `publishedAt DESC, id DESC` regardless
+of read state, while the list orders purely by date.
 
 **Consequences:** Read state cannot be changed from the M4 screen; M5 will
 record it when an article is opened and the indicator will update through this

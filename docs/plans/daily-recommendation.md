@@ -66,7 +66,7 @@ room for these without adding their abstractions now.
 - **Architecture:** single `:app` module, manual construction in
   `AppContainer`, UI → ViewModel → repository, with small pure domain helpers
   for testable rules. Keep this shape: no new module or DI framework.
-- **Retention:** 7 days and 100 articles per feed, unread-first. A candidate
+- **Retention:** 7 days and 100 articles per feed, newest-first by count trim. A candidate
   pool must respect retention, and recommendation/embedding rows must
   disappear with their article.
 

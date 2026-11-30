@@ -200,7 +200,7 @@ class ArticleRepositoryTest {
     }
 
     @Test
-    fun `pruneAll trims each feed to a hundred articles and keeps unread ones`() = runBlocking {
+    fun `pruneAll trims each feed to a hundred newest articles regardless of read state`() = runBlocking {
         val feeds = listOf(
             createFeed("https://first.example.com/rss") to "first",
             createFeed("https://second.example.com/rss") to "second",
@@ -212,10 +212,9 @@ class ArticleRepositoryTest {
                     articleEntity(
                         feedId = feedId,
                         link = "https://$host.example.com/unread-$index",
-                        publishedAt = now - (101 - index) * minute,
+                        publishedAt = now - (106 - index) * minute,
                     )
                 }
-                // Read articles are newer, so only unread-first retention keeps them out.
                 val read = (1..5).map { index ->
                     articleEntity(
                         feedId = feedId,
@@ -232,8 +231,10 @@ class ArticleRepositoryTest {
 
         feeds.forEach { (feedId, host) ->
             val links = repository.getByFeed(feedId).map { it.link }
+            val expected = (1..5).map { "https://$host.example.com/read-$it" } +
+                (100 downTo 6).map { "https://$host.example.com/unread-$it" }
             assertEquals(100, links.size)
-            assertEquals((100 downTo 1).map { "https://$host.example.com/unread-$it" }, links)
+            assertEquals(expected, links)
         }
     }
 

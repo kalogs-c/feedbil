@@ -77,9 +77,10 @@ interface ArticleDao {
     suspend fun deleteExpiredEverywhere(cutoffEpochMillis: Long): Int
 
     /**
-     * Deletes everything beyond the newest [maxArticles] of a feed, keeping
-     * unread articles in preference to read ones. An undated feed that keeps
-     * publishing cannot push unread items out with items already read.
+     * Deletes everything beyond the newest [maxArticles] of a feed, ordered by
+     * [publishedAt] and then row id. Read state does not affect which articles
+     * are kept; an article still served by the feed can be reinserted as a new
+     * row if it was previously trimmed.
      */
     @Query(
         """
@@ -89,8 +90,7 @@ interface ArticleDao {
               SELECT id
               FROM articles
               WHERE feedId = :feedId
-              ORDER BY CASE WHEN lastReadAt IS NULL THEN 0 ELSE 1 END ASC,
-                       publishedAt DESC,
+              ORDER BY publishedAt DESC,
                        id DESC
               LIMIT :maxArticles
           )
