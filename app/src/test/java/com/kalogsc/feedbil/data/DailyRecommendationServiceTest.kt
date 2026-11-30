@@ -300,6 +300,25 @@ class DailyRecommendationServiceTest {
     }
 
     @Test
+    fun `a delivered selection is never recovered as pending`() = runBlocking {
+        coldFixture()
+        history = listOf(
+            Recommendation(
+                articleId = 1L,
+                selectedAt = now,
+                explanation = "Pode interessar pelo tema.",
+                score = 0.9,
+                deliveredAt = now,
+            ),
+        )
+        val summarizer = FakeSummarizer()
+
+        assertEquals(DailySkipReason.RECENTLY_RECOMMENDED, skipped(service(summarizer).run()))
+        assertEquals(0, summarizer.calls)
+        assertTrue(recorded.isEmpty())
+    }
+
+    @Test
     fun `a pending row from a previous local day is not delivered late`() = runBlocking {
         articles = listOf(article(1L), article(2L))
         history = listOf(

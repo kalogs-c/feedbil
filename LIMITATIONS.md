@@ -382,5 +382,12 @@ issues only; it is not a roadmap. Update it as milestones complete.
   is delivered only if the article is still valid and the local day has not
   already produced a recommendation. A retryable day is retried 30 minutes later
   until 11:00; an absent summary model is terminal and a revoked permission
-  skips inference entirely. Cold/warm/background notification taps, the back
-  stack, TalkBack and actual 08:30 delivery under Doze still need a device check.
+  skips inference entirely. Undelivered selections from past local days are
+  deleted at startup, but an app left running across midnight keeps them until
+  the next launch. Delivery is marked before posting, so a process death in that
+  gap loses the notification rather than allowing a repeat on a later day; a
+  refused post clears the mark for a same-day retry. Skip reasons are typed
+  results and log lines, not stored rows.
+  A timezone or DST change takes effect on the next launch, when the chain is
+  recomputed. Cold/warm/background notification taps, the back stack, TalkBack
+  and actual 08:30 delivery under Doze still need a device check.

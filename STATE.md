@@ -8,7 +8,20 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 10 of the daily-recommendation plan — isolated
+Last completed work: Step 11 of the daily-recommendation plan — hardening and
+close-out. Startup now deletes undelivered, unopened recommendation rows from
+earlier local days (D13), so their articles can be recommended later; delivered
+history stays and embedding rows still cascade with retention. Delivery is now
+marked before posting (and the mark cleared if the post fails), so a crash cannot
+leave a posted row looking stale. Skip reasons stay typed results plus a worker
+log line, and a mid-process timezone change is applied at the next launch. New
+storage and service tests cover stale cleanup, delivery ordering, combined
+retention cascades and delivered-row idempotence. The suite has 879 JVM tests,
+all passing, and both APKs assemble. Steps 1–11 are committed; the Step 11 APK
+was installed and launched on SM-S928B before commit, and the device checklist
+remains user-run.
+
+Previously on 2026-11-29: Step 10 of the daily-recommendation plan — isolated
 WorkManager scheduling. A pure `NextRunCalculator` targets the next local 08:30
 and resolves DST gaps/overlaps. App start enqueues uniquely named one-time work
 with `KEEP` unless the stored zone/DST offset changed; re-enabling uses
@@ -19,9 +32,8 @@ finishes skips/failures with `Result.success()` and gives retryable days a
 same-day retry 30 minutes later before the 11:00 cut-off (D11). An absent
 summary model is terminal (D10) and disabling cancels the chain. WorkManager
 2.12.0 and `work-testing` were already pinned, so no dependency change was
-needed. The temporary app-start runner is gone. The suite has 875 JVM tests,
-all passing, and both APKs assemble. The Step 10 APK was installed and launched on SM-S928B
-before commit.
+needed. The temporary app-start runner is gone. The suite had 875 JVM tests,
+all passing, and both APKs assembled.
 
 Previously on 2026-11-29: Step 9 of the daily-recommendation plan — notification
 delivery, D3 enablement and tap navigation. A new Settings entry mirrors
@@ -176,12 +188,8 @@ file per decision under `docs/decisions/`, and open plans live in
 
 ## Next task
 
-Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 11 — hardening, edge cases,
-documentation and device review. Steps 1–10 are committed; the Step 10 APK was
-installed and launched on SM-S928B before commit. Step 11 walks the edge-case
-matrix, cleans stale recommendation/embedding rows, confirms no path can post
-an empty, duplicate or misleading notification, and closes out the documentation.
+No code task. The daily-recommendation plan is complete and committed through
+Step 11; the user runs the device checklist in `STATE.md`.
 
 ## Open questions
 
@@ -193,8 +201,14 @@ an empty, duplicate or misleading notification, and closes out the documentation
   no required-network constraint, and an isolated one-time 08:30 chain.
 - D11/D12 are approved and recorded. Step 10 supplies the same-day retry trigger:
   a retryable outcome before 11:00 enqueues another attempt 30 minutes later.
+- D13 is approved and recorded: stale undelivered selections are deleted at
+  startup; delivery marks before posting to protect posted rows, and skip
+  reasons stay typed results and log lines, not stored rows.
+- A timezone/DST change while the app is running takes effect at the next launch;
+  runtime recomputation was deferred and is recorded in `LIMITATIONS.md`.
 - Trade-off to revisit: a pending selection from a previous local day is not
-  delivered late, and its article remains excluded by D4's unique history.
+  delivered late; it stays until the next startup cleanup, when its article
+  becomes eligible again.
 
 ## Pending device verification (user)
 

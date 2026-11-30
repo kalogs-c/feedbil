@@ -1,9 +1,7 @@
 # Daily personalized article recommendation
 
-**Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Steps 2–10 completed 2026-11-29;
-Step 11 not implemented.
-D1/D2/D3/D4/D5/D6/D7/D8/D9/D10/D11/D12 are approved and recorded.
+**Status:** Approved 2026-11-23. Steps 1–11 completed 2026-11-30.
+D1–D13 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
 > Active plan. Update the step checkboxes below as work progresses; `STATE.md`
@@ -285,7 +283,7 @@ JVM tests.
   model is terminal (D10). Disabling cancels the chain. The suite has 875 JVM
   tests, all passing.
 
-- [ ] **Step 11 — Hardening, edge cases, documentation, and device review.**
+- [x] **Step 11 — Hardening, edge cases, documentation, and device review.**
   **Scope:** walk the edge-case matrix below, clean up stale recommendation
   and embedding rows, and ensure no path can post an empty, duplicate, or
   misleading notification. Update `LIMITATIONS.md` (08:30 is best-effort,
@@ -299,6 +297,16 @@ JVM tests.
   offline day, process death, duplicate prevention, TalkBack on the
   notification, memory/performance). No item is marked passed without an
   actual result.
+  Completed 2026-11-30: startup now deletes undelivered, unopened selections
+  from earlier local days (D13), so their articles can be recommended later;
+  delivered history and embedding cascades are unchanged. Delivery marks the row
+  before posting and clears it on a refused post, so a crash cannot leave a
+  posted row that startup would mistake for stale. Skip reasons stay in the typed
+  result and a worker log line rather than the unused table column. Added
+  storage coverage for stale cleanup, delivery ordering and combined retention
+  cascades, plus a service test that a delivered row is never recovered as
+  pending. The suite has 879 JVM tests, all passing; the manual device checklist
+  remains user-run.
 
 ### Edge-case acceptance matrix
 

@@ -13,11 +13,13 @@ import org.junit.Test
 
 private class FakePoster(
     private val fail: Boolean = false,
+    private val onPost: () -> Unit = {},
 ) : DailyRecommendationNotificationPoster {
     var posted: Pair<Long, NotificationContent>? = null
         private set
 
     override fun post(articleId: Long, content: NotificationContent) {
+        onPost()
         if (fail) error("platform rejected the notification")
         posted = articleId to content
     }
@@ -32,9 +34,9 @@ class DailyRecommendationDeliveryTest {
     )
 
     @Test
-    fun `a ready result posts and marks delivered`() = runBlocking {
-        val poster = FakePoster()
+    fun `a ready result posts and marks delivered before posting`() = runBlocking {
         val marked = mutableListOf<Long>()
+        val poster = FakePoster(onPost = { assertEquals(listOf(42L), marked) })
         val delivery = delivery(poster = poster, marked = marked)
 
         assertTrue(delivery.deliver(ready))
@@ -90,25 +92,33 @@ class DailyRecommendationDeliveryTest {
     }
 
     @Test
-    fun `a failed post does not mark the recommendation delivered`() = runBlocking {
+    fun `a failed post clears the delivery mark so a retry can repost`() = runBlocking {
         val marked = mutableListOf<Long>()
-        val delivery = delivery(poster = FakePoster(fail = true), marked = marked)
+        val cleared = mutableListOf<Long>()
+        val delivery = delivery(
+            poster = FakePoster(fail = true),
+            marked = marked,
+            cleared = cleared,
+        )
 
         val failure = runCatching { delivery.deliver(ready) }
 
         assertTrue(failure.isFailure)
-        assertTrue(marked.isEmpty())
+        assertEquals(listOf(42L), marked)
+        assertEquals(listOf(42L), cleared)
     }
 
     private fun delivery(
         poster: DailyRecommendationNotificationPoster = FakePoster(),
         marked: MutableList<Long> = mutableListOf(),
+        cleared: MutableList<Long> = mutableListOf(),
         article: suspend (Long) -> Article? = { article() },
         enabled: () -> Boolean = { true },
         permission: () -> Boolean = { true },
     ): DailyRecommendationDelivery = DailyRecommendationDelivery(
         article = article,
         markDelivered = { marked.add(it) },
+        clearDelivery = { cleared.add(it) },
         poster = poster,
         title = "Bom dia Feedbil",
         isEnabled = enabled,

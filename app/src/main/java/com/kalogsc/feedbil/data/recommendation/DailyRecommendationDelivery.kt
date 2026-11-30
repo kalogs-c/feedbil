@@ -6,12 +6,15 @@ import com.kalogsc.feedbil.domain.recommendation.NotificationContentBuilder
 
 /**
  * The only place that turns a `Ready` run into a notification. It re-checks the
- * article before posting and marks the recommendation delivered only after the
- * platform accepted the notification, so a failed post can be retried.
+ * article before posting and marks the row delivered before calling the
+ * platform: a crash in between cannot leave a posted row that startup later
+ * mistakes for stale. A refused post clears the mark so a same-day retry can
+ * repost under the stable notification id.
  */
 class DailyRecommendationDelivery(
     private val article: suspend (Long) -> Article?,
     private val markDelivered: suspend (Long) -> Unit,
+    private val clearDelivery: suspend (Long) -> Unit,
     val poster: DailyRecommendationNotificationPoster,
     private val title: String,
     private val isEnabled: () -> Boolean,
@@ -25,8 +28,13 @@ class DailyRecommendationDelivery(
         if (selected.isRead) return false
 
         val content = NotificationContentBuilder.build(title, result.body) ?: return false
-        poster.post(result.articleId, content)
         markDelivered(result.articleId)
+        try {
+            poster.post(result.articleId, content)
+        } catch (error: Exception) {
+            clearDelivery(result.articleId)
+            throw error
+        }
         return true
     }
 }

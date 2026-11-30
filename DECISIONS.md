@@ -114,6 +114,7 @@ kept for history and must not be implemented.
 - [D11 — Daily retry window and pending recovery](docs/decisions/2026-11-29-daily-recommendation-retry-window.md) — 2026-11-29
 - [D12 — Podcast progress from stored positions](docs/decisions/2026-11-29-daily-recommendation-podcast-position.md) — 2026-11-29
 - [Ranking relevance threshold](docs/decisions/2026-11-29-daily-recommendation-ranking-threshold.md) — 2026-11-29
+- [D13 — Stale pending recommendation cleanup](docs/decisions/2026-11-30-daily-recommendation-stale-pending-cleanup.md) — 2026-11-30
 
 ## Quality and accessibility
 

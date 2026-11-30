@@ -37,4 +37,22 @@ interface RecommendationDao {
             "WHERE articleId = :articleId AND openedAt IS NULL",
     )
     suspend fun markOpened(articleId: Long, at: Long)
+
+    /**
+     * A selection that was never delivered or opened cannot be recovered once
+     * its local day is over. Keep delivered history (and its unique article id)
+     * so the same article is never recommended twice.
+     */
+    @Query(
+        "DELETE FROM recommendations WHERE deliveredAt IS NULL AND openedAt IS NULL " +
+            "AND explanation IS NOT NULL AND TRIM(explanation) != '' AND selectedAt < :before",
+    )
+    suspend fun deleteUndeliveredBefore(before: Long): Int
+
+    /** Undo a delivery mark when the platform refused the notification. */
+    @Query(
+        "UPDATE recommendations SET deliveredAt = NULL " +
+            "WHERE articleId = :articleId AND deliveredAt IS NOT NULL AND openedAt IS NULL",
+    )
+    suspend fun clearDelivery(articleId: Long)
 }

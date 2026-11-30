@@ -1,7 +1,9 @@
 package com.kalogsc.feedbil.data.local
 
 import com.kalogsc.feedbil.data.RecommendationRepository
+import com.kalogsc.feedbil.data.local.entity.ArticleEmbeddingEntity
 import com.kalogsc.feedbil.domain.model.Recommendation
+import com.kalogsc.feedbil.domain.model.VectorCodec
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,10 +32,10 @@ class RecommendationStorageTest {
         database.close()
     }
 
-    private suspend fun storeArticle(): Long {
-        val feedId = database.feedDao().insert(feedEntity())
+    private suspend fun storeArticle(name: String = "post"): Long {
+        val feedId = database.feedDao().insert(feedEntity(url = "https://example.com/$name/rss"))
         return database.articleDao().insertAll(
-            listOf(articleEntity(feedId = feedId, link = "https://example.com/post", publishedAt = 1_000L)),
+            listOf(articleEntity(feedId = feedId, link = "https://example.com/$name", publishedAt = 1_000L)),
         ).single()
     }
 
@@ -98,6 +100,66 @@ class RecommendationStorageTest {
 
         assertNull(repository.get(articleId))
         assertTrue(repository.all().isEmpty())
+    }
+
+    @Test
+    fun `undelivered selections older than today are deleted`() = runBlocking {
+        val staleId = storeArticle("stale")
+        val deliveredId = storeArticle("delivered")
+        val todayId = storeArticle("today")
+        repository.record(
+            Recommendation(articleId = staleId, selectedAt = 1_000L, explanation = "Antiga."),
+        )
+        repository.record(
+            Recommendation(articleId = deliveredId, selectedAt = 1_000L, explanation = "Entregue."),
+        )
+        repository.markDelivered(deliveredId)
+        repository.record(
+            Recommendation(articleId = todayId, selectedAt = 15_000L, explanation = "Recente."),
+        )
+
+        assertEquals(1, repository.deleteUndeliveredBefore(10_000L))
+
+        assertNull(repository.get(staleId))
+        assertEquals(42_000L, repository.get(deliveredId)?.deliveredAt)
+        assertEquals(todayId, repository.pending()?.articleId)
+    }
+
+    @Test
+    fun `clearing a refused delivery restores the row to pending`() = runBlocking {
+        val articleId = storeArticle()
+        repository.record(
+            Recommendation(articleId = articleId, selectedAt = 1_000L, explanation = "Tema."),
+        )
+        repository.markDelivered(articleId)
+        assertNull(repository.pending())
+
+        repository.clearDelivery(articleId)
+
+        assertEquals(articleId, repository.pending()?.articleId)
+        assertNull(repository.get(articleId)?.deliveredAt)
+    }
+
+    @Test
+    fun `retention removes recommendations and embeddings with their article`() = runBlocking {
+        val articleId = storeArticle()
+        repository.record(
+            Recommendation(articleId = articleId, selectedAt = 1_000L, explanation = "Tema."),
+        )
+        database.articleEmbeddingDao().upsert(
+            ArticleEmbeddingEntity(
+                articleId = articleId,
+                modelId = "model.litertlm",
+                dimension = 2,
+                vector = VectorCodec.encode(floatArrayOf(1f, 0f)),
+                createdAt = 5_000L,
+            ),
+        )
+
+        database.articleDao().deleteExpiredEverywhere(Long.MAX_VALUE)
+
+        assertNull(repository.get(articleId))
+        assertNull(database.articleEmbeddingDao().get(articleId))
     }
 
     @Test

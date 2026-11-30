@@ -8,6 +8,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
 
 class FeedbilApplication : Application(), Configuration.Provider {
 
@@ -45,6 +47,11 @@ class FeedbilApplication : Application(), Configuration.Provider {
                     container.articleRepository.getById(id) != null
                 }
                 container.downloadRepository.resumeInterrupted()
+                // A selection from a past local day can never be delivered.
+                // Drop it so its article can be considered on a later day.
+                val zone = ZoneId.systemDefault()
+                val todayStart = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+                container.recommendationRepository.deleteUndeliveredBefore(todayStart)
             }.onFailure { Log.e(TAG, "Startup retention failed", it) }
         }
     }

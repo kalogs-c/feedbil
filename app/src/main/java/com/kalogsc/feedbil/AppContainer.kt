@@ -265,6 +265,7 @@ class AppContainer(
     val dailyRecommendationDelivery = DailyRecommendationDelivery(
         article = articleRepository::getById,
         markDelivered = recommendationRepository::markDelivered,
+        clearDelivery = recommendationRepository::clearDelivery,
         poster = dailyRecommendationNotifier,
         title = context.getString(R.string.daily_recommendation_title),
         isEnabled = dailyRecommendationSettingsStore::isEnabled,

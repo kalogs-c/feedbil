@@ -44,8 +44,16 @@ class DailyRecommendationWorker(
                     // A Ready whose delivery failed leaves a persisted pending
                     // row; a same-day retry can recover it before the cut-off.
                     is DailyRecommendationResult.Ready -> !deliverySucceeded(result)
-                    is DailyRecommendationResult.Skipped -> result.reason.isRetryable
-                    is DailyRecommendationResult.Failed -> true
+                    is DailyRecommendationResult.Skipped -> {
+                        // Skip reasons are kept in the typed result, not in the
+                        // history table; a log line makes them diagnosable.
+                        Log.i(TAG, "Daily recommendation skipped: ${result.reason}")
+                        result.reason.isRetryable
+                    }
+                    is DailyRecommendationResult.Failed -> {
+                        Log.w(TAG, "Daily recommendation failed: ${result.reason}")
+                        true
+                    }
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation

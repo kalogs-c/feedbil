@@ -895,3 +895,15 @@ uses `REPLACE`, and the worker appends exactly one successor on every path.
 Only `Ready` is posted; retryable days get a same-day retry before the 11:00
 cut-off (D11), disabling cancels the chain, and a revoked permission skips
 inference. The suite has 875 JVM tests, all passing, and both APKs assemble.
+
+### Post-MVP — Daily-recommendation hardening (2026-11-30)
+
+Step 11 closes the active plan. Startup now deletes undelivered selections from
+earlier local days (D13), so their articles can be recommended later; delivered
+history and embedding cascades are untouched. Delivery now marks the row before
+posting and clears the mark on a refused post, so a crash cannot leave a posted
+row looking stale. Skip reasons remain typed results and worker log lines, and a
+mid-process timezone change is applied at the next launch. New storage and
+service tests cover stale cleanup, delivery ordering, combined retention cascades
+and delivered-row idempotence. The suite has 879 JVM tests, all passing; the
+device checklist is user-run.

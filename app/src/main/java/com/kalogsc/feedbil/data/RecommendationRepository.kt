@@ -34,4 +34,13 @@ class RecommendationRepository(
     suspend fun markOpened(articleId: Long) {
         dao.markOpened(articleId, clock())
     }
+
+    /** Drops undelivered selections from earlier local days; returns the count. */
+    suspend fun deleteUndeliveredBefore(before: Long): Int =
+        dao.deleteUndeliveredBefore(before)
+
+    /** Called when a post was refused, so a same-day retry can try again. */
+    suspend fun clearDelivery(articleId: Long) {
+        dao.clearDelivery(articleId)
+    }
 }
