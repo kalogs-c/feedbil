@@ -130,7 +130,7 @@ class ArticleRepositoryTest {
         val feedId = createFeed()
         val original = article(feedId = feedId, link = "https://example.com/post")
         repository.store(feedId, listOf(original))
-        val articleId = articleDao.findIdLinkAndGuidByFeed(feedId).single().id
+        val articleId = articleDao.findRefreshStateByFeed(feedId).single().id
         assertNull(articleDao.findById(articleId)?.imageUrl)
 
         repository.store(
@@ -166,6 +166,20 @@ class ArticleRepositoryTest {
         assertEquals(0, repository.store(feedId, emptyList()))
 
         assertEquals(listOf("https://example.com/new"), repository.getByFeed(feedId).map { it.link })
+    }
+
+    @Test
+    fun `storing an unchanged batch still applies retention`() = runBlocking {
+        val feedId = createFeed()
+        val original = article(feedId = feedId, link = "https://example.com/old", publishedAt = now)
+        repository.store(feedId, listOf(original))
+        currentTime = now + Duration.ofDays(8).toMillis()
+
+        val result = repository.storeTracking(feedId, listOf(original))
+
+        assertEquals(0, result.insertedCount)
+        assertEquals(emptyList<Long>(), result.survivingNewIds)
+        assertEquals(0, repository.countByFeed(feedId))
     }
 
     @Test

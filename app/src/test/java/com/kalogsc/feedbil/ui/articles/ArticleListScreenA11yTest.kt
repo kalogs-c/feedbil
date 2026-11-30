@@ -1,5 +1,6 @@
 package com.kalogsc.feedbil.ui.articles
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.assert
@@ -552,6 +553,26 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
+    fun articleRowsInTheSameDateGroupOpenTheirOwnArticle() {
+        var openedId: Long? = null
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                articles = listOf(
+                    article(id = 1, read = false),
+                    article(id = 2, read = true),
+                ),
+            ),
+            onOpenArticle = { openedId = it },
+        )
+
+        composeTestRule.onNodeWithText("Title 2").performClick()
+
+        assertEquals(2L, openedId)
+    }
+
+    @Test
     fun dateGroupHeadersAreDisplayed() {
         val now = Instant.parse("2026-11-17T12:00:00Z") // Tuesday
         render(
@@ -586,6 +607,47 @@ class ArticleListScreenA11yTest {
     }
 
     @Test
+    fun dateGroupsUpdateWhenTheLocalDateChanges() {
+        val initialNow = Instant.parse("2026-11-17T12:00:00Z")
+        val now = mutableStateOf(initialNow)
+        val state = ArticleListUiState(
+            isLoading = false,
+            hasFeeds = true,
+            articles = listOf(article(id = 1, read = false, publishedAt = initialNow.toEpochMilli())),
+        )
+        composeTestRule.setContent {
+            FeedbilTheme {
+                ArticleListScreen(
+                    state = state,
+                    onRefresh = {},
+                    onDismissFailure = {},
+                    onRetryLoad = {},
+                    onOpenFeeds = {},
+                    onAddFeed = {},
+                    onOpenArticle = {},
+                    onSelectFeed = {},
+                    onClearFilter = {},
+                    now = now.value,
+                    zoneId = ZoneOffset.UTC,
+                )
+            }
+        }
+        composeTestRule.onNode(
+            hasHeading() and hasText(appString(R.string.date_group_today)),
+        ).assertIsDisplayed()
+
+        now.value = initialNow.plus(1, ChronoUnit.DAYS)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(
+            hasHeading() and hasText(appString(R.string.date_group_yesterday)),
+        ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasHeading() and hasText(appString(R.string.date_group_today)),
+        ).assertDoesNotExist()
+    }
+
+    @Test
     fun loadingStateIsLabelled() {
         render(ArticleListUiState(isLoading = true))
 
@@ -616,6 +678,7 @@ class ArticleListScreenA11yTest {
         tagsExpanded: Boolean = false,
         activeFilter: ArticleFilter = ArticleFilter.All,
         onRefresh: () -> Unit = {},
+        onOpenArticle: (Long) -> Unit = {},
         onOpenFeeds: () -> Unit = {},
         onOpenTags: () -> Unit = {},
         onOpenSettings: () -> Unit = {},
@@ -641,7 +704,7 @@ class ArticleListScreenA11yTest {
                     onOpenTags = onOpenTags,
                     onOpenSettings = onOpenSettings,
                     onAddFeed = {},
-                    onOpenArticle = {},
+                    onOpenArticle = onOpenArticle,
                     onSelectFeed = onSelectFeed,
                     onClearFilter = onClearFilter,
                     onToggleTagsExpanded = onToggleTagsExpanded,

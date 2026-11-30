@@ -1,8 +1,9 @@
 package com.kalogsc.feedbil.data
 
 import androidx.room.withTransaction
-import com.kalogsc.feedbil.data.local.ArticleIdLinkAndGuid
+import com.kalogsc.feedbil.data.local.ArticleRefreshState
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
+import com.kalogsc.feedbil.data.local.entity.ChapterEntity
 import com.kalogsc.feedbil.data.local.entity.toDomain
 import com.kalogsc.feedbil.data.local.entity.toEntity
 import com.kalogsc.feedbil.domain.ArticleIdentity
@@ -13,7 +14,10 @@ import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Chapter
 import com.kalogsc.feedbil.domain.model.ChapterDraft
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /** Result of a store that also tracks which new articles survived retention. */
@@ -73,21 +77,32 @@ class ArticleRepository(
         }
 
         return database.withTransaction {
-            val rowIds = if (articles.isEmpty()) {
-                emptyList()
-            } else {
-                articleDao.insertAll(articles.map { it.toEntity() })
+            if (articles.isEmpty()) {
+                pruneFeed(feedId)
+                return@withTransaction StoreResult(insertedCount = 0, survivingNewIds = emptyList())
             }
+
+            val existingRows = articleDao.findRefreshStateByFeed(feedId)
+            val existingIndex = ArticleIdentityIndex(existingRows)
+            val existingChapters = chapterDao.getForFeed(feedId).groupBy { it.articleId }
+            val metadataChanged = articles.any { article ->
+                val row = existingIndex.find(article)
+                    ?: return@any true
+                article.hasMetadataChanges(row, chaptersByIdentity, existingChapters)
+            }
+
+            val rowIds = articleDao.insertAll(articles.map { it.toEntity() })
             pruneFeed(feedId)
-            val rows = if (articles.isEmpty()) {
-                emptyList()
-            } else {
-                articleDao.findIdLinkAndGuidByFeed(feedId)
+            val insertedCount = rowIds.count { it != ROW_ID_REJECTED }
+            if (insertedCount == 0 && !metadataChanged) {
+                return@withTransaction StoreResult(insertedCount = 0, survivingNewIds = emptyList())
             }
-            refreshArticleMetadata(articles, chaptersByIdentity, rows)
+
+            val rows = articleDao.findRefreshStateByFeed(feedId)
+            refreshArticleMetadata(articles, chaptersByIdentity, rows, existingChapters)
             val survivingIds = rows.map { it.id }.toSet()
             StoreResult(
-                insertedCount = rowIds.count { it != ROW_ID_REJECTED },
+                insertedCount = insertedCount,
                 survivingNewIds = rowIds.filter { it != ROW_ID_REJECTED && it in survivingIds },
             )
         }
@@ -95,32 +110,64 @@ class ArticleRepository(
 
     /**
      * Chapters, the audio URL and the image URL are feed-provided metadata, so
-     * all three are re-read on every refresh — including for articles already
-     * stored. An empty chapter list clears a set the publisher removed.
+     * all three are compared on every refresh — including for articles already
+     * stored. Only differences are written. An empty chapter list clears a set
+     * the publisher removed.
      */
     private suspend fun refreshArticleMetadata(
         articles: List<Article>,
         chaptersByIdentity: Map<String, List<ChapterDraft>>,
-        rows: List<ArticleIdLinkAndGuid>,
+        rows: List<ArticleRefreshState>,
+        existingChapters: Map<Long, List<ChapterEntity>>,
     ) {
-        if (articles.isEmpty()) return
-        val idsByGuid = rows.mapNotNull { row -> row.guid?.let { it to row.id } }.toMap()
-        val idsByLink = rows.mapNotNull { row -> row.link?.let { it to row.id } }.toMap()
+        val rowIndex = ArticleIdentityIndex(rows)
         articles.forEach { article ->
-            // Guid is the primary identity; the link only identifies entries
-            // whose feed omitted a guid.
-            val articleId = article.guid?.let(idsByGuid::get)
-                ?: article.link?.let(idsByLink::get)
-                ?: return@forEach
-            articleDao.updateAudioUrl(articleId, article.audioUrl)
-            articleDao.updateImageUrl(articleId, article.imageUrl)
-            chapterDao.deleteForArticle(articleId)
+            val row = rowIndex.find(article) ?: return@forEach
+            val articleId = row.id
+            if (row.audioUrl != article.audioUrl) {
+                articleDao.updateAudioUrl(articleId, article.audioUrl)
+            }
+            if (row.imageUrl != article.imageUrl) {
+                articleDao.updateImageUrl(articleId, article.imageUrl)
+            }
+
             val identity = ArticleIdentity.of(article.guid, article.link) ?: return@forEach
             val drafts = chaptersByIdentity[identity].orEmpty()
+            if (chaptersMatch(existingChapters[articleId].orEmpty(), drafts)) return@forEach
+            chapterDao.deleteForArticle(articleId)
             if (drafts.isNotEmpty()) {
                 chapterDao.insertAll(drafts.map { it.toEntity(articleId) })
             }
         }
+    }
+
+    private fun Article.hasMetadataChanges(
+        row: ArticleRefreshState,
+        chaptersByIdentity: Map<String, List<ChapterDraft>>,
+        existingChapters: Map<Long, List<ChapterEntity>>,
+    ): Boolean {
+        if (row.audioUrl != audioUrl || row.imageUrl != imageUrl) return true
+        val identity = ArticleIdentity.of(guid, link) ?: return true
+        val drafts = chaptersByIdentity[identity].orEmpty()
+        return !chaptersMatch(existingChapters[row.id].orEmpty(), drafts)
+    }
+
+    private fun chaptersMatch(existing: List<ChapterEntity>, drafts: List<ChapterDraft>): Boolean {
+        val orderedDrafts = drafts.sortedBy { it.startMs }
+        if (existing.size != orderedDrafts.size) return false
+        return existing.zip(orderedDrafts).all { (chapter, draft) ->
+            chapter.startMs == draft.startMs &&
+                chapter.title == draft.title &&
+                chapter.source == draft.source.name
+        }
+    }
+
+    private class ArticleIdentityIndex(rows: List<ArticleRefreshState>) {
+        private val rowsByGuid = rows.mapNotNull { row -> row.guid?.let { it to row } }.toMap()
+        private val rowsByLink = rows.mapNotNull { row -> row.link?.let { it to row } }.toMap()
+
+        fun find(article: Article): ArticleRefreshState? =
+            article.guid?.let(rowsByGuid::get) ?: article.link?.let(rowsByLink::get)
     }
 
     /**
@@ -149,7 +196,10 @@ class ArticleRepository(
      * up without a manual reload.
      */
     fun observeAllWithFeed(): Flow<List<ArticleListItem>> =
-        articleDao.observeAllWithFeed().map { rows -> rows.map { it.toDomain() } }
+        articleDao.observeAllWithFeed()
+            .map { rows -> rows.map { it.toDomain() } }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
     suspend fun countByFeed(feedId: Long): Int = articleDao.countByFeed(feedId)
 

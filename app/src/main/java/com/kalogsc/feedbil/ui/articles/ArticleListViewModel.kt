@@ -13,6 +13,7 @@ import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.domain.model.Tag
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -45,6 +49,15 @@ data class ArticleListUiState(
     val selectedTagIds: Set<Long> get() = activeFilter.tagIds
     val unreadOnly: Boolean get() = activeFilter.unreadOnly
 }
+
+private data class PreparedArticleList(
+    val allArticles: List<ArticleListItem>,
+    val articles: List<ArticleListItem>,
+    val feeds: List<Feed>,
+    val tags: List<Tag>,
+    val requestedFilter: ArticleFilter,
+    val effectiveFilter: ArticleFilter,
+)
 
 /**
  * Observes the combined article list and refreshes feeds once when the app
@@ -151,7 +164,7 @@ class ArticleListViewModel(
         _uiState.update { it.withFilter(ArticleFilter.All) }
     }
 
-    /** Single place where a filter choice turns into the list shown by the UI. */
+    /** Applies a filter tap immediately; later Room emissions are prepared off Main. */
     private fun ArticleListUiState.withFilter(filter: ArticleFilter): ArticleListUiState = copy(
         activeFilter = filter,
         articles = allArticles.filter(filter::matches),
@@ -164,33 +177,65 @@ class ArticleListViewModel(
             combine(observeList(), tagRepository.observeAll()) { pair, tags ->
                 Triple(pair.first, pair.second, tags)
             }
+                .distinctUntilChanged()
+                .map { (articles, feeds, tags) ->
+                    prepareArticleList(articles, feeds, tags, _uiState.value.activeFilter)
+                }
+                .flowOn(Dispatchers.Default)
                 .catch {
                     _uiState.update { state -> state.copy(isLoading = false, loadFailed = true) }
                 }
-                .collect { (articles, feeds, tags) ->
+                .collect { prepared ->
                     _uiState.update { state ->
-                        // A deleted feed or tag must not leave the list stuck
-                        // on a filter the user can no longer see in the UI.
-                        // Pruning only those ids keeps unread intact.
-                        val activeFilter = state.activeFilter
-                        val existingFeedIds = feeds.map { it.id }.toSet()
-                        val existingTagIds = tags.map { it.id }.toSet()
-                        val effectiveFilter = activeFilter.copy(
-                            feedId = activeFilter.feedId?.takeIf { it in existingFeedIds },
-                            tagIds = activeFilter.tagIds intersect existingTagIds,
-                        )
+                        // If a filter tap raced the background preparation,
+                        // apply that newer choice to this same Room snapshot.
+                        val current = if (state.activeFilter == prepared.requestedFilter) {
+                            prepared
+                        } else {
+                            prepareArticleList(
+                                prepared.allArticles,
+                                prepared.feeds,
+                                prepared.tags,
+                                state.activeFilter,
+                            )
+                        }
                         state.copy(
                             isLoading = false,
                             loadFailed = false,
-                            allArticles = articles,
-                            feeds = feeds,
-                            tags = tags,
-                            hasFeeds = feeds.isNotEmpty(),
-                        ).withFilter(effectiveFilter)
+                            allArticles = current.allArticles,
+                            articles = current.articles,
+                            feeds = current.feeds,
+                            tags = current.tags,
+                            hasFeeds = current.feeds.isNotEmpty(),
+                            activeFilter = current.effectiveFilter,
+                        )
                     }
-                    maybeAutoRefresh(feeds.isNotEmpty())
+                    maybeAutoRefresh(prepared.feeds.isNotEmpty())
                 }
         }
+    }
+
+    private fun prepareArticleList(
+        articles: List<ArticleListItem>,
+        feeds: List<Feed>,
+        tags: List<Tag>,
+        requestedFilter: ArticleFilter,
+    ): PreparedArticleList {
+        // Pruning only ids that no longer exist keeps the unread criterion.
+        val existingFeedIds = feeds.map { it.id }.toSet()
+        val existingTagIds = tags.map { it.id }.toSet()
+        val effectiveFilter = requestedFilter.copy(
+            feedId = requestedFilter.feedId?.takeIf { it in existingFeedIds },
+            tagIds = requestedFilter.tagIds intersect existingTagIds,
+        )
+        return PreparedArticleList(
+            allArticles = articles,
+            articles = articles.filter(effectiveFilter::matches),
+            feeds = feeds,
+            tags = tags,
+            requestedFilter = requestedFilter,
+            effectiveFilter = effectiveFilter,
+        )
     }
 
     private fun maybeAutoRefresh(hasFeeds: Boolean) {

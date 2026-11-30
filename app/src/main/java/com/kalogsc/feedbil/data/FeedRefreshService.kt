@@ -47,6 +47,15 @@ private data class FeedRefreshOutcome(
     val failure: FeedRefreshFailure?,
 )
 
+private sealed interface FeedFetchOutcome {
+    data class Success(
+        val result: FeedFetchResult.Success,
+        val observedAt: Long,
+    ) : FeedFetchOutcome
+
+    data class Failure(val outcome: FeedRefreshOutcome) : FeedFetchOutcome
+}
+
 /**
  * Fetches every stored feed, stores new articles, applies retention, and records
  * the successful fetch time. This unit has no Android UI dependencies: the
@@ -72,10 +81,18 @@ class FeedRefreshService(
         refreshMutex.withLock {
             val feeds = feedRepository.getAll()
             val semaphore = Semaphore(maxConcurrentFetches.coerceAtLeast(1))
-            val outcomes = coroutineScope {
+            val fetchOutcomes = coroutineScope {
                 feeds.map { feed ->
-                    async { semaphore.withPermit { refreshOne(feed) } }
+                    async { semaphore.withPermit { fetchOne(feed) } }
                 }.awaitAll()
+            }
+            // Room commits are deliberately serial and in feed order. Network
+            // completion order must not decide when the observed list changes.
+            val outcomes = feeds.zip(fetchOutcomes).map { (feed, outcome) ->
+                when (outcome) {
+                    is FeedFetchOutcome.Success -> storeOne(feed, outcome)
+                    is FeedFetchOutcome.Failure -> outcome.outcome
+                }
             }
 
             // Cleanup is best-effort: a failed file deletion must not turn a
@@ -101,32 +118,37 @@ class FeedRefreshService(
         }
     }
 
-    private suspend fun refreshOne(feed: Feed): FeedRefreshOutcome = withContext(ioDispatcher) {
-        try {
-            when (val result = fetchFeed(feed.url)) {
-                is FeedFetchResult.Success -> {
-                    val observedAt = clock()
-                    val articles = FeedArticleMapper.map(feed.id, result.items, observedAt)
-                    val stored = articleRepository.storeTracking(
-                        feedId = feed.id,
-                        articles = articles,
-                        chaptersByIdentity = result.chaptersByIdentity,
-                    )
-                    markFetched(feed.id, observedAt)
-                    FeedRefreshOutcome(
-                        newArticleCount = stored.insertedCount,
-                        survivingNewArticleCount = stored.survivingNewIds.size,
-                        failure = null,
-                    )
-                }
-
-                else -> failed(feed, FeedRefreshError.Fetch(result))
-            }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            failed(feed, storageOrUnknown(error))
+    private suspend fun fetchOne(feed: Feed): FeedFetchOutcome = try {
+        when (val result = fetchFeed(feed.url)) {
+            is FeedFetchResult.Success -> FeedFetchOutcome.Success(result, clock())
+            else -> FeedFetchOutcome.Failure(failed(feed, FeedRefreshError.Fetch(result)))
         }
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        FeedFetchOutcome.Failure(failed(feed, storageOrUnknown(error)))
+    }
+
+    private suspend fun storeOne(
+        feed: Feed,
+        fetched: FeedFetchOutcome.Success,
+    ): FeedRefreshOutcome = try {
+        val articles = FeedArticleMapper.map(feed.id, fetched.result.items, fetched.observedAt)
+        val stored = articleRepository.storeTracking(
+            feedId = feed.id,
+            articles = articles,
+            chaptersByIdentity = fetched.result.chaptersByIdentity,
+        )
+        markFetched(feed.id, fetched.observedAt)
+        FeedRefreshOutcome(
+            newArticleCount = stored.insertedCount,
+            survivingNewArticleCount = stored.survivingNewIds.size,
+            failure = null,
+        )
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        failed(feed, storageOrUnknown(error))
     }
 
     private fun failed(feed: Feed, reason: FeedRefreshError) = FeedRefreshOutcome(

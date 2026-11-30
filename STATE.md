@@ -8,17 +8,20 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: refresh dispatcher hygiene. `FeedRefreshService.refreshAll()`
-now wraps its whole body in `withContext(ioDispatcher)`, so manual and launch
-refreshes no longer run retention's file cleanup on Main. Fetch order, best-effort
-cleanup, mutex serialization and cancellation behavior are unchanged; the injected
-dispatcher keeps tests intact. `FeedRefreshServiceTest` (10 tests) and
-`com.kalogsc.feedbil.data.*` unit tests (292 tests total) passed (exit 0). Debug
-APK was installed and launched on SM-S928B
-(`adb-RXGYA03WJ2N-zAwbAR._adb-tls-connect._tcp`) with no fatal logcat entries.
-Cleanup now rethrows cancellation instead of logging it as a failure, and a test
-pins cleanup to the injected dispatcher. Not committed; user will test. The remaining list re-map/re-filter stutter is a
-separate task (Room invalidation, `ArticleListViewModel.kt:63-68, 160-193`).
+Last completed work: manual-refresh jank fix, scope A+B without Paging. Feed
+fetches remain bounded and parallel, while article writes and `markFetched()` are
+serial in feed order under the existing mutex and injected IO dispatcher. Storage
+now diffs audio/image/chapter metadata before writing, preserves retention and
+`StoreResult`, and skips unchanged chapter rewrites. Article mapping and Room-driven
+filtering run off Main with duplicate snapshots suppressed. The Compose list
+memoizes derived data and uses per-article keyed lazy items with sticky date headers;
+date labels still react to local-date and timezone changes. Independent simplify
+and correctness reviews completed; their findings were addressed. The full JVM
+suite passed (886 tests, zero failures), and the debug APK assembled, installed and
+cold-launched on SM-S928B (`192.168.15.2:44453`) with no fatal logcat entries.
+The user confirmed the installed build works perfectly on SM-S928B. Next task: not
+yet selected. Before/after emission and scroll-FPS measurements were not recorded;
+feeds with real changes can still emit N distinct states because per-feed transactions remain.
 
 Previously on 2026-11-30: removed unread-first count retention. `ArticleDao.trimToLimit`
 now keeps the newest `maxArticlesPerFeed` by `publishedAt DESC, id DESC`,

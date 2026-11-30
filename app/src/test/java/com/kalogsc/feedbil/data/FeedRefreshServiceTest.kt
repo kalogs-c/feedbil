@@ -227,6 +227,25 @@ class FeedRefreshServiceTest {
     }
 
     @Test
+    fun `storage follows feed order when fetches finish out of order`() = runBlocking {
+        val slowFirst = feedRepository.add("Slow first", "https://slow.example.com/rss")
+        val fastSecond = feedRepository.add("Fast second", "https://fast.example.com/rss")
+        fetchOutcome = { url ->
+            if (url == slowFirst.url) delay(50)
+            FeedFetchResult.Success(items = listOf(rssItem(link = "$url/post")))
+        }
+
+        service().refreshAll()
+
+        val firstArticleId = articleRepository.getByFeed(slowFirst.id).single().id
+        val secondArticleId = articleRepository.getByFeed(fastSecond.id).single().id
+        assertTrue(
+            "The faster second feed was stored before the first feed",
+            firstArticleId < secondArticleId,
+        )
+    }
+
+    @Test
     fun `overlapping refresh calls are serialized`() = runBlocking {
         feedRepository.add("Example", "https://example.com/rss")
         var calls = 0

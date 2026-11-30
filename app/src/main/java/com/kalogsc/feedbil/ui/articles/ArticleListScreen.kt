@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
@@ -62,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -87,7 +90,6 @@ import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.domain.model.Tag
-import com.kalogsc.feedbil.ui.common.ArticleDateGroup
 import com.kalogsc.feedbil.ui.common.ArticleDateGroupLabel
 import com.kalogsc.feedbil.ui.common.ArticleUnreadCounts
 import com.kalogsc.feedbil.ui.common.countUnreadArticles
@@ -208,7 +210,7 @@ fun ArticleListScreen(
     val hamburgerFocus = remember { FocusRequester() }
     var drawerSessionOpened by remember { mutableStateOf(false) }
     val closeDrawer = { drawerScope.launch { drawerState.close() } }
-    val unreadCounts = countUnreadArticles(state.allArticles)
+    val unreadCounts = remember(state.allArticles) { countUnreadArticles(state.allArticles) }
     LaunchedEffect(drawerState.isOpen) {
         // Track state, not clicks: swipe-opened sessions also need focus back.
         if (drawerState.isOpen) {
@@ -672,15 +674,24 @@ private fun ArticleList(
     now: Instant,
     zoneId: ZoneId,
 ) {
-    val groups = groupArticlesByDate(articles, now, zoneId)
+    val today = now.atZone(zoneId).toLocalDate()
+    val groups = remember(articles, today, zoneId) {
+        groupArticlesByDate(articles, now, zoneId)
+    }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         groups.forEach { group ->
-            stickyHeader(key = "header_${group.date}") {
+            stickyHeader(key = "header_${group.date}", contentType = "date_header") {
                 ArticleDateHeader(label = group.label)
             }
-            item(key = "group_${group.date}") {
-                ArticleGroupCard(
-                    group = group,
+            itemsIndexed(
+                items = group.articles,
+                key = { _, item -> item.article.id },
+                contentType = { _, _ -> "article" },
+            ) { index, item ->
+                ArticleGroupRow(
+                    item = item,
+                    isFirst = index == 0,
+                    isLast = index == group.articles.lastIndex,
                     onOpenArticle = onOpenArticle,
                     zoneId = zoneId,
                 )
@@ -718,28 +729,44 @@ private fun articleDateGroupLabelRes(label: ArticleDateGroupLabel): Int = when (
 }
 
 @Composable
-private fun ArticleGroupCard(
-    group: ArticleDateGroup,
+private fun ArticleGroupRow(
+    item: ArticleListItem,
+    isFirst: Boolean,
+    isLast: Boolean,
     onOpenArticle: (Long) -> Unit,
     zoneId: ZoneId,
 ) {
-    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            group.articles.forEachIndexed { index, item ->
-                ArticleRow(
-                    item = item,
-                    onClick = { onOpenArticle(item.article.id) },
-                    zoneId = zoneId,
-                )
-                if (index < group.articles.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-            }
+    val groupShape = MaterialTheme.shapes.medium
+    val shape = when {
+        isFirst && isLast -> groupShape
+        isFirst -> groupShape.copy(
+            bottomStart = CornerSize(0.dp),
+            bottomEnd = CornerSize(0.dp),
+        )
+        isLast -> groupShape.copy(
+            topStart = CornerSize(0.dp),
+            topEnd = CornerSize(0.dp),
+        )
+        else -> RectangleShape
+    }
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 12.dp)
+            .padding(
+                top = if (isFirst) 4.dp else 0.dp,
+                bottom = if (isLast) 4.dp else 0.dp,
+            )
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        ArticleRow(
+            item = item,
+            onClick = { onOpenArticle(item.article.id) },
+            zoneId = zoneId,
+        )
+        if (!isLast) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }

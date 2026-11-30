@@ -9,8 +9,14 @@ import com.kalogsc.feedbil.data.local.entity.ArticleEntity
 import com.kalogsc.feedbil.data.local.entity.ArticleWithFeedEntity
 import kotlinx.coroutines.flow.Flow
 
-/** Small projection used to attach chapters to stored article ids. */
-data class ArticleIdLinkAndGuid(val id: Long, val link: String?, val guid: String?)
+/** Lightweight stored state used to reconcile feed-provided article metadata. */
+data class ArticleRefreshState(
+    val id: Long,
+    val link: String?,
+    val guid: String?,
+    val audioUrl: String?,
+    val imageUrl: String?,
+)
 
 @Dao
 interface ArticleDao {
@@ -46,12 +52,12 @@ interface ArticleDao {
     suspend fun findById(id: Long): ArticleEntity?
 
     /**
-     * Resolves feed-scoped identity to row ids after the insert batch. Returns
-     * the whole feed instead of an `IN (:links)` list: the incoming batch can be
-     * large enough to hit SQLite's bind-parameter limit.
+     * Loads feed-scoped identity and feed-provided metadata for refresh diffs.
+     * Returns the whole feed instead of an `IN (:links)` list: the incoming
+     * batch can be large enough to hit SQLite's bind-parameter limit.
      */
-    @Query("SELECT id, link, guid FROM articles WHERE feedId = :feedId")
-    suspend fun findIdLinkAndGuidByFeed(feedId: Long): List<ArticleIdLinkAndGuid>
+    @Query("SELECT id, link, guid, audioUrl, imageUrl FROM articles WHERE feedId = :feedId")
+    suspend fun findRefreshStateByFeed(feedId: Long): List<ArticleRefreshState>
 
     /** Cached AI summary, or `null` when the article has none (or is gone). */
     @Query("SELECT summary FROM articles WHERE id = :id")
