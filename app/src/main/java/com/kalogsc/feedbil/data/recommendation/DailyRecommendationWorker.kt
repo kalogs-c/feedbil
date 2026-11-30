@@ -33,55 +33,61 @@ class DailyRecommendationWorker(
         // the switch was turned off; do not spend a full run in that case.
         if (!isEnabled()) return Result.success()
 
-        val retryable = if (!hasNotificationPermission()) {
-            // Delivery cannot post without the permission, so a full ranking
-            // run would only waste on-device inference. Continue the chain at
-            // the normal 08:30 in case the permission is restored by then.
-            false
-        } else {
-            try {
-                when (val result = run()) {
-                    // A Ready whose delivery failed leaves a persisted pending
-                    // row; a same-day retry can recover it before the cut-off.
-                    is DailyRecommendationResult.Ready -> !deliverySucceeded(result)
-                    is DailyRecommendationResult.Skipped -> {
-                        // Skip reasons are kept in the typed result, not in the
-                        // history table; a log line makes them diagnosable.
-                        Log.i(TAG, "Daily recommendation skipped: ${result.reason}")
-                        result.reason.isRetryable
-                    }
-                    is DailyRecommendationResult.Failed -> {
-                        Log.w(TAG, "Daily recommendation failed: ${result.reason}")
-                        true
-                    }
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                Log.w(TAG, "Daily recommendation run failed", error)
-                true
-            }
-        }
+        val retryable = attempt()
+        scheduleSuccessor(retryable)
+        return Result.success()
+    }
 
+    /** Runs once and reports whether a same-day retry could still help. */
+    private suspend fun attempt(): Boolean {
+        if (!hasNotificationPermission()) {
+            // Delivery cannot post (permission revoked or channel blocked), so a
+            // full ranking run would only waste on-device inference. Continue
+            // the chain at the normal 08:30 in case it is restored by then.
+            return false
+        }
+        return try {
+            when (val result = run()) {
+                // A Ready whose delivery failed leaves a persisted pending
+                // row; a same-day retry can recover it before the cut-off.
+                is DailyRecommendationResult.Ready -> !deliverySucceeded(result)
+                is DailyRecommendationResult.Skipped -> {
+                    // Skip reasons are kept in the typed result, not in the
+                    // history table; a log line makes them diagnosable.
+                    Log.i(TAG, "Daily recommendation skipped: ${result.reason}")
+                    result.reason.isRetryable
+                }
+                is DailyRecommendationResult.Failed -> {
+                    Log.w(TAG, "Daily recommendation failed: ${result.reason}")
+                    true
+                }
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            Log.w(TAG, "Daily recommendation run failed", error)
+            true
+        }
+    }
+
+    private fun scheduleSuccessor(retryable: Boolean) {
         // Settings cancels the chain on disable and re-enable replaces it. A
         // stale worker must never append its successor to the new chain.
         val generation = inputData.getLong(DAILY_GENERATION_KEY, NO_GENERATION)
-        if (isEnabled() && !isStopped && generation == scheduleStore.generation()) {
-            try {
-                // Use the time at scheduling, not the start of a long run: a
-                // retry must not be enqueued past the 11:00 cut-off.
-                scheduler.scheduleNext(
-                    NextRunCalculator.millisUntilNextRun(clock(), zoneId, retryable = retryable),
-                    generation,
-                )
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                // A failed enqueue is recoverable by KEEP on the next launch.
-                Log.w(TAG, "Could not schedule the next daily run", error)
-            }
+        if (!isEnabled() || isStopped || generation != scheduleStore.generation()) return
+        try {
+            // Use the time at scheduling, not the start of a long run: a retry
+            // must not be enqueued past the 11:00 cut-off.
+            scheduler.scheduleNext(
+                NextRunCalculator.millisUntilNextRun(clock(), zoneId, retryable = retryable),
+                generation,
+            )
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            // A failed enqueue is recoverable by KEEP on the next launch.
+            Log.w(TAG, "Could not schedule the next daily run", error)
         }
-        return Result.success()
     }
 
     private suspend fun deliverySucceeded(result: DailyRecommendationResult.Ready): Boolean =

@@ -7,7 +7,6 @@ import com.kalogsc.feedbil.ai.ExplanationResult
 import com.kalogsc.feedbil.ai.ExplanationSkipReason
 import com.kalogsc.feedbil.ai.RecommendationExplanation
 import com.kalogsc.feedbil.ai.RecommendationPromptBuilder
-import com.kalogsc.feedbil.ai.SummaryResult
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleEmbedding
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
@@ -25,7 +24,7 @@ import com.kalogsc.feedbil.domain.recommendation.RecommendationRanker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -83,27 +82,33 @@ class DailyRecommendationService(
         // notification was posted. Returning it again is idempotent because no
         // new ranking or record happens here.
         val existing = recommendations()
-        val pending = existing.firstOrNull {
-            it.deliveredAt == null && it.openedAt == null &&
-                !it.explanation.isNullOrBlank() && isSameDay(it.selectedAt, localDate)
+        val pending = existing.firstNotNullOfOrNull { row ->
+            row.explanation
+                ?.takeIf {
+                    row.deliveredAt == null && row.openedAt == null &&
+                        it.isNotBlank() && isSameDay(row.selectedAt, localDate)
+                }
+                ?.let { body -> row to body }
         }
         if (pending != null) {
-            val body = pending.explanation
-            if (!body.isNullOrBlank()) {
-                dayStore.mark(dateKey, DailyRunState.DONE)
-                return DailyRecommendationResult.Ready(
-                    articleId = pending.articleId,
-                    body = body,
-                    score = pending.score ?: 0.0,
-                )
-            }
+            val (row, body) = pending
+            dayStore.mark(dateKey, DailyRunState.DONE)
+            return DailyRecommendationResult.Ready(
+                articleId = row.articleId,
+                body = body,
+                score = row.score ?: 0.0,
+            )
         }
 
         when (dayStore.stateFor(dateKey)) {
-            DailyRunState.DONE -> return DailyRecommendationResult.Skipped(
+            DailyRunState.DONE -> return skip(
+                dateKey,
+                now,
                 DailySkipReason.ALREADY_PROCESSED_TODAY,
             )
-            DailyRunState.CLOSED -> return DailyRecommendationResult.Skipped(
+            DailyRunState.CLOSED -> return skip(
+                dateKey,
+                now,
                 DailySkipReason.DAY_WINDOW_CLOSED,
             )
             DailyRunState.NONE, DailyRunState.RETRYABLE -> Unit
@@ -111,17 +116,13 @@ class DailyRecommendationService(
 
         if (!canRetry(now)) {
             dayStore.mark(dateKey, DailyRunState.CLOSED)
-            return DailyRecommendationResult.Skipped(DailySkipReason.DAY_WINDOW_CLOSED)
+            return skip(dateKey, now, DailySkipReason.DAY_WINDOW_CLOSED)
         }
 
         refreshBestEffort()
 
-        when (ensureEmbeddings()) {
-            is EmbeddingCacheResult.Failed ->
-                return finish(dateKey, now, DailyRecommendationResult.Failed(
-                    DailyFailureReason.EMBEDDING_FAILED,
-                ))
-            else -> Unit
+        if (ensureEmbeddings() is EmbeddingCacheResult.Failed) {
+            return fail(dateKey, now, DailyFailureReason.EMBEDDING_FAILED)
         }
 
         val allArticles = articles()
@@ -145,28 +146,20 @@ class DailyRecommendationService(
         )
         val selected = when (ranking) {
             is RankingResult.Skipped ->
-                return finish(dateKey, now, DailyRecommendationResult.Skipped(
-                    DailySkipReason.from(ranking.reason),
-                ))
+                return skip(dateKey, now, DailySkipReason.from(ranking.reason))
             is RankingResult.Selected -> ranking
         }
 
         val selectedArticle = article(selected.articleId)
-            ?: return finish(dateKey, now, DailyRecommendationResult.Skipped(
-                DailySkipReason.ARTICLE_UNAVAILABLE,
-            ))
+            ?: return skip(dateKey, now, DailySkipReason.ARTICLE_UNAVAILABLE)
         if (selectedArticle.isRead) {
-            return finish(dateKey, now, DailyRecommendationResult.Skipped(
-                DailySkipReason.ARTICLE_ALREADY_READ,
-            ))
+            return skip(dateKey, now, DailySkipReason.ARTICLE_ALREADY_READ)
         }
 
         // D10: a typed skip, never a silent large download or an aggressive
         // retry for an absent summary model.
         if (!hasSummaryModel()) {
-            return finish(dateKey, now, DailyRecommendationResult.Skipped(
-                DailySkipReason.SUMMARY_MODEL_UNAVAILABLE,
-            ))
+            return skip(dateKey, now, DailySkipReason.SUMMARY_MODEL_UNAVAILABLE)
         }
 
         val prompt = RecommendationPromptBuilder.build(
@@ -179,23 +172,16 @@ class DailyRecommendationService(
                 feedNames = feedNames(),
                 limit = RecommendationPromptBuilder.MAX_INTEREST_ITEMS,
             ),
-        ) ?: return finish(dateKey, now, DailyRecommendationResult.Skipped(
-            DailySkipReason.NO_PROMPT_CONTENT,
-        ))
+        ) ?: return skip(dateKey, now, DailySkipReason.NO_PROMPT_CONTENT)
 
-        var mapped: ExplanationResult? = null
-        summarizer.summarize(prompt).collect { result ->
-            if (result !is SummaryResult.InProgress) {
-                mapped = RecommendationExplanation.from(result)
-            }
-        }
-        val explanation = when (val result = mapped) {
+        val explanation = when (
+            val result = summarizer.summarize(prompt).lastOrNull()
+                ?.let(RecommendationExplanation::from)
+        ) {
             is ExplanationResult.Ready -> result
             is ExplanationResult.Skipped ->
                 return finish(dateKey, now, mapExplanation(result.reason))
-            null -> return finish(dateKey, now, DailyRecommendationResult.Skipped(
-                DailySkipReason.NO_EXPLANATION,
-            ))
+            null -> return skip(dateKey, now, DailySkipReason.NO_EXPLANATION)
         }
 
         // Persist before returning Ready so a process death before delivery is
@@ -244,6 +230,18 @@ class DailyRecommendationService(
         )
         return result
     }
+
+    private fun skip(
+        dateKey: String,
+        now: Long,
+        reason: DailySkipReason,
+    ): DailyRecommendationResult = finish(dateKey, now, DailyRecommendationResult.Skipped(reason))
+
+    private fun fail(
+        dateKey: String,
+        now: Long,
+        reason: DailyFailureReason,
+    ): DailyRecommendationResult = finish(dateKey, now, DailyRecommendationResult.Failed(reason))
 
     private fun mapExplanation(reason: ExplanationSkipReason): DailyRecommendationResult =
         when (reason) {
