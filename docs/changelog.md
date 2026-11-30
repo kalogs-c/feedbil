@@ -957,3 +957,18 @@ logo icon instead of the download arrow, and its generated explanation is shown
 with BigTextStyle so the full text is available when expanded. Robolectric
 asserts the icon and big-text extra; the suite passes and the notification was
 re-posted on SM-S928B for a visual check. Not committed.
+
+### Post-MVP - Daily-recommendation review fixes (2026-11-30)
+
+Notification posting now uses a shared helper: before Android 13 it reads the
+app-level notification switch instead of the nonexistent runtime permission, so
+the opt-in works on API 26–32. Delivery also skips when the dedicated channel is
+disabled, avoiding wasted inference. The 08:30 chain persists its absolute
+target and no longer replaces a due or running request after a DST or zone
+change; only a future request is re-targeted, and only on a zone-id change. The
+prompt and body word budgets share one constant, a lowercase "Pode interessar"
+prefix is normalized, and a behavior-neutral pass split the worker and collapsed
+repeated service branches. New tests cover the permission helper, blocked
+channel, schedule target and prefix normalization. The full JVM suite (905 tests)
+passes; both APKs assemble; the debug APK cold-launched on SM-S928B. Not
+committed.

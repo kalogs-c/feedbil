@@ -376,9 +376,11 @@ issues only; it is not a roadmap. Update it as milestones complete.
 
 - Daily recommendations are opt-in from Settings. A denial of
   `POST_NOTIFICATIONS` leaves the feature off and is never re-prompted; the user
-  must grant the permission in system settings before turning it back on. If
-  the permission is revoked later, the Settings switch can still read
-  "Ativada" while delivery silently skips. The
+  must grant the permission in system settings before turning it back on. Before
+  Android 13 the permission does not exist, so the app-level notification switch
+  is used instead. If the permission is revoked, app notifications are turned
+  off, or the "Recomendação diária" channel is disabled, the run skips inference
+  and posts nothing; the Settings switch can still read "Ativada". The
   embedding model (~165 MB) is downloaded only after enablement; the deferred
   user-provided file fallback means an unavailable anonymous download leaves
   ranking with no vectors. Embedding input is capped at 320 characters (prefix
@@ -395,6 +397,7 @@ issues only; it is not a roadmap. Update it as milestones complete.
   gap loses the notification rather than allowing a repeat on a later day; a
   refused post clears the mark for a same-day retry. Skip reasons are typed
   results and log lines, not stored rows.
-  A timezone or DST change takes effect on the next launch, when the chain is
-  recomputed. Cold/warm/background notification taps, the back stack, TalkBack
+  A timezone-id change takes effect on the next launch, when the chain is
+  re-targeted; a DST offset change leaves the already-correct absolute target
+  alone. Cold/warm/background notification taps, the back stack, TalkBack
   and actual 08:30 delivery under Doze still need a device check.

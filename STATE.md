@@ -8,7 +8,28 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: rapid back/hamburger hardening with Feeder-style responsiveness.
+Last completed work: daily-recommendation review fixes. Notification posting now
+goes through one helper: before Android 13 it reads the app-level notification
+switch instead of the nonexistent runtime permission, so the opt-in works on API
+26–32. Delivery also treats a disabled "Recomendação diária" channel as blocked
+and skips inference. The 08:30 chain now persists its absolute target; app start
+keeps a due or running request instead of replacing and cancelling it, and only
+re-targets a future request after a zone-id change (a DST offset change no longer
+moves it). The prompt's 28-word budget is one constant shared with the 30-word
+body cap, and a lowercase "Pode interessar" prefix is normalized. A separate
+behavior-neutral pass split the worker and collapsed repeated service branches.
+The full JVM suite passes (905 tests, zero failures), both APKs assemble, and the
+debug APK cold-launched on SM-S928B (`adb-RXGYA03WJ2N-zAwbAR._adb-tls-connect._tcp`,
+634 ms) with an empty crash buffer. Not committed; the user will re-test. The next
+task is unchanged below.
+
+Previously: presentation-only tweak to the `ic_stat_feedbil` status-bar
+icon. The "f" and "b" now share a baseline and are centered in the 24×24 viewport;
+the "b" bowl was moved down onto the baseline so it reads as a lowercase "b"
+instead of a ring around the middle of the stem. Only XML well-formedness was
+checked; no build or device render was run.
+
+Previously: rapid back/hamburger hardening with Feeder-style responsiveness.
 User back and save-completion pops now run through the destination-scoped
 `dropUnlessResumed` guard and `popBackStackAboveRoot()`, so a stale event cannot
 empty the NavHost. The hamburger responds immediately during navigation
@@ -238,8 +259,19 @@ for the date-only trim change yet; user is testing it on device first.
 - D13 is approved and recorded: stale undelivered selections are deleted at
   startup; delivery marks before posting to protect posted rows, and skip
   reasons stay typed results and log lines, not stored rows.
-- A timezone/DST change while the app is running takes effect at the next launch;
-  runtime recomputation was deferred and is recorded in `LIMITATIONS.md`.
+- The embedding cache still embeds the newest uncached articles first, up to 10
+  per run. With more than 10 new eligible articles a day, older unread articles
+  may never get a vector before retention removes them. A fairer distribution was
+  reviewed and deferred: it would spend the same fixed budget, could starve
+  today's fresh candidates, and changes a Step 5 parameter; revisit with device
+  data or a deliberate throughput decision.
+- Deterministic skips (`ALL_READ`, `NO_CANDIDATES`, `BELOW_THRESHOLD`) are
+  retryable, so a quiet morning can run the refresh and cache pass up to six
+  times before 11:00. D11 approved that wording; narrow it only if battery or
+  network testing shows a problem.
+- A timezone-id change while the app is running takes effect at the next launch;
+  runtime recomputation was deferred and is recorded in `LIMITATIONS.md`. A DST
+  offset change does not move the stored absolute target.
 - Trade-off to revisit: a pending selection from a previous local day is not
   delivered late; it stays until the next startup cleanup, when its article
   becomes eligible again.
@@ -279,16 +311,19 @@ for the date-only trim change yet; user is testing it on device first.
 - Daily recommendation settings: row and summary, on/off switch, one-time
   rationale (allow and dismiss), permission grant/denial and no re-prompt after
   denial, embedding download start, later manual permission grant, TalkBack and
-  large font scaling.
+  large font scaling. On an API 26–32 device, enabling must not request the
+  nonexistent runtime permission.
 - Daily recommendation notification: channel sound, localized title/body,
   cold/warm/background taps, back-stack behavior, repeat tap, and TalkBack. A
   fresh first run before 11:00 is needed because of D11; after that, use the
-  pending-recovery path.
+  pending-recovery path. Disable the "Recomendação diária" channel and confirm
+  the next run produces no notification and skips inference.
 - Daily recommendation schedule: enabling starts the 08:30 chain, disabling
   cancels it, repeated app launches leave exactly one pending chain, actual
   delivery timing near 08:30, a same-day retry after a transient failure before
   11:00, no second notification on a successful day, and behavior after Doze,
-  reboot and force-stop. Timezone/DST changes should recompute the next 08:30.
+  reboot and force-stop. A zone-id change before 08:30 should re-target the
+  chain; a zone change after the target must not cancel that day's run.
 
 ## Not needed for most tasks
 

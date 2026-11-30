@@ -1,6 +1,7 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Steps 1–11 completed 2026-11-30.
+Post-completion review fixes are recorded in `docs/changelog.md`.
 D1–D13 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
@@ -273,7 +274,8 @@ JVM tests.
   targets the next local 08:30, resolving DST gaps and overlaps deterministically.
   App start enqueues uniquely named one-time work with `KEEP`, except when the
   persisted zone or DST offset changed (then `REPLACE`); re-enabling always uses
-  `REPLACE`. The worker uses `APPEND` for its successor (`KEEP` would drop it
+  `REPLACE`. (Superseded 2026-11-30: the chain now stores its absolute target and
+  never replaces a due or running request; see `docs/changelog.md`.) The worker uses `APPEND` for its successor (`KEEP` would drop it
   while the worker is still running); a generation token in the work input
   prevents a cancelled worker from appending to a replaced chain. It skips work
   when disabled or when the
@@ -323,10 +325,10 @@ JVM tests.
 | Summary LLM missing/failed/empty output | Skip; no notification, no silent large download, no fabricated text. |
 | User denied notification permission | Do not schedule/post; keep the feature disabled without repeated prompts. |
 | Offline at 08:30 | Best-effort refresh fails; use stored articles and continue. |
-| WorkManager delayed (Doze/battery) | Deliver later that day if still valid; never deliver two recommendations for the same day. |
+| WorkManager delayed (Doze/battery) | Deliver later the same morning if still valid and before 11:00; after that the day is skipped. Never deliver two recommendations for the same local day. |
 | Notification tapped twice / app already open | Navigate once to the same article; do not stack duplicate destinations. |
-| Timezone or DST change | Recompute the next local 08:30; enforce at most one recommendation per local calendar day. |
-| Process death mid-run | Persist selection before notification and use a stable notification id; a pending delivery is completed on retry, with no duplicate notification. |
+| Timezone or DST change | A zone-id change re-targets the next local 08:30 on the next app start without cancelling a due or running attempt; a DST offset change leaves the absolute target in place. Enforce at most one recommendation per local calendar day. |
+| Process death mid-run | Persist selection before notification and use a stable notification id; a pending delivery is completed on retry, with no duplicate notification. A crash after the delivery mark but before the post loses that day's notification by design (D13). |
 
 ### Testing and documentation for this feature
 
