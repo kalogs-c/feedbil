@@ -4,6 +4,8 @@ import com.kalogsc.feedbil.data.ArticleEmbeddingRepository
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleEmbedding
 import com.kalogsc.feedbil.domain.model.VectorCodec
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Typed outcome of one bounded cache-filling pass. */
 sealed interface EmbeddingCacheResult {
@@ -16,7 +18,8 @@ sealed interface EmbeddingCacheResult {
  * Fills missing or stale article vectors. Candidate selection and persistence
  * are pure except for the injected repository and embedder; no Android or
  * notification side effects live here. A changed model id or dimension makes
- * existing rows stale, and only up to [maxPerRun] vectors are computed per run.
+ * existing rows stale, and only up to [limit] vectors (or [maxPerRun] when the
+ * caller omits it) are computed per pass.
  */
 class EmbeddingCacheService(
     private val articles: suspend () -> List<Article>,
@@ -32,7 +35,16 @@ class EmbeddingCacheService(
         require(dimension > 0) { "dimension must be positive" }
     }
 
-    suspend fun ensureEmbeddings(): EmbeddingCacheResult {
+    private val runMutex = Mutex()
+
+    suspend fun ensureEmbeddings(limit: Int = maxPerRun): EmbeddingCacheResult {
+        require(limit > 0) { "limit must be positive" }
+        // The daily run and the search backfill share this service. Without the
+        // lock they can select the same pending articles and embed them twice.
+        return runMutex.withLock { fill(limit) }
+    }
+
+    private suspend fun fill(limit: Int): EmbeddingCacheResult {
         cache.deleteStale(modelId, dimension)
         val cached = cache.valid(modelId, dimension).associateBy { it.articleId }
         val pending = mutableListOf<Pair<Long, String>>()
@@ -40,7 +52,7 @@ class EmbeddingCacheService(
             if (article.id in cached) continue
             val text = EmbeddingTextBuilder.prepare(article) ?: continue
             pending += article.id to text
-            if (pending.size >= maxPerRun) break
+            if (pending.size >= limit) break
         }
         if (pending.isEmpty()) return EmbeddingCacheResult.Skipped
 
