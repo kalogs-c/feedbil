@@ -1,6 +1,7 @@
 package com.kalogsc.feedbil.ui.articles
 
 import androidx.annotation.StringRes
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -28,6 +29,7 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
+import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.data.FeedRefreshError
 import com.kalogsc.feedbil.data.FeedRefreshFailure
 import com.kalogsc.feedbil.data.remote.FeedFetchResult
@@ -135,11 +138,18 @@ fun ArticleListRoute(
     onOpenSettings: () -> Unit,
     onAddFeed: () -> Unit,
     onOpenArticle: (Long) -> Unit,
+    embeddingState: ModelState = ModelState.NotDownloaded,
+    showSearchModelPrompt: Boolean = true,
+    onDownloadSearchModel: () -> Unit = {},
+    onCancelSearchModelDownload: () -> Unit = {},
+    onDismissSearchModelPrompt: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     ArticleListScreen(
         state = state,
+        embeddingState = embeddingState,
+        showSearchModelPrompt = showSearchModelPrompt,
         onRefresh = viewModel::refresh,
         onDismissFailure = viewModel::dismissRefreshFailure,
         onRetryLoad = viewModel::retryLoad,
@@ -153,6 +163,12 @@ fun ArticleListRoute(
         onToggleTagsExpanded = viewModel::toggleTagsExpanded,
         onToggleTag = viewModel::toggleTag,
         onToggleUnread = viewModel::toggleUnread,
+        onOpenSearch = viewModel::openSearch,
+        onCloseSearch = viewModel::closeSearch,
+        onSearchQueryChange = viewModel::updateSearchQuery,
+        onDownloadSearchModel = onDownloadSearchModel,
+        onCancelSearchModelDownload = onCancelSearchModelDownload,
+        onDismissSearchModelPrompt = onDismissSearchModelPrompt,
     )
 }
 
@@ -173,6 +189,14 @@ fun ArticleListScreen(
     onToggleTagsExpanded: () -> Unit = {},
     onToggleTag: (Long) -> Unit = {},
     onToggleUnread: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onCloseSearch: () -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
+    embeddingState: ModelState = ModelState.NotDownloaded,
+    showSearchModelPrompt: Boolean = true,
+    onDownloadSearchModel: () -> Unit = {},
+    onCancelSearchModelDownload: () -> Unit = {},
+    onDismissSearchModelPrompt: () -> Unit = {},
     modifier: Modifier = Modifier,
     now: Instant = Instant.now(),
     zoneId: ZoneId = ZoneId.systemDefault(),
@@ -227,6 +251,11 @@ fun ArticleListScreen(
     val hamburgerFocus = remember { FocusRequester() }
     var drawerSessionOpened by remember { mutableStateOf(false) }
     var openDrawerJob by remember { mutableStateOf<Job?>(null) }
+    val searchActive = state.search.isActive
+
+    BackHandler(enabled = searchActive) {
+        onCloseSearch()
+    }
     val closeDrawer = { drawerScope.launch { drawerState.close() } }
     // Keep the hamburger responsive during navigation transitions while the job
     // and drawer state checks still prevent competing open animations.
@@ -255,6 +284,7 @@ fun ArticleListScreen(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = !searchActive,
         drawerContent = {
             FilterDrawer(
                 drawerState = drawerState,
@@ -275,65 +305,79 @@ fun ArticleListScreen(
         Scaffold(
             modifier = modifier,
             topBar = {
-                TopAppBar(
-                    navigationIcon = {
-                        IconButton(
-                            onClick = openDrawer,
-                            modifier = Modifier.focusRequester(hamburgerFocus),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Menu,
-                                contentDescription = stringResource(R.string.action_filter_by_feed),
+                if (searchActive) {
+                    ArticleSearchTopBar(
+                        query = state.search.query,
+                        onQueryChange = onSearchQueryChange,
+                        onClose = onCloseSearch,
+                    )
+                } else {
+                    TopAppBar(
+                        navigationIcon = {
+                            IconButton(
+                                onClick = openDrawer,
+                                modifier = Modifier.focusRequester(hamburgerFocus),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Menu,
+                                    contentDescription = stringResource(R.string.action_filter_by_feed),
+                                )
+                            }
+                        },
+                        title = { Text(stringResource(R.string.app_name)) },
+                        actions = {
+                            IconButton(onClick = onOpenSearch) {
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = stringResource(R.string.action_search),
+                                )
+                            }
+                            val tagFilterStateLabel = stringResource(
+                                if (state.tagsExpanded) {
+                                    R.string.tag_filter_expanded
+                                } else {
+                                    R.string.tag_filter_collapsed
+                                },
                             )
-                        }
-                    },
-                    title = { Text(stringResource(R.string.app_name)) },
-                    actions = {
-                        val tagFilterStateLabel = stringResource(
-                            if (state.tagsExpanded) {
-                                R.string.tag_filter_expanded
-                            } else {
-                                R.string.tag_filter_collapsed
-                            },
-                        )
-                        IconButton(
-                            onClick = onToggleTagsExpanded,
-                            modifier = Modifier.semantics {
-                                stateDescription = tagFilterStateLabel
-                            },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_filter),
-                                contentDescription = stringResource(R.string.action_filter_by_tags),
+                            IconButton(
+                                onClick = onToggleTagsExpanded,
+                                modifier = Modifier.semantics {
+                                    stateDescription = tagFilterStateLabel
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_filter),
+                                    contentDescription = stringResource(R.string.action_filter_by_tags),
+                                )
+                            }
+                            TopBarOverflowMenu(
+                                items = listOf(
+                                    TopBarMenuItem(
+                                        labelRes = R.string.action_refresh,
+                                        iconRes = R.drawable.ic_refresh,
+                                        onClick = onRefresh,
+                                        enabled = !state.isRefreshing,
+                                    ),
+                                    TopBarMenuItem(
+                                        labelRes = R.string.action_open_feeds,
+                                        iconRes = R.drawable.ic_rss_feed,
+                                        onClick = onOpenFeeds,
+                                    ),
+                                    TopBarMenuItem(
+                                        labelRes = R.string.action_open_tags,
+                                        iconRes = R.drawable.ic_tag,
+                                        onClick = onOpenTags,
+                                    ),
+                                    TopBarMenuItem(
+                                        labelRes = R.string.settings_title,
+                                        iconRes = R.drawable.ic_settings,
+                                        onClick = onOpenSettings,
+                                    ),
+                                ),
                             )
-                        }
-                        TopBarOverflowMenu(
-                            items = listOf(
-                                TopBarMenuItem(
-                                    labelRes = R.string.action_refresh,
-                                    iconRes = R.drawable.ic_refresh,
-                                    onClick = onRefresh,
-                                    enabled = !state.isRefreshing,
-                                ),
-                                TopBarMenuItem(
-                                    labelRes = R.string.action_open_feeds,
-                                    iconRes = R.drawable.ic_rss_feed,
-                                    onClick = onOpenFeeds,
-                                ),
-                                TopBarMenuItem(
-                                    labelRes = R.string.action_open_tags,
-                                    iconRes = R.drawable.ic_tag,
-                                    onClick = onOpenTags,
-                                ),
-                                TopBarMenuItem(
-                                    labelRes = R.string.settings_title,
-                                    iconRes = R.drawable.ic_settings,
-                                    onClick = onOpenSettings,
-                                ),
-                            ),
-                        )
-                    },
-                )
+                        },
+                    )
+                }
             },
         ) { innerPadding ->
             Column(
@@ -342,85 +386,99 @@ fun ArticleListScreen(
                     .fillMaxSize()
                     .testTag("article_list_content"),
             ) {
-                if (state.isRefreshing && state.articles.isNotEmpty()) {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentDescription = refreshingLabel },
+                if (searchActive) {
+                    ArticleSearchContent(
+                        state = state.search,
+                        embeddingState = embeddingState,
+                        showModelPrompt = showSearchModelPrompt,
+                        onDownloadModel = onDownloadSearchModel,
+                        onCancelModelDownload = onCancelSearchModelDownload,
+                        onDismissModelPrompt = onDismissSearchModelPrompt,
+                        onOpenArticle = onOpenArticle,
+                        zoneId = zoneId,
                     )
-                }
-                AnimatedVisibility(
-                    visible = state.tagsExpanded,
-                    enter = expandVertically(),
-                    exit = shrinkVertically(),
-                ) {
-                    TagFilterPanel(
-                        tags = state.tags,
-                        activeFilter = activeFilter,
-                        onToggleTag = onToggleTag,
-                        onToggleUnread = onToggleUnread,
-                    )
-                }
-                activeFilterLabel?.let { label ->
-                    ActiveFilterBanner(label = label, onShowAll = onClearFilter)
-                }
-                failureMessage?.let { message ->
-                    FailureBanner(
-                        message = message,
-                        hasDetails = state.failures.isNotEmpty(),
-                        onDetails = { showFailureDetails = true },
-                        onDismiss = onDismissFailure,
-                    )
-                }
-
-                when {
-                    state.isLoading -> LoadingState(stringResource(R.string.articles_loading))
-                    state.loadFailed -> ErrorState(onRetry = onRetryLoad)
-                    !state.hasFeeds -> EmptyState(
-                        title = stringResource(R.string.feed_list_empty_title),
-                        description = stringResource(R.string.feed_list_empty_description),
-                        actionLabel = stringResource(R.string.action_add_feed),
-                        onAction = onAddFeed,
-                    )
-
-                    state.articles.isEmpty() && state.isRefreshing ->
-                        LoadingState(stringResource(R.string.articles_refreshing))
-
-                    state.articles.isEmpty() && failureMessage != null -> ErrorState(onRetry = onRefresh)
-
-                    state.articles.isEmpty() -> {
-                        val content = filterEmptyContent(activeFilter)
-                        if (content != null) {
-                            FilterEmptyState(
-                                title = stringResource(content.title),
-                                description = stringResource(content.description),
-                                actionTag = content.actionTag,
-                                onShowAll = onClearFilter,
-                            )
-                        } else {
-                            EmptyState(
-                                title = stringResource(R.string.articles_empty_title),
-                                description = stringResource(R.string.articles_empty_description),
-                                actionLabel = stringResource(R.string.action_refresh),
-                                onAction = onRefresh,
-                            )
-                        }
+                } else {
+                    if (state.isRefreshing && state.articles.isNotEmpty()) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = refreshingLabel },
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = state.tagsExpanded,
+                        enter = expandVertically(),
+                        exit = shrinkVertically(),
+                    ) {
+                        TagFilterPanel(
+                            tags = state.tags,
+                            activeFilter = activeFilter,
+                            onToggleTag = onToggleTag,
+                            onToggleUnread = onToggleUnread,
+                        )
+                    }
+                    activeFilterLabel?.let { label ->
+                        ActiveFilterBanner(label = label, onShowAll = onClearFilter)
+                    }
+                    failureMessage?.let { message ->
+                        FailureBanner(
+                            message = message,
+                            hasDetails = state.failures.isNotEmpty(),
+                            onDetails = { showFailureDetails = true },
+                            onDismiss = onDismissFailure,
+                        )
                     }
 
-                    else -> PullToRefreshBox(
-                        state = pullRefreshState,
-                        isRefreshing = state.isRefreshing,
-                        onRefresh = onRefresh,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("article_pull_refresh"),
-                    ) {
-                        ArticleList(
-                            articles = state.articles,
-                            onOpenArticle = onOpenArticle,
-                            now = now,
-                            zoneId = zoneId,
+                    when {
+                        state.isLoading -> LoadingState(stringResource(R.string.articles_loading))
+                        state.loadFailed -> ErrorState(onRetry = onRetryLoad)
+                        !state.hasFeeds -> EmptyState(
+                            title = stringResource(R.string.feed_list_empty_title),
+                            description = stringResource(R.string.feed_list_empty_description),
+                            actionLabel = stringResource(R.string.action_add_feed),
+                            onAction = onAddFeed,
                         )
+
+                        state.articles.isEmpty() && state.isRefreshing ->
+                            LoadingState(stringResource(R.string.articles_refreshing))
+
+                        state.articles.isEmpty() && failureMessage != null ->
+                            ErrorState(onRetry = onRefresh)
+
+                        state.articles.isEmpty() -> {
+                            val content = filterEmptyContent(activeFilter)
+                            if (content != null) {
+                                FilterEmptyState(
+                                    title = stringResource(content.title),
+                                    description = stringResource(content.description),
+                                    actionTag = content.actionTag,
+                                    onShowAll = onClearFilter,
+                                )
+                            } else {
+                                EmptyState(
+                                    title = stringResource(R.string.articles_empty_title),
+                                    description = stringResource(R.string.articles_empty_description),
+                                    actionLabel = stringResource(R.string.action_refresh),
+                                    onAction = onRefresh,
+                                )
+                            }
+                        }
+
+                        else -> PullToRefreshBox(
+                            state = pullRefreshState,
+                            isRefreshing = state.isRefreshing,
+                            onRefresh = onRefresh,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("article_pull_refresh"),
+                        ) {
+                            ArticleList(
+                                articles = state.articles,
+                                onOpenArticle = onOpenArticle,
+                                now = now,
+                                zoneId = zoneId,
+                            )
+                        }
                     }
                 }
             }
@@ -761,7 +819,7 @@ private fun articleDateGroupLabelRes(label: ArticleDateGroupLabel): Int = when (
 }
 
 @Composable
-private fun ArticleGroupRow(
+internal fun ArticleGroupRow(
     item: ArticleListItem,
     isFirst: Boolean,
     isLast: Boolean,

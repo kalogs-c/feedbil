@@ -160,6 +160,24 @@
     <string name="action_close">Fechar</string>
     <string name="action_understood">Entendi</string>
 
+    <!-- Search -->
+    <string name="action_search">Pesquisar</string>
+    <string name="action_close_search">Fechar pesquisa</string>
+    <string name="action_clear_search">Limpar pesquisa</string>
+    <string name="search_field_label">Campo de pesquisa</string>
+    <string name="search_placeholder">Pesquisar artigos</string>
+    <string name="search_semantic_loading">Buscando por significado…</string>
+    <string name="search_start_title">Pesquise seus artigos</string>
+    <string name="search_start_description">Busque por palavras do título ou do resumo. A busca por significado começa quando você para de digitar.</string>
+    <string name="search_empty_title">Nenhum artigo encontrado</string>
+    <string name="search_empty_description">Tente outras palavras ou um termo mais curto.</string>
+    <string name="search_model_title">Busca por significado</string>
+    <string name="search_model_description">Baixe o modelo local de embeddings (cerca de 165 MB) para encontrar artigos relacionados mesmo sem as palavras exatas. O texto é processado apenas no aparelho.</string>
+    <string name="search_model_failed">O download anterior não terminou. Tente novamente.</string>
+    <string name="search_model_download">Baixar modelo</string>
+    <string name="search_model_retry">Tentar novamente</string>
+    <string name="search_model_not_now">Agora não</string>
+
     <!-- Article date group headers -->
     <string name="date_group_today">Hoje</string>
     <string name="date_group_yesterday">Ontem</string>

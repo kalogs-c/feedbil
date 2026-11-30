@@ -3,6 +3,7 @@ package com.kalogsc.feedbil
 import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
+import com.kalogsc.feedbil.ai.ArticleSemanticSearch
 import com.kalogsc.feedbil.ai.EmbeddingCacheService
 import com.kalogsc.feedbil.ai.LiteRtArticleEmbedder
 import com.kalogsc.feedbil.ai.LiteRtArticleSummarizer
@@ -10,6 +11,8 @@ import com.kalogsc.feedbil.ai.ModelFileImporter
 import com.kalogsc.feedbil.ai.ModelIdentity
 import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.ModelSpec
+import com.kalogsc.feedbil.ai.SearchIndexCoordinator
+import com.kalogsc.feedbil.ai.SemanticSearcher
 import com.kalogsc.feedbil.ai.contentDisplayName
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.data.ArticleEmbeddingRepository
@@ -26,6 +29,8 @@ import com.kalogsc.feedbil.data.FeedRepository
 import com.kalogsc.feedbil.data.RetentionPreferences
 import com.kalogsc.feedbil.data.RetentionSettingsStore
 import com.kalogsc.feedbil.data.RecommendationRepository
+import com.kalogsc.feedbil.data.SearchModelPromptPreferences
+import com.kalogsc.feedbil.data.SearchModelPromptStore
 import com.kalogsc.feedbil.data.TagRepository
 import com.kalogsc.feedbil.data.canPostNotifications
 import com.kalogsc.feedbil.data.download.BackgroundFileDownloader
@@ -225,6 +230,24 @@ class AppContainer(
         embedder = articleEmbedder,
         clock = clock,
     )
+
+    /** Query-side semantic retrieval over the same cached vectors. */
+    val semanticSearcher: SemanticSearcher = ArticleSemanticSearch(
+        embeddings = articleEmbeddingRepository,
+        embedder = articleEmbedder,
+    )
+
+    /**
+     * Bounded backfill for search. It reuses the daily cache service with a
+     * larger per-batch limit and stops after a few batches per call.
+     */
+    val searchIndexCoordinator = SearchIndexCoordinator(
+        fillBatch = { limit -> embeddingCacheService.ensureEmbeddings(limit) },
+        modelAvailable = modelManager::isEmbeddingAvailable,
+    )
+
+    val searchModelPromptStore: SearchModelPromptStore =
+        SearchModelPromptPreferences(context.applicationContext)
 
     val dailyRecommendationDayStore = DailyRecommendationPreferences(context.applicationContext)
 

@@ -2,6 +2,8 @@ package com.kalogsc.feedbil.ui.articles
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kalogsc.feedbil.ai.SemanticSearchResult
+import com.kalogsc.feedbil.ai.SemanticSearcher
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
 import com.kalogsc.feedbil.data.FeedRefreshFailure
@@ -12,9 +14,13 @@ import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.domain.model.Tag
+import com.kalogsc.feedbil.domain.search.ArticleSearchIndex
+import com.kalogsc.feedbil.domain.search.ArticleTextSearch
+import com.kalogsc.feedbil.domain.search.HybridSearchRanker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +32,15 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** Search is a mode of the article list; the active filter is left untouched. */
+data class ArticleSearchUiState(
+    val isActive: Boolean = false,
+    val query: String = "",
+    val results: List<ArticleListItem> = emptyList(),
+    /** True while the debounced semantic pass is running. */
+    val isSemanticLoading: Boolean = false,
+)
 
 data class ArticleListUiState(
     val isLoading: Boolean = true,
@@ -44,6 +59,7 @@ data class ArticleListUiState(
     val isRefreshing: Boolean = false,
     val failures: List<FeedRefreshFailure> = emptyList(),
     val refreshFailed: Boolean = false,
+    val search: ArticleSearchUiState = ArticleSearchUiState(),
 ) {
     /** Chips are selected by reading the filter, so there is one source of truth. */
     val selectedTagIds: Set<Long> get() = activeFilter.tagIds
@@ -57,6 +73,7 @@ private data class PreparedArticleList(
     val tags: List<Tag>,
     val requestedFilter: ArticleFilter,
     val effectiveFilter: ArticleFilter,
+    val searchIndex: ArticleSearchIndex,
 )
 
 /**
@@ -73,6 +90,9 @@ class ArticleListViewModel(
     private val tagRepository: TagRepository,
     private val backgroundSyncSettingsStore: BackgroundSyncSettingsStore,
     private val refreshAll: suspend () -> RefreshSummary,
+    private val semanticSearcher: SemanticSearcher,
+    private val ensureSearchIndex: suspend (Boolean) -> Unit = {},
+    private val semanticDebounceMillis: Long = SEARCH_DEBOUNCE_MS,
     private val observeList: () -> Flow<Pair<List<ArticleListItem>, List<Feed>>> = {
         combine(
             articleRepository.observeAllWithFeed(),
@@ -86,6 +106,9 @@ class ArticleListViewModel(
 
     private var observeJob: Job? = null
     private var autoRefreshStarted = false
+    private var searchJob: Job? = null
+    private var searchIndex: ArticleSearchIndex = ArticleSearchIndex.Empty
+    private var lastSemantic: SemanticSearchResult.Ranked? = null
 
     init {
         observeArticlesAndFeeds()
@@ -108,6 +131,7 @@ class ArticleListViewModel(
                 _uiState.update {
                     it.copy(isRefreshing = false, failures = summary.failures)
                 }
+                ensureSearchIndexed(force = true)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -118,6 +142,144 @@ class ArticleListViewModel(
 
     fun dismissRefreshFailure() {
         _uiState.update { it.copy(failures = emptyList(), refreshFailed = false) }
+    }
+
+    /** Opens the search mode without touching the active feed/tag filter. */
+    fun openSearch() {
+        searchJob?.cancel()
+        lastSemantic = null
+        _uiState.update { state ->
+            state.copy(
+                search = state.search.copy(
+                    isActive = true,
+                    query = "",
+                    results = emptyList(),
+                    isSemanticLoading = false,
+                ),
+            )
+        }
+    }
+
+    /** Closes search and restores the filtered list underneath. */
+    fun closeSearch() {
+        searchJob?.cancel()
+        lastSemantic = null
+        _uiState.update { state ->
+            state.copy(
+                search = state.search.copy(
+                    isActive = false,
+                    query = "",
+                    results = emptyList(),
+                    isSemanticLoading = false,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Runs the local text pass immediately and schedules one debounced semantic
+     * pass. A new keystroke cancels the previous semantic job, so a stale query
+     * can never overwrite newer results.
+     */
+    fun updateSearchQuery(query: String) {
+        searchJob?.cancel()
+        lastSemantic = null
+        _uiState.update { state ->
+            state.copy(
+                search = state.search.copy(
+                    query = query,
+                    results = searchResults(query, state.allArticles),
+                    isSemanticLoading = false,
+                ),
+            )
+        }
+        if (!ArticleTextSearch.isSearchable(query)) return
+        startSemanticJob(query, semanticDebounceMillis)
+    }
+
+    /** Starts the debounced semantic pass for one query, cancelling any older one. */
+    private fun startSemanticJob(query: String, delayMillis: Long) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            if (delayMillis > 0) delay(delayMillis)
+            _uiState.update { state ->
+                if (state.search.query == query) {
+                    state.copy(search = state.search.copy(isSemanticLoading = true))
+                } else {
+                    state
+                }
+            }
+            val result = try {
+                semanticSearcher.search(query)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                null
+            }
+            _uiState.update { state ->
+                if (state.search.query != query) return@update state
+                if (result is SemanticSearchResult.Ranked) {
+                    lastSemantic = result
+                    state.copy(
+                        search = state.search.copy(
+                            results = searchResults(query, state.allArticles),
+                            isSemanticLoading = false,
+                        ),
+                    )
+                } else {
+                    state.copy(search = state.search.copy(isSemanticLoading = false))
+                }
+            }
+        }
+    }
+
+    /**
+     * Starts a bounded cache backfill; safe to call from several triggers.
+     * [force] bypasses the coordinator's "nothing left" shortcut after a refresh.
+     * A completed session also retries an active query that only had text results.
+     */
+    fun ensureSearchIndexed(force: Boolean = false) {
+        viewModelScope.launch {
+            try {
+                ensureSearchIndex(force)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Search stays text-only; the next trigger retries.
+            }
+            rerankCurrentQueryIfNeeded()
+        }
+    }
+
+    private fun rerankCurrentQueryIfNeeded() {
+        val state = _uiState.value
+        val query = state.search.query
+        if (!state.search.isActive ||
+            state.search.isSemanticLoading ||
+            lastSemantic != null ||
+            !ArticleTextSearch.isSearchable(query)
+        ) {
+            return
+        }
+        startSemanticJob(query, delayMillis = 0)
+    }
+
+    /**
+     * Ranks the current text matches and, once a semantic pass has completed for
+     * this query, merges its reranking and related articles.
+     */
+    private fun searchResults(
+        query: String,
+        allArticles: List<ArticleListItem>,
+    ): List<ArticleListItem> {
+        if (query.isBlank()) return emptyList()
+        val matches = ArticleTextSearch.find(searchIndex, query)
+        val semantic = lastSemantic
+        return if (semantic == null) {
+            matches.map { it.item }
+        } else {
+            HybridSearchRanker.merge(matches, allArticles, semantic.similarities)
+        }
     }
 
     /** Narrows the list to one feed. Tags are dropped; unread is preserved. */
@@ -186,6 +348,7 @@ class ArticleListViewModel(
                     _uiState.update { state -> state.copy(isLoading = false, loadFailed = true) }
                 }
                 .collect { prepared ->
+                    searchIndex = prepared.searchIndex
                     _uiState.update { state ->
                         // If a filter tap raced the background preparation,
                         // apply that newer choice to this same Room snapshot.
@@ -193,11 +356,19 @@ class ArticleListViewModel(
                             prepared
                         } else {
                             prepareArticleList(
-                                prepared.allArticles,
-                                prepared.feeds,
-                                prepared.tags,
-                                state.activeFilter,
+                                articles = prepared.allArticles,
+                                feeds = prepared.feeds,
+                                tags = prepared.tags,
+                                requestedFilter = state.activeFilter,
+                                existingSearchIndex = prepared.searchIndex,
                             )
+                        }
+                        val search = if (state.search.isActive) {
+                            state.search.copy(
+                                results = searchResults(state.search.query, current.allArticles),
+                            )
+                        } else {
+                            state.search
                         }
                         state.copy(
                             isLoading = false,
@@ -208,6 +379,7 @@ class ArticleListViewModel(
                             tags = current.tags,
                             hasFeeds = current.feeds.isNotEmpty(),
                             activeFilter = current.effectiveFilter,
+                            search = search,
                         )
                     }
                     maybeAutoRefresh(prepared.feeds.isNotEmpty())
@@ -220,6 +392,7 @@ class ArticleListViewModel(
         feeds: List<Feed>,
         tags: List<Tag>,
         requestedFilter: ArticleFilter,
+        existingSearchIndex: ArticleSearchIndex? = null,
     ): PreparedArticleList {
         // Pruning only ids that no longer exist keeps the unread criterion.
         val existingFeedIds = feeds.map { it.id }.toSet()
@@ -235,6 +408,7 @@ class ArticleListViewModel(
             tags = tags,
             requestedFilter = requestedFilter,
             effectiveFilter = effectiveFilter,
+            searchIndex = existingSearchIndex ?: ArticleTextSearch.build(articles),
         )
     }
 
@@ -246,3 +420,5 @@ class ArticleListViewModel(
         if (hasFeeds && !backgroundSyncSettingsStore.load().enabled) refresh()
     }
 }
+
+private const val SEARCH_DEBOUNCE_MS = 400L

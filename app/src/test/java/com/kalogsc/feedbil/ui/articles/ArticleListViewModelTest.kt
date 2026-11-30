@@ -1,6 +1,8 @@
 package com.kalogsc.feedbil.ui.articles
 
 import com.kalogsc.feedbil.MainDispatcherRule
+import com.kalogsc.feedbil.ai.SemanticSearchResult
+import com.kalogsc.feedbil.ai.SemanticSearcher
 import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
 import com.kalogsc.feedbil.data.FakeRetentionSettingsStore
 import com.kalogsc.feedbil.data.FeedRefreshError
@@ -21,13 +23,16 @@ import com.kalogsc.feedbil.domain.model.ArticleListItem
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.domain.model.Tag
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,6 +52,42 @@ private class FakeBackgroundSyncSettingsStore : BackgroundSyncSettingsStore {
     }
 }
 
+private class FakeSemanticSearcher(
+    var result: SemanticSearchResult = SemanticSearchResult.NoVectors,
+) : SemanticSearcher {
+    var calls = 0
+    var lastQuery: String? = null
+
+    override suspend fun search(query: String): SemanticSearchResult {
+        calls++
+        lastQuery = query
+        return result
+    }
+}
+
+/**
+ * Holds each query open and ignores cancellation while waiting, so a test can
+ * prove that a stale result is discarded by the ViewModel rather than by
+ * coroutine cancellation alone.
+ */
+private class GatedSemanticSearcher(
+    private val results: Map<String, SemanticSearchResult>,
+) : SemanticSearcher {
+    var calls = 0
+    private val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+    override suspend fun search(query: String): SemanticSearchResult {
+        calls++
+        val gate = gates.getOrPut(query) { CompletableDeferred() }
+        withContext(NonCancellable) { gate.await() }
+        return results.getValue(query)
+    }
+
+    fun release(query: String) {
+        gates.getOrPut(query) { CompletableDeferred() }.complete(Unit)
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 class ArticleListViewModelTest {
 
@@ -63,6 +104,10 @@ class ArticleListViewModelTest {
     private val tagRepository = TagRepository(database, kotlin.random.Random(7))
 
     private val backgroundSyncSettingsStore = FakeBackgroundSyncSettingsStore()
+    private val fakeSemanticSearcher = FakeSemanticSearcher()
+    private var semanticSearcher: SemanticSearcher = fakeSemanticSearcher
+    private var searchIndexCalls = 0
+    private var lastSearchIndexForce: Boolean? = null
 
     private var refreshCalls = 0
     private var refreshAction: suspend () -> RefreshSummary = {
@@ -84,6 +129,12 @@ class ArticleListViewModelTest {
             refreshCalls += 1
             refreshAction()
         },
+        semanticSearcher = semanticSearcher,
+        ensureSearchIndex = { force ->
+            searchIndexCalls += 1
+            lastSearchIndexForce = force
+        },
+        semanticDebounceMillis = 0,
         observeList = { observeList() },
     )
 
@@ -783,6 +834,233 @@ class ArticleListViewModelTest {
 
         val remaining = viewModel.awaitState { it.unreadOnly && it.articles.size == 1 }
         assertEquals(2, remaining.allArticles.size)
+    }
+
+    @Test
+    fun `search finds articles across feeds even with a feed filter active`() = runBlocking {
+        val first = feedRepository.add("First", "https://first.example.com/rss")
+        val second = feedRepository.add("Second", "https://second.example.com/rss")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = first.id, link = "https://first.example.com/one", publishedAt = NOW)
+                    .copy(title = "Juros sobem", description = "Mercado reage"),
+                articleEntity(feedId = second.id, link = "https://second.example.com/one", publishedAt = NOW)
+                    .copy(title = "Outro assunto", description = "Inflação e juros"),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+        viewModel.selectFeed(first.id)
+        viewModel.awaitState { it.articles.size == 1 }
+
+        viewModel.openSearch()
+        viewModel.updateSearchQuery("juros")
+
+        val state = viewModel.awaitState {
+            it.search.query == "juros" && it.search.results.size == 2
+        }
+        assertEquals(2, state.search.results.size)
+        assertTrue(state.search.results.any { it.article.feedId == second.id })
+        assertEquals(1, state.search.results.count { it.article.feedId == first.id })
+    }
+
+    @Test
+    fun `semantic matches are merged after the text pass`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        val textId = database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/economia", publishedAt = NOW)
+                    .copy(title = "Economia local", description = null),
+            ),
+        ).single()
+        val relatedId = database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/selic", publishedAt = NOW - 1)
+                    .copy(title = "Copom eleva a Selic", description = null),
+            ),
+        ).single()
+        fakeSemanticSearcher.result = SemanticSearchResult.Ranked(
+            similarities = mapOf(
+                textId to 0.0,
+                relatedId to 1.0,
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+
+        viewModel.openSearch()
+        viewModel.updateSearchQuery("economia")
+
+        val state = viewModel.awaitState { it.search.results.size == 2 }
+        assertEquals(listOf(textId, relatedId), state.search.results.map { it.article.id })
+        assertEquals("economia", fakeSemanticSearcher.lastQuery)
+        assertEquals(1, fakeSemanticSearcher.calls)
+        assertFalse(state.search.isSemanticLoading)
+    }
+
+    @Test
+    fun `stopword-only queries never start the semantic pass`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        database.articleDao().insertAll(
+            listOf(articleEntity(feedId = feed.id, link = "https://example.com/one", publishedAt = NOW)),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 1 }
+
+        viewModel.openSearch()
+        viewModel.updateSearchQuery("de")
+
+        assertTrue(viewModel.awaitState { it.search.query == "de" }.search.results.isEmpty())
+        assertEquals(0, fakeSemanticSearcher.calls)
+    }
+
+    @Test
+    fun `closing search clears the query and results`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/one", publishedAt = NOW)
+                    .copy(title = "Juros"),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 1 }
+        viewModel.openSearch()
+        viewModel.updateSearchQuery("juros")
+        viewModel.awaitState { it.search.results.size == 1 }
+
+        viewModel.closeSearch()
+
+        val state = viewModel.awaitState { !it.search.isActive }
+        assertTrue(state.search.query.isEmpty())
+        assertTrue(state.search.results.isEmpty())
+        assertEquals(1, state.articles.size)
+    }
+
+    @Test
+    fun `a successful refresh starts the index backfill`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        observeList = { flowOf(emptyList<ArticleListItem>() to listOf(feed)) }
+        backgroundSyncSettingsStore.settings = BackgroundSyncSettings(enabled = true)
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing }
+
+        viewModel.refresh()
+
+        assertEquals(1, searchIndexCalls)
+        assertEquals(true, lastSearchIndexForce)
+    }
+
+    @Test
+    fun `a stale semantic result cannot overwrite a newer query`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        val jurosId = database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/juros", publishedAt = NOW)
+                    .copy(title = "Juros altos", description = null),
+            ),
+        ).single()
+        val selicId = database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/selic", publishedAt = NOW - 1)
+                    .copy(title = "Selic sobe", description = null),
+            ),
+        ).single()
+        val otherId = database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/other", publishedAt = NOW - 2)
+                    .copy(title = "Outro assunto", description = null),
+            ),
+        ).single()
+        val gated = GatedSemanticSearcher(
+            results = mapOf(
+                "juros" to SemanticSearchResult.Ranked(
+                    mapOf(jurosId to 1.0, otherId to 1.0),
+                ),
+                "selic" to SemanticSearchResult.Ranked(
+                    mapOf(selicId to 1.0, otherId to 1.0),
+                ),
+            ),
+        )
+        semanticSearcher = gated
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 3 }
+        viewModel.openSearch()
+        viewModel.updateSearchQuery("juros")
+        withTimeout(AWAIT_TIMEOUT_MS) { while (gated.calls < 1) yield() }
+
+        viewModel.updateSearchQuery("selic")
+        withTimeout(AWAIT_TIMEOUT_MS) { while (gated.calls < 2) yield() }
+
+        // The old pass ignores cancellation; its result must be dropped by the
+        // query guard instead of replacing the current "selic" results.
+        gated.release("juros")
+        val afterStale = viewModel.uiState.value.search
+        assertEquals("selic", afterStale.query)
+        assertTrue(afterStale.results.none { it.article.id == jurosId })
+
+        gated.release("selic")
+        val state = viewModel.awaitState {
+            it.search.results.map { item -> item.article.id } == listOf(selicId, otherId)
+        }
+        assertFalse(state.search.isSemanticLoading)
+    }
+
+    @Test
+    fun `a failed semantic pass keeps the text results`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/juros", publishedAt = NOW)
+                    .copy(title = "Juros altos", description = null),
+            ),
+        )
+        fakeSemanticSearcher.result = SemanticSearchResult.Failed(
+            com.kalogsc.feedbil.ai.EmbeddingFailure.INFERENCE_FAILED,
+        )
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 1 }
+        viewModel.openSearch()
+        viewModel.updateSearchQuery("juros")
+        withTimeout(AWAIT_TIMEOUT_MS) { while (fakeSemanticSearcher.calls == 0) yield() }
+
+        val state = viewModel.awaitState { !it.search.isSemanticLoading }
+        assertEquals(1, state.search.results.size)
+        assertEquals("Juros altos", state.search.results.single().article.title)
+    }
+
+    @Test
+    fun `a completed backfill retries the active text-only query`() = runBlocking {
+        val feed = feedRepository.add("Example", "https://example.com/rss")
+        val textId = database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/economia", publishedAt = NOW)
+                    .copy(title = "Economia local", description = null),
+            ),
+        ).single()
+        val relatedId = database.articleDao().insertAll(
+            listOf(
+                articleEntity(feedId = feed.id, link = "https://example.com/selic", publishedAt = NOW - 1)
+                    .copy(title = "Copom eleva a Selic", description = null),
+            ),
+        ).single()
+        fakeSemanticSearcher.result = SemanticSearchResult.NoVectors
+        backgroundSyncSettingsStore.settings = BackgroundSyncSettings(enabled = true)
+        val viewModel = viewModel()
+        viewModel.awaitState { !it.isLoading && !it.isRefreshing && it.articles.size == 2 }
+        viewModel.openSearch()
+        viewModel.updateSearchQuery("economia")
+        withTimeout(AWAIT_TIMEOUT_MS) { while (fakeSemanticSearcher.calls == 0) yield() }
+        viewModel.awaitState { !it.search.isSemanticLoading && it.search.results.size == 1 }
+
+        fakeSemanticSearcher.result = SemanticSearchResult.Ranked(
+            mapOf(textId to 0.0, relatedId to 1.0),
+        )
+        viewModel.ensureSearchIndexed()
+
+        val state = viewModel.awaitState { it.search.results.size == 2 }
+        assertEquals(listOf(textId, relatedId), state.search.results.map { it.article.id })
+        assertEquals(1, searchIndexCalls)
     }
 
     private fun articleItem(id: Long, feedId: Long) = ArticleListItem(

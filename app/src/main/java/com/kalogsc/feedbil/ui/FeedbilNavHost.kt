@@ -5,6 +5,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -16,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kalogsc.feedbil.AppContainer
+import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.articles.ArticleDetailRoute
 import com.kalogsc.feedbil.ui.settings.BackgroundSyncRoute
@@ -39,6 +44,7 @@ import com.kalogsc.feedbil.ui.tags.TagFormRoute
 import com.kalogsc.feedbil.ui.tags.TagFormViewModel
 import com.kalogsc.feedbil.ui.tags.TagListRoute
 import com.kalogsc.feedbil.ui.tags.TagListViewModel
+import kotlinx.coroutines.launch
 
 /**
  * Plain string routes (see `DECISIONS.md`). The combined article list is the
@@ -161,10 +167,40 @@ fun FeedbilNavHost(
                     tagRepository = container.tagRepository,
                     backgroundSyncSettingsStore = container.backgroundSyncSettingsStore,
                     refreshAll = container.feedRefreshService::refreshAll,
+                    semanticSearcher = container.semanticSearcher,
+                    ensureSearchIndex = container.searchIndexCoordinator::ensureIndexed,
                 )
+            }
+            val embeddingState by container.modelManager.embeddingState
+                .collectAsStateWithLifecycle()
+            var searchPromptDismissed by remember {
+                mutableStateOf(container.searchModelPromptStore.isDismissed())
+            }
+            val searchScope = rememberCoroutineScope()
+            // The article list is the launch destination, so this also starts the
+            // backfill at app start. A model downloaded later must start filling
+            // vectors without waiting for the next process start.
+            LaunchedEffect(embeddingState) {
+                if (embeddingState is ModelState.Ready) viewModel.ensureSearchIndexed()
             }
             ArticleListRoute(
                 viewModel = viewModel,
+                embeddingState = embeddingState,
+                showSearchModelPrompt = !searchPromptDismissed,
+                onDownloadSearchModel = {
+                    searchScope.launch {
+                        runCatching { container.modelManager.downloadEmbedding() }
+                    }
+                },
+                onCancelSearchModelDownload = {
+                    searchScope.launch {
+                        runCatching { container.modelManager.cancelEmbeddingDownload() }
+                    }
+                },
+                onDismissSearchModelPrompt = {
+                    searchPromptDismissed = true
+                    container.searchModelPromptStore.markDismissed()
+                },
                 onOpenFeeds = {
                     navController.navigate(FeedRoutes.FEED_LIST) {
                         launchSingleTop = true

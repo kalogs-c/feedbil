@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kalogsc.feedbil.R
+import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.domain.model.Article
 import com.kalogsc.feedbil.domain.model.ArticleFilter
 import com.kalogsc.feedbil.domain.model.ArticleListItem
@@ -687,6 +689,14 @@ class ArticleListScreenA11yTest {
         onToggleTagsExpanded: () -> Unit = {},
         onToggleTag: (Long) -> Unit = {},
         onToggleUnread: () -> Unit = {},
+        onOpenSearch: () -> Unit = {},
+        onCloseSearch: () -> Unit = {},
+        onSearchQueryChange: (String) -> Unit = {},
+        embeddingState: ModelState = ModelState.NotDownloaded,
+        showSearchModelPrompt: Boolean = true,
+        onDownloadSearchModel: () -> Unit = {},
+        onCancelSearchModelDownload: () -> Unit = {},
+        onDismissSearchModelPrompt: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             FeedbilTheme {
@@ -710,6 +720,14 @@ class ArticleListScreenA11yTest {
                     onToggleTagsExpanded = onToggleTagsExpanded,
                     onToggleTag = onToggleTag,
                     onToggleUnread = onToggleUnread,
+                    onOpenSearch = onOpenSearch,
+                    onCloseSearch = onCloseSearch,
+                    onSearchQueryChange = onSearchQueryChange,
+                    embeddingState = embeddingState,
+                    showSearchModelPrompt = showSearchModelPrompt,
+                    onDownloadSearchModel = onDownloadSearchModel,
+                    onCancelSearchModelDownload = onCancelSearchModelDownload,
+                    onDismissSearchModelPrompt = onDismissSearchModelPrompt,
                     now = now,
                     zoneId = zoneId,
                 )
@@ -905,6 +923,108 @@ class ArticleListScreenA11yTest {
         ),
         feedName = "Feed $feedId",
     )
+
+    @Test
+    fun searchActionOpensSearchMode() {
+        var opened = false
+        render(
+            ArticleListUiState(isLoading = false, hasFeeds = true),
+            onOpenSearch = { opened = true },
+        )
+
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_search))
+            .assertIsDisplayed()
+            .performClick()
+
+        assertTrue(opened)
+    }
+
+    @Test
+    fun activeSearchShowsTheFieldAndACloseAction() {
+        var closed = false
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                search = ArticleSearchUiState(isActive = true),
+            ),
+            onCloseSearch = { closed = true },
+        )
+
+        composeTestRule.onNodeWithTag("article_search_field")
+            .assertIsDisplayed()
+            .assert(hasContentDescription(appString(R.string.search_field_label)))
+        composeTestRule.onNodeWithContentDescription(appString(R.string.action_close_search))
+            .performClick()
+
+        assertTrue(closed)
+    }
+
+    @Test
+    fun searchResultsOpenAnArticleAndExposeTheSemanticProgress() {
+        var opened: Long? = null
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                search = ArticleSearchUiState(
+                    isActive = true,
+                    query = "juros",
+                    results = listOf(article(id = 7, read = false)),
+                    isSemanticLoading = true,
+                ),
+            ),
+            onOpenArticle = { opened = it },
+        )
+
+        composeTestRule.onNodeWithTag("article_search_results").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(appString(R.string.search_semantic_loading))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Title 7").performClick()
+
+        assertEquals(7L, opened)
+    }
+
+    @Test
+    fun searchOffersTheModelOnceAndCanBeDismissed() {
+        var downloaded = false
+        var dismissed = false
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                search = ArticleSearchUiState(isActive = true, query = "juros"),
+            ),
+            embeddingState = ModelState.NotDownloaded,
+            onDownloadSearchModel = { downloaded = true },
+            onDismissSearchModelPrompt = { dismissed = true },
+        )
+
+        composeTestRule.onNodeWithText(appString(R.string.search_model_title))
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(appString(R.string.search_model_download))
+            .performClick()
+        assertTrue(downloaded)
+
+        composeTestRule.onNodeWithText(appString(R.string.search_model_not_now))
+            .performClick()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun dismissedSearchPromptIsNotRendered() {
+        render(
+            ArticleListUiState(
+                isLoading = false,
+                hasFeeds = true,
+                search = ArticleSearchUiState(isActive = true, query = "juros"),
+            ),
+            showSearchModelPrompt = false,
+        )
+
+        composeTestRule.onAllNodesWithText(appString(R.string.search_model_title))
+            .assertCountEquals(0)
+    }
 
     private fun article(
         id: Long,
