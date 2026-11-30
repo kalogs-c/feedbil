@@ -44,6 +44,8 @@ class DailyRecommendationNotifierTest {
         assertEquals(DailyRecommendationNotifier.CHANNEL_ID, notification.channelId)
         assertEquals(content.title, notification.extras.getCharSequence(Notification.EXTRA_TITLE))
         assertEquals(content.body, notification.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals(content.body, notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+        assertEquals(R.drawable.ic_stat_feedbil, notification.smallIcon.resId)
         assertTrue((notification.flags and Notification.FLAG_AUTO_CANCEL) != 0)
 
         val intent = shadowOf(notification.contentIntent).savedIntent

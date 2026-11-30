@@ -31,9 +31,10 @@ class DailyRecommendationNotifier(context: Context) : DailyRecommendationNotific
 
     fun notification(articleId: Long, content: NotificationContent): Notification =
         NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_download_notification)
+            .setSmallIcon(R.drawable.ic_stat_feedbil)
             .setContentTitle(content.title)
             .setContentText(content.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(content.body))
             .setContentIntent(DailyRecommendationIntents.contentIntent(appContext, articleId))
             .setAutoCancel(true)
             .build()

@@ -381,8 +381,10 @@ issues only; it is not a roadmap. Update it as milestones complete.
   "Ativada" while delivery silently skips. The
   embedding model (~165 MB) is downloaded only after enablement; the deferred
   user-provided file fallback means an unavailable anonymous download leaves
-  ranking with no vectors. The summary model (~2.6 GB) is never auto-downloaded
-  here, so days without it are skipped. The daily run is a best-effort 08:30
+  ranking with no vectors. Embedding input is capped at 320 characters (prefix
+  included) to stay below the model's 128-token signature limit, so long articles
+  are indexed from an excerpt rather than their full text. The summary model
+  (~2.6 GB) is never auto-downloaded here, so days without it are skipped. The daily run is a best-effort 08:30
   WorkManager chain: Doze, reboot and force-stop can delay it, and a delayed run
   is delivered only if the article is still valid and the local day has not
   already produced a recommendation. A retryable day is retried 30 minutes later

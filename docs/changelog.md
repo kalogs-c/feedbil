@@ -939,3 +939,21 @@ competing drawer animations. Navigation uses spring fades instead of the default
 700 ms tween. Tests cover root back safety, unsettled drawer states and a
 hamburger tap at `STARTED`. The full JVM suite (893 tests) passes; the debug APK
 installed and cold-launched on SM-S928B. Not committed.
+
+### Post-MVP — Embedding input length cap (2026-11-30)
+
+The daily cache failed on device with `INFERENCE_FAILED`: 384-character article
+text tokenized to 134 tokens, above the model's 128-token signature. The
+embedding text cap is now 320 characters including the task prefix; a temporary
+device probe confirmed 10 vectors are stored. A regression test covers
+truncation, and `LIMITATIONS.md` records the excerpt-only indexing. The full JVM
+suite (894 tests) passes; debug and release APKs assemble and the debug APK
+installed and launched on SM-S928B. Not committed.
+
+### Post-MVP - Daily notification branding and expandable text (2026-11-30)
+
+The daily recommendation notification now uses a dedicated monochrome `fb`
+logo icon instead of the download arrow, and its generated explanation is shown
+with BigTextStyle so the full text is available when expanded. Robolectric
+asserts the icon and big-text extra; the suite passes and the notification was
+re-posted on SM-S928B for a visual check. Not committed.

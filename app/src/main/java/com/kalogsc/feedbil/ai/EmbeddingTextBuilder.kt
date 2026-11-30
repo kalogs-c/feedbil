@@ -10,7 +10,12 @@ import com.kalogsc.feedbil.domain.model.Article
  */
 object EmbeddingTextBuilder {
     const val DOCUMENT_PREFIX = "task: search result | text: "
-    const val MAX_LENGTH = 512
+    /**
+     * The embedding model's signature accepts at most 128 tokens. A 384-character
+     * article excerpt was measured at 134 tokens on device, so keep a generous
+     * margin below that limit; the prefix counts towards the cap too.
+     */
+    const val MAX_LENGTH = 320
     const val MIN_TEXT_LENGTH = 40
 
     fun prepare(article: Article): String? {

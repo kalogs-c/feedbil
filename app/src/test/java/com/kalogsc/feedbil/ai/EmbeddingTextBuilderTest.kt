@@ -31,6 +31,16 @@ class EmbeddingTextBuilderTest {
     }
 
     @Test
+    fun `unbounded content is truncated at the token-safe limit`() {
+        val prepared = EmbeddingTextBuilder.prepare(
+            article(contentHtml = "<p>${"a".repeat(2_000)}</p>"),
+        )
+
+        assertEquals(EmbeddingTextBuilder.MAX_LENGTH, prepared?.length)
+        assertTrue(prepared!!.startsWith(EmbeddingTextBuilder.DOCUMENT_PREFIX))
+    }
+
+    @Test
     fun `short and absent content is skipped`() = run {
         assertNull(EmbeddingTextBuilder.prepare(article(contentHtml = "<p>Curto</p>")))
         assertNull(EmbeddingTextBuilder.prepare(article(contentHtml = null)))

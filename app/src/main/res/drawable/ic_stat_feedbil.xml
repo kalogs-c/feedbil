@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- White "f" from the Feedbil mark; status-bar icons must be monochrome. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11.07,5C8.25,5 6.29,6.62 6.29,9.18V10.98H4.75V13.37H6.29V19H8.93V13.37H10.9V10.98H8.93V9.44C8.93,8.59 9.45,8.16 10.3,8.16H11.07V5Z" />
+    <!-- The stem and bowl form a lowercase "b"; the bowl sits on the baseline. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11.5,5H13.5V19H11.5Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M15.5,12a3.5,3.5 0 1,0 0,7a3.5,3.5 0 1,0 0,-7zM15.5,13.5a2,2 0 1,1 0,4a2,2 0 1,1 0,-4z" />
+</vector>
