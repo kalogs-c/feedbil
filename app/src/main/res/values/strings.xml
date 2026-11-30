@@ -201,6 +201,7 @@
     <string name="ai_summary_download_failed">Não foi possível baixar o modelo. Verifique sua conexão e tente novamente.</string>
     <string name="ai_summary_loading">Gerando resumo</string>
     <string name="ai_summary_label">Resumo gerado por IA</string>
+    <string name="daily_recommendation_title">Bom dia Feedbil</string>
     <string name="ai_summary_error_empty">Este artigo não tem texto suficiente para gerar um resumo.</string>
     <string name="ai_summary_error_empty_output">O modelo não conseguiu produzir um resumo. Tente novamente.</string>
     <string name="ai_summary_error_input">Este artigo é longo demais para o modelo de resumo.</string>

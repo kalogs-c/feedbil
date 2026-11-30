@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 6 of the daily-recommendation plan — a pure
+Last completed work: Step 7 of the daily-recommendation plan — explanation and
+notification text. `RecommendationPromptBuilder` builds a bounded pt-BR prompt
+from the title, a 400-character excerpt and up to three grounded interests;
+`RecommendationExplanation` maps model results to a suggestion-framed sentence
+or a typed skip (D6/D10); `NotificationContentBuilder` requires a non-blank
+localized title and body, with a new `Bom dia Feedbil` string. The existing
+`ArticleSummarizer` is reused unchanged. The suite has 794 JVM tests, all
+passing, and both APKs assemble.
+
+Previously on 2026-11-29: Step 6 of the daily-recommendation plan — a pure
 `RecommendationRanker`. It filters unread, not-recently-recommended, substantial
 candidates among the retained articles supplied by callers, scores semantic
 similarity (warm profile only), recency, feed novelty and text quality, applies
@@ -133,13 +142,13 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 7 — explanation and notification
-text (D6, D10). Both gates need approval before writing feature code. Steps
-1–5 are committed; Step 6 is uncommitted pending the user's confirmation.
+`docs/plans/daily-recommendation.md`, Step 8 — daily recommendation
+orchestrator (D5). The gate is already approved; no new decision is needed.
+Steps 1–6 are committed; Step 7 is uncommitted pending the user's confirmation.
 
 ## Open questions
 
-- D3, D6 and D10 have recommendations in the plan but are not approved yet.
+- D3 has a recommendation in the plan but is not approved yet.
   Resolve each just before its step, as the working agreement requires.
 - D5 and D9 are approved — see `DECISIONS.md`: always best-effort refresh with
   no required-network constraint, and an isolated one-time 08:30 chain.

@@ -1,8 +1,8 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Steps 2–6 completed 2026-11-29; Steps 7–11 not implemented.
-D1/D2/D4/D5/D7/D8/D9 are approved and recorded.
+2026-11-29, Steps 2–7 completed 2026-11-29; Steps 8–11 not implemented.
+D1/D2/D4/D5/D6/D7/D8/D9/D10 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
 > Active plan. Update the step checkboxes below as work progresses; `STATE.md`
@@ -187,12 +187,12 @@ JVM tests.
   content is excluded, cold start works, below-threshold yields `Skip`, and
   tie-breaking is stable. Use deterministic fixtures and hand-built vectors.
 
-- [ ] **Step 7 — Explanation and notification text (D6, D10).**
+- [x] **Step 7 — Explanation and notification text (D6, D10).**
   **Scope:** add a pt-BR recommendation prompt that receives only the article
   title, a bounded excerpt, and grounded interest context — up to three
   titles/feed names from the strongest recent interactions, not invented
-  topic labels. Ask for one short sentence (for example, at most 30 words;
-  start with a ~60-token cap). Reuse the existing LiteRT inference path
+  topic labels. Budget 28 model words so the framed body stays at 30 words,
+  with a ~60-token cap. Reuse the existing LiteRT inference path
   rather than building a second one; if the `ArticleSummarizer` name becomes
   misleading for recommendation text, rename it in one small refactor. Treat
   article text as data so embedded instructions cannot redirect the model.

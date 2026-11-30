@@ -858,3 +858,12 @@ novelty and quality, and returns a selected article with a score breakdown or a
 typed skip reason. The recalibrated 0.70 threshold and deterministic
 tie-breaking are covered by hand-built-vector tests. The suite has 782 JVM
 tests, all passing, and both APKs assemble.
+
+### Post-MVP — Daily-recommendation explanation text (2026-11-29)
+
+Step 7 of the active plan adds a bounded pt-BR prompt, a typed explanation
+mapper and a pure notification-content builder. Empty, overlong or failed model
+output yields no notification (D6/D10); every ready sentence is framed as a
+suggestion. The `Bom dia Feedbil` title is a string resource and the existing
+summarizer is reused. The suite has 794 JVM tests, all passing, and both APKs
+assemble.
