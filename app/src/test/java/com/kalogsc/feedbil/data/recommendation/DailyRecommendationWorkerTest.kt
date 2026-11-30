@@ -192,7 +192,7 @@ class DailyRecommendationWorkerTest {
                 },
                 scheduleStore = scheduleStore,
                 isEnabled = { enabled },
-                hasNotificationPermission = { canPost },
+                canPostNotifications = { canPost },
                 clock = { NOW },
                 zoneId = ZoneOffset.UTC,
             )

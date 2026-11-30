@@ -1,9 +1,6 @@
 package com.kalogsc.feedbil
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.kalogsc.feedbil.ai.EmbeddingCacheService
@@ -30,6 +27,7 @@ import com.kalogsc.feedbil.data.RetentionPreferences
 import com.kalogsc.feedbil.data.RetentionSettingsStore
 import com.kalogsc.feedbil.data.RecommendationRepository
 import com.kalogsc.feedbil.data.TagRepository
+import com.kalogsc.feedbil.data.canPostNotifications
 import com.kalogsc.feedbil.data.download.BackgroundFileDownloader
 import com.kalogsc.feedbil.data.download.DownloadNotifier
 import com.kalogsc.feedbil.data.download.DownloadPreferences
@@ -189,10 +187,7 @@ class AppContainer(
         SyncNotificationPreferences(context.applicationContext)
 
     val hasSyncNotificationPermission: () -> Boolean = {
-        ContextCompat.checkSelfPermission(
-            context.applicationContext,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
+        canPostNotifications(context.applicationContext)
     }
 
     val modelSelectionStore = ModelPreferences(context.applicationContext)
@@ -261,6 +256,15 @@ class AppContainer(
 
     val dailyRecommendationNotifier = DailyRecommendationNotifier(context.applicationContext)
 
+    /**
+     * Permission plus the dedicated channel: both must allow a post. Checking
+     * only the runtime permission would still mark the day as delivered when the
+     * user disabled the channel, and the notification would silently vanish.
+     */
+    val canPostDailyRecommendation: () -> Boolean = {
+        hasSyncNotificationPermission() && !dailyRecommendationNotifier.isChannelBlocked()
+    }
+
     /** The only bridge from a `Ready` run to the notification platform. */
     val dailyRecommendationDelivery = DailyRecommendationDelivery(
         article = articleRepository::getById,
@@ -269,7 +273,7 @@ class AppContainer(
         poster = dailyRecommendationNotifier,
         title = context.getString(R.string.daily_recommendation_title),
         isEnabled = dailyRecommendationSettingsStore::isEnabled,
-        hasNotificationPermission = hasSyncNotificationPermission,
+        canPostNotifications = canPostDailyRecommendation,
     )
 
     val dailyRecommendationScheduleStore: DailyRecommendationScheduleStore =

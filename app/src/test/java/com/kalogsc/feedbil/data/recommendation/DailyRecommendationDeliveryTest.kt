@@ -122,7 +122,7 @@ class DailyRecommendationDeliveryTest {
         poster = poster,
         title = "Bom dia Feedbil",
         isEnabled = enabled,
-        hasNotificationPermission = permission,
+        canPostNotifications = permission,
     )
 
     private fun article(lastReadAt: Long? = null) = Article(

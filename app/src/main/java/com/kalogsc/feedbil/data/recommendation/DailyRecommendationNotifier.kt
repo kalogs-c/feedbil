@@ -43,6 +43,16 @@ class DailyRecommendationNotifier(context: Context) : DailyRecommendationNotific
         manager.notify(notificationId(articleId), notification(articleId, content))
     }
 
+    /**
+     * True when the user turned this feature's channel off. Posting would be
+     * silently dropped, so the daily run must treat it like a revoked
+     * permission instead of spending inference on a notification that cannot
+     * appear.
+     */
+    fun isChannelBlocked(): Boolean =
+        manager.getNotificationChannel(CHANNEL_ID)?.importance ==
+            NotificationManager.IMPORTANCE_NONE
+
     companion object {
         const val CHANNEL_ID = "feedbil_daily_recommendation"
 

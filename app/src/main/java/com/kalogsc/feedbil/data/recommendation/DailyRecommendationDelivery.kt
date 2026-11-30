@@ -18,11 +18,11 @@ class DailyRecommendationDelivery(
     val poster: DailyRecommendationNotificationPoster,
     private val title: String,
     private val isEnabled: () -> Boolean,
-    private val hasNotificationPermission: () -> Boolean,
+    private val canPostNotifications: () -> Boolean,
 ) {
     suspend fun deliver(result: DailyRecommendationResult): Boolean {
         if (result !is DailyRecommendationResult.Ready) return false
-        if (!isEnabled() || !hasNotificationPermission()) return false
+        if (!isEnabled() || !canPostNotifications()) return false
 
         val selected = article(result.articleId) ?: return false
         if (selected.isRead) return false

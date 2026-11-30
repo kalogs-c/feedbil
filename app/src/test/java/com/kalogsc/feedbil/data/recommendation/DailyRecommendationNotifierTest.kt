@@ -7,6 +7,7 @@ import com.kalogsc.feedbil.data.download.DownloadIntents
 import com.kalogsc.feedbil.data.local.testContext
 import com.kalogsc.feedbil.domain.recommendation.NotificationContent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,6 +52,23 @@ class DailyRecommendationNotifierTest {
         val intent = shadowOf(notification.contentIntent).savedIntent
         assertEquals(42L, intent.getLongExtra(DownloadIntents.EXTRA_ARTICLE_ID, -1L))
         assertTrue(DailyRecommendationIntents.isFromDailyRecommendation(intent))
+    }
+
+    @Test
+    fun `a channel disabled by the user is reported as blocked`() {
+        val context = testContext()
+        val notifier = DailyRecommendationNotifier(context)
+        val manager = context.getSystemService(NotificationManager::class.java)
+
+        manager.getNotificationChannel(DailyRecommendationNotifier.CHANNEL_ID)!!.importance =
+            NotificationManager.IMPORTANCE_NONE
+
+        assertTrue(notifier.isChannelBlocked())
+    }
+
+    @Test
+    fun `the default channel is not blocked`() {
+        assertFalse(DailyRecommendationNotifier(testContext()).isChannelBlocked())
     }
 
     @Test

@@ -53,7 +53,7 @@ class FeedbilWorkerFactory(appContext: Context) : WorkerFactory() {
                 scheduler = container.dailyRecommendationScheduler,
                 scheduleStore = container.dailyRecommendationScheduleStore,
                 isEnabled = container.dailyRecommendationSettingsStore::isEnabled,
-                hasNotificationPermission = container.hasSyncNotificationPermission,
+                canPostNotifications = container.canPostDailyRecommendation,
                 clock = container.clock,
                 zoneId = ZoneId.systemDefault(),
             )

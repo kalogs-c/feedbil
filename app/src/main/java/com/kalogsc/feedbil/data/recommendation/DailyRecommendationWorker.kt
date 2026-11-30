@@ -23,7 +23,7 @@ class DailyRecommendationWorker(
     private val scheduler: DailyRecommendationScheduler,
     private val scheduleStore: DailyRecommendationScheduleStore,
     private val isEnabled: () -> Boolean,
-    private val hasNotificationPermission: () -> Boolean,
+    private val canPostNotifications: () -> Boolean,
     private val clock: () -> Long,
     private val zoneId: ZoneId,
 ) : CoroutineWorker(context, params) {
@@ -40,7 +40,7 @@ class DailyRecommendationWorker(
 
     /** Runs once and reports whether a same-day retry could still help. */
     private suspend fun attempt(): Boolean {
-        if (!hasNotificationPermission()) {
+        if (!canPostNotifications()) {
             // Delivery cannot post (permission revoked or channel blocked), so a
             // full ranking run would only waste on-device inference. Continue
             // the chain at the normal 08:30 in case it is restored by then.
