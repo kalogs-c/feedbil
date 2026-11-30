@@ -202,6 +202,7 @@
     <string name="ai_summary_loading">Gerando resumo</string>
     <string name="ai_summary_label">Resumo gerado por IA</string>
     <string name="daily_recommendation_title">Bom dia Feedbil</string>
+    <string name="daily_recommendation_channel_name">Recomendação diária</string>
     <string name="ai_summary_error_empty">Este artigo não tem texto suficiente para gerar um resumo.</string>
     <string name="ai_summary_error_empty_output">O modelo não conseguiu produzir um resumo. Tente novamente.</string>
     <string name="ai_summary_error_input">Este artigo é longo demais para o modelo de resumo.</string>
@@ -281,6 +282,18 @@
     <string name="settings_background_sync_battery_title">Bateria e sincronização</string>
     <string name="settings_background_sync_battery_body">Com o app fechado, a otimização de bateria pode impedir a sincronização. Ative \"Sem restrições\" para o Feedbil e evite a lista de apps suspendidos.</string>
     <string name="settings_background_sync_battery_open">Abrir bateria</string>
+    <string name="settings_daily_recommendation">Recomendação diária</string>
+    <string name="settings_daily_recommendation_open">Abrir recomendação diária</string>
+    <string name="settings_daily_recommendation_enabled">Ativada</string>
+    <string name="settings_daily_recommendation_disabled">Desativada</string>
+    <string name="settings_daily_recommendation_toggle">Ativar recomendação diária</string>
+    <string name="settings_daily_recommendation_description">Receba uma sugestão de leitura pela manhã, escolhida a partir dos artigos salvos no aparelho. O texto da notificação é gerado por IA no próprio aparelho e é apenas uma sugestão.</string>
+    <string name="settings_daily_recommendation_rationale_title">Recomendação diária</string>
+    <string name="settings_daily_recommendation_rationale_body">Para sugerir artigos, o Feedbil precisa baixar um modelo de IA de cerca de 165 MB uma única vez e enviar notificações. Nenhum texto dos artigos é enviado para a internet.</string>
+    <string name="settings_daily_recommendation_rationale_allow">Ativar</string>
+    <string name="settings_daily_recommendation_turned_on">Recomendação diária ativada.</string>
+    <string name="settings_daily_recommendation_permission_denied">Sem permissão de notificação, a recomendação diária fica desativada.</string>
+    <string name="settings_daily_recommendation_download_failed">Não foi possível baixar o modelo de recomendação. Tente novamente mais tarde.</string>
     <plurals name="settings_sync_interval_minutes">
         <item quantity="one">%1$d minuto</item>
         <item quantity="other">%1$d minutos</item>

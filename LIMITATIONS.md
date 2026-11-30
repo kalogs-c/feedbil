@@ -368,3 +368,16 @@ issues only; it is not a roadmap. Update it as milestones complete.
   restricted foreground services started from a boot-originated process). A
   permanently denied notification permission only produces a snackbar; there is
   no shortcut to Android's app settings from the sync page.
+
+- Daily recommendations are opt-in from Settings. A denial of
+  `POST_NOTIFICATIONS` leaves the feature off and is never re-prompted; the user
+  must grant the permission in system settings before turning it back on. If
+  the permission is revoked later, the Settings switch can still read
+  "Ativada" while delivery silently skips. The
+  embedding model (~165 MB) is downloaded only after enablement; the deferred
+  user-provided file fallback means an unavailable anonymous download leaves
+  ranking with no vectors. The summary model (~2.6 GB) is never auto-downloaded
+  here, so days without it are skipped. Until Step 10 the run is triggered once
+  at app start and is subject to D11's 11:00 cutoff; there is no 08:30 schedule
+  yet. Cold/warm/background notification taps, the back stack, TalkBack and
+  Doze behavior still need a device check.

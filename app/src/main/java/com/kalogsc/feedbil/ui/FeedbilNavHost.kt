@@ -16,6 +16,8 @@ import com.kalogsc.feedbil.domain.model.Feed
 import com.kalogsc.feedbil.ui.articles.ArticleDetailRoute
 import com.kalogsc.feedbil.ui.settings.BackgroundSyncRoute
 import com.kalogsc.feedbil.ui.settings.BackgroundSyncViewModel
+import com.kalogsc.feedbil.ui.settings.DailyRecommendationSettingsRoute
+import com.kalogsc.feedbil.ui.settings.DailyRecommendationSettingsViewModel
 import com.kalogsc.feedbil.ui.articles.ArticleDetailViewModel
 import com.kalogsc.feedbil.ui.articles.ArticleListRoute
 import com.kalogsc.feedbil.ui.articles.ArticleListViewModel
@@ -53,6 +55,7 @@ object FeedRoutes {
     const val RETENTION = "retention"
     const val MODEL = "model"
     const val BACKGROUND_SYNC = "backgroundSync"
+    const val DAILY_RECOMMENDATION = "dailyRecommendation"
     const val TAG_ID_ARG = "tagId"
     const val TAG_FORM = "tagForm?$TAG_ID_ARG={$TAG_ID_ARG}"
 
@@ -68,6 +71,7 @@ object FeedRoutes {
 fun FeedbilNavHost(
     container: AppContainer,
     initialArticleId: Long? = null,
+    openedFromDailyRecommendation: Boolean = false,
     onInitialArticleHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -93,13 +97,23 @@ fun FeedbilNavHost(
             hasNotificationPermission = container.hasSyncNotificationPermission,
         )
     }
+    val dailyRecommendationViewModel: DailyRecommendationSettingsViewModel = viewModel {
+        DailyRecommendationSettingsViewModel(
+            store = container.dailyRecommendationSettingsStore,
+            hasNotificationPermission = container.hasSyncNotificationPermission,
+            startEmbeddingDownload = container.modelManager::downloadEmbedding,
+        )
+    }
 
-    // A completed-download notification can arrive cold or while the app is
-    // open; either way it opens the article exactly once.
-    LaunchedEffect(initialArticleId) {
+    // A completed-download or daily-recommendation notification can arrive cold
+    // or while the app is open; either way it opens the article exactly once.
+    LaunchedEffect(initialArticleId, openedFromDailyRecommendation) {
         if (initialArticleId != null) {
             navController.navigate(FeedRoutes.articleDetail(initialArticleId)) {
                 launchSingleTop = true
+            }
+            if (openedFromDailyRecommendation) {
+                container.recommendationRepository.markOpened(initialArticleId)
             }
             onInitialArticleHandled()
         }
@@ -147,12 +161,19 @@ fun FeedbilNavHost(
         composable(FeedRoutes.SETTINGS) {
             val modelConfig by modelConfigViewModel.uiState.collectAsStateWithLifecycle()
             val backgroundSync by backgroundSyncViewModel.uiState.collectAsStateWithLifecycle()
+            val dailyRecommendation by dailyRecommendationViewModel.uiState.collectAsStateWithLifecycle()
             SettingsRoute(
                 viewModel = retentionViewModel,
                 modelSummary = modelSummary(modelConfig.selection, modelConfig.modelState),
                 backgroundSync = backgroundSync.settings,
+                dailyRecommendationEnabled = dailyRecommendation.enabled,
                 onOpenBackgroundSync = {
                     navController.navigate(FeedRoutes.BACKGROUND_SYNC) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenDailyRecommendation = {
+                    navController.navigate(FeedRoutes.DAILY_RECOMMENDATION) {
                         launchSingleTop = true
                     }
                 },
@@ -187,6 +208,13 @@ fun FeedbilNavHost(
         composable(FeedRoutes.BACKGROUND_SYNC) {
             BackgroundSyncRoute(
                 viewModel = backgroundSyncViewModel,
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(FeedRoutes.DAILY_RECOMMENDATION) {
+            DailyRecommendationSettingsRoute(
+                viewModel = dailyRecommendationViewModel,
                 onBack = { navController.popBackStack() },
             )
         }

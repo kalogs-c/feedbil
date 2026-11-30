@@ -1,8 +1,9 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Steps 2–8 completed 2026-11-29; Steps 9–11 not implemented.
-D1/D2/D4/D5/D6/D7/D8/D9/D10/D11/D12 are approved and recorded.
+2026-11-29, Steps 2–9 completed 2026-11-29;
+Steps 10–11 not implemented.
+D1/D2/D3/D4/D5/D6/D7/D8/D9/D10/D11/D12 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
 > Active plan. Update the step checkboxes below as work progresses; `STATE.md`
@@ -228,7 +229,7 @@ JVM tests.
   local and closed after it (D11); stored podcast progress uses the latest
   position past one minute (D12). The suite has 819 JVM tests, all passing.
 
-- [ ] **Step 9 — Notification delivery and tap navigation (D3).**
+- [x] **Step 9 — Notification delivery and tap navigation (D3).**
   **Scope:** create a dedicated notification channel, post the recommendation
   with the localized title/body and an existing monochrome small icon, and use
   an immutable `PendingIntent` that opens `MainActivity` with the article id.
@@ -245,6 +246,12 @@ JVM tests.
   and content, pending-intent extras, duplicate-intent handling, and
   permission-denied behavior; Compose/navigation test where feasible. Device
   check for cold/warm/background taps and back-stack behavior.
+  Completed 2026-11-29: D3 is a Settings-page opt-in with a one-time rationale,
+  permission request and embedding download. `DailyRecommendationNotifier` posts
+  on its own channel with an immutable per-article intent; `DailyRecommendationDelivery`
+  re-checks the article and marks delivery only after posting. Taps navigate once
+  and record `markOpened`. A temporary app-start trigger runs until Step 10.
+  The suite has 848 JVM tests, all passing.
 
 - [ ] **Step 10 — WorkManager scheduling at 08:30 (D9).**
   **Scope:** add a pinned WorkManager dependency compatible with the current

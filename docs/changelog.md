@@ -877,3 +877,12 @@ selection before returning a typed result. Same-day retries close at 11:00 and
 pending selections survive process death (D11); stored podcast progress uses
 the latest position past one minute (D12). No notification is posted. The suite
 has 819 JVM tests, all passing, and both APKs assemble.
+
+### Post-MVP — Daily-recommendation delivery (2026-11-29)
+
+Step 9 adds the D3 Settings-page opt-in (on/off, one-time rationale, permission
+and embedding download), a dedicated notification channel with an immutable
+per-article deep link, and delivery that re-checks the article before posting.
+Taps open the exact article and record its opened time. The summary model is
+never auto-downloaded; the embedding file-import fallback stays deferred. The
+suite has 848 JVM tests, all passing, and both APKs assemble.

@@ -15,6 +15,7 @@ fun NotificationRationaleDialog(
     onDismiss: () -> Unit,
     @StringRes titleRes: Int = R.string.download_notification_rationale_title,
     @StringRes bodyRes: Int = R.string.download_notification_rationale_body,
+    @StringRes confirmRes: Int = R.string.download_notification_rationale_allow,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -22,7 +23,7 @@ fun NotificationRationaleDialog(
         text = { Text(stringResource(bodyRes)) },
         confirmButton = {
             TextButton(onClick = onAllow) {
-                Text(stringResource(R.string.download_notification_rationale_allow))
+                Text(stringResource(confirmRes))
             }
         },
         dismissButton = {

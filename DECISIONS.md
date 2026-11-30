@@ -103,6 +103,7 @@ kept for history and must not be implemented.
 
 - [D1 — LiteRT-LM 0.20.0 embedding runtime](docs/decisions/2026-11-29-daily-recommendation-embedding-runtime.md) — 2026-11-29
 - [D2 — EmbeddingGemma 2 Text 270M model and delivery](docs/decisions/2026-11-29-daily-recommendation-embedding-model-and-delivery.md) — 2026-11-29
+- [D3 — Daily recommendation enablement](docs/decisions/2026-11-29-daily-recommendation-enablement.md) — 2026-11-29
 - [D4 — Daily-recommendation history in Room](docs/decisions/2026-11-29-daily-recommendation-history.md) — 2026-11-29
 - [D5 — Best-effort refresh before ranking](docs/decisions/2026-11-29-daily-recommendation-refresh.md) — 2026-11-29
 - [D6 — Failed recommendation explanation](docs/decisions/2026-11-29-daily-recommendation-explanation-failure.md) — 2026-11-29

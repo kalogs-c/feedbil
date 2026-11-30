@@ -8,7 +8,18 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 8 of the daily-recommendation plan — the
+Last completed work: Step 9 of the daily-recommendation plan — notification
+delivery, D3 enablement and tap navigation. A new Settings entry mirrors
+background sync: an on/off switch, one-time rationale, `POST_NOTIFICATIONS`
+request and embedding-model download, with denials persisted and no re-prompt.
+`DailyRecommendationNotifier` posts the localized "Bom dia Feedbil" body on a
+dedicated channel with an immutable, stable per-article intent;
+`DailyRecommendationDelivery` re-checks the article before posting and marks it
+delivered only afterwards. Notification taps navigate once to the article and
+record `markOpened`. A temporary app-start trigger runs until Step 10. The suite
+has 848 JVM tests, all passing, and both APKs assemble.
+
+Previously on 2026-11-29: Step 8 of the daily-recommendation plan — the
 UI-independent `DailyRecommendationService`. It does a bounded best-effort
 refresh (D5), fills embeddings, builds the profile from existing signals
 (D8/D12), ranks, checks that the summary model is present (D10), generates one
@@ -151,17 +162,18 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 9 — notification delivery and tap
-navigation (D3). D3 is still unapproved: resolve it just before implementation.
-Steps 1–8 are committed; the Step 8 APK was installed and launched on
-SM-S928B before commit.
-Step 9 must use `DailyRecommendationService.run()`'s `Ready` result and must
-not post from inside the service.
+`docs/plans/daily-recommendation.md`, Step 10 — WorkManager scheduling at 08:30
+(D9). Steps 1–9 are committed; the Step 9 APK was installed and launched on
+SM-S928B before commit. Step 10 must replace `DailyRecommendationRunner`'s app-start trigger,
+gate scheduling on the persisted D3 enablement flag, and keep the existing
+notification delivery path.
 
 ## Open questions
 
-- D3 has a recommendation in the plan but is not approved yet.
-  Resolve each just before its step, as the working agreement requires.
+- D3 is approved and recorded: Settings-page on/off now, hour(s) later.
+- The user-provided embedding-model file fallback deferred from D2 is still
+  absent; if the anonymous download is unavailable, the feature stays enabled
+  but ranking has no vectors and the day is skipped.
 - D5 and D9 are approved — see `DECISIONS.md`: always best-effort refresh with
   no required-network constraint, and an isolated one-time 08:30 chain.
 - D11/D12 are approved and recorded. With D11, Step 10 must supply another
@@ -197,6 +209,14 @@ not post from inside the service.
   and TalkBack with font scaling.
 - Retention page: back, two rows, preset dialogs, selection and the save
   snackbar, including TalkBack and font scaling.
+- Daily recommendation settings: row and summary, on/off switch, one-time
+  rationale (allow and dismiss), permission grant/denial and no re-prompt after
+  denial, embedding download start, later manual permission grant, TalkBack and
+  large font scaling.
+- Daily recommendation notification: channel sound, localized title/body,
+  cold/warm/background taps, back-stack behavior, repeat tap, and TalkBack. A
+  fresh first run before 11:00 is needed because of D11; after that, use the
+  pending-recovery path.
 
 ## Not needed for most tasks
 

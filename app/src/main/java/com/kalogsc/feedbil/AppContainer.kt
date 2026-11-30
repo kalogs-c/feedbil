@@ -14,12 +14,15 @@ import com.kalogsc.feedbil.ai.ModelIdentity
 import com.kalogsc.feedbil.ai.ModelManager
 import com.kalogsc.feedbil.ai.ModelSpec
 import com.kalogsc.feedbil.ai.contentDisplayName
+import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.data.ArticleEmbeddingRepository
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.BackgroundSyncPreferences
 import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
 import com.kalogsc.feedbil.data.DailyRecommendationPreferences
 import com.kalogsc.feedbil.data.DailyRecommendationService
+import com.kalogsc.feedbil.data.DailyRecommendationSettingsPreferences
+import com.kalogsc.feedbil.data.DailyRecommendationSettingsStore
 import com.kalogsc.feedbil.data.ModelPreferences
 import com.kalogsc.feedbil.data.FeedRefreshService
 import com.kalogsc.feedbil.data.FeedRepository
@@ -33,6 +36,9 @@ import com.kalogsc.feedbil.data.download.DownloadPreferences
 import com.kalogsc.feedbil.data.download.DownloadRepository
 import com.kalogsc.feedbil.data.download.WorkManagerDownloadScheduler
 import com.kalogsc.feedbil.data.file.DocumentTextStore
+import com.kalogsc.feedbil.data.recommendation.DailyRecommendationDelivery
+import com.kalogsc.feedbil.data.recommendation.DailyRecommendationNotifier
+import com.kalogsc.feedbil.data.recommendation.DailyRecommendationRunner
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.opml.OpmlService
 import com.kalogsc.feedbil.data.local.MIGRATION_1_2
@@ -56,6 +62,9 @@ import com.kalogsc.feedbil.data.sync.SyncNotificationPreferenceStore
 import com.kalogsc.feedbil.data.sync.WorkManagerFeedSyncScheduler
 import com.kalogsc.feedbil.playback.PlaybackController
 import com.prof18.rssparser.RssParserBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
@@ -67,6 +76,8 @@ import java.util.concurrent.TimeUnit
 class AppContainer(
     context: Context,
     clock: () -> Long = System::currentTimeMillis,
+    private val applicationScope: CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     private val database: FeedbilDatabase = Room
         .databaseBuilder(context.applicationContext, FeedbilDatabase::class.java, DATABASE_NAME)
@@ -241,6 +252,30 @@ class AppContainer(
         dayStore = dailyRecommendationDayStore,
         clock = clock,
         zoneId = ZoneId.systemDefault(),
+    )
+
+    val dailyRecommendationSettingsStore: DailyRecommendationSettingsStore =
+        DailyRecommendationSettingsPreferences(context.applicationContext)
+
+    val dailyRecommendationNotifier = DailyRecommendationNotifier(context.applicationContext)
+
+    /** The only bridge from a `Ready` run to the notification platform. */
+    val dailyRecommendationDelivery = DailyRecommendationDelivery(
+        article = articleRepository::getById,
+        markDelivered = recommendationRepository::markDelivered,
+        poster = dailyRecommendationNotifier,
+        title = context.getString(R.string.daily_recommendation_title),
+        isEnabled = dailyRecommendationSettingsStore::isEnabled,
+        hasNotificationPermission = hasSyncNotificationPermission,
+    )
+
+    /** Removed when Step 10 installs the WorkManager trigger. */
+    val dailyRecommendationRunner = DailyRecommendationRunner(
+        isEnabled = dailyRecommendationSettingsStore::isEnabled,
+        hasNotificationPermission = hasSyncNotificationPermission,
+        run = dailyRecommendationService::run,
+        deliver = dailyRecommendationDelivery::deliver,
+        scope = applicationScope,
     )
 
     /** Built on first use; the media service is not started at app launch. */

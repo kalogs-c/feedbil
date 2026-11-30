@@ -11,17 +11,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.kalogsc.feedbil.data.download.DownloadIntents
+import com.kalogsc.feedbil.data.recommendation.DailyRecommendationIntents
 import com.kalogsc.feedbil.ui.FeedbilNavHost
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 
 class MainActivity : ComponentActivity() {
 
     private var openedArticleId by mutableStateOf<Long?>(null)
+    private var openedFromDailyRecommendation by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         openedArticleId = articleIdFrom(intent)
+        openedFromDailyRecommendation = DailyRecommendationIntents.isFromDailyRecommendation(intent)
 
         val container = (application as FeedbilApplication).container
 
@@ -30,9 +33,11 @@ class MainActivity : ComponentActivity() {
                 FeedbilNavHost(
                     container = container,
                     initialArticleId = openedArticleId,
+                    openedFromDailyRecommendation = openedFromDailyRecommendation,
                     onInitialArticleHandled = {
                         openedArticleId = null
-                        intent.removeExtra(DownloadIntents.EXTRA_ARTICLE_ID)
+                        openedFromDailyRecommendation = false
+                        DailyRecommendationIntents.clear(intent)
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -44,6 +49,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openedArticleId = articleIdFrom(intent)
+        openedFromDailyRecommendation = DailyRecommendationIntents.isFromDailyRecommendation(intent)
     }
 
     private fun articleIdFrom(intent: Intent?): Long? =

@@ -31,9 +31,11 @@ fun SettingsRoute(
     viewModel: RetentionSettingsViewModel,
     modelSummary: String,
     backgroundSync: BackgroundSyncSettings,
+    dailyRecommendationEnabled: Boolean = false,
     onOpenRetention: () -> Unit,
     onOpenModel: () -> Unit,
     onOpenBackgroundSync: () -> Unit,
+    onOpenDailyRecommendation: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -43,24 +45,28 @@ fun SettingsRoute(
         retention = state.retention,
         modelSummary = modelSummary,
         backgroundSync = backgroundSync,
+        dailyRecommendationEnabled = dailyRecommendationEnabled,
         onOpenRetention = onOpenRetention,
         onOpenModel = onOpenModel,
         onOpenBackgroundSync = onOpenBackgroundSync,
+        onOpenDailyRecommendation = onOpenDailyRecommendation,
         onBack = onBack,
         modifier = modifier,
     )
 }
 
-/** Settings page: entries for the model, retention and background sync. */
+/** Settings page: entries for the model, retention and background work. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     retention: RetentionSettings,
     modelSummary: String,
     backgroundSync: BackgroundSyncSettings,
+    dailyRecommendationEnabled: Boolean = false,
     onOpenRetention: () -> Unit,
     onOpenModel: () -> Unit,
     onOpenBackgroundSync: () -> Unit,
+    onOpenDailyRecommendation: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -124,6 +130,27 @@ fun SettingsScreen(
                     .clickable(
                         onClickLabel = stringResource(R.string.settings_background_sync_open),
                         onClick = onOpenBackgroundSync,
+                    ),
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_daily_recommendation)) },
+                supportingContent = {
+                    Text(
+                        stringResource(
+                            if (dailyRecommendationEnabled) {
+                                R.string.settings_daily_recommendation_enabled
+                            } else {
+                                R.string.settings_daily_recommendation_disabled
+                            },
+                        ),
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_daily_recommendation")
+                    .clickable(
+                        onClickLabel = stringResource(R.string.settings_daily_recommendation_open),
+                        onClick = onOpenDailyRecommendation,
                     ),
             )
         }

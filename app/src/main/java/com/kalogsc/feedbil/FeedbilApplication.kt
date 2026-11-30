@@ -28,7 +28,8 @@ class FeedbilApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
+        container = AppContainer(this, applicationScope = applicationScope)
+        container.dailyRecommendationRunner.runIfEnabled()
         applicationScope.launch {
             runCatching {
                 container.articleRepository.pruneAll()
