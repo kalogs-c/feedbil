@@ -401,3 +401,21 @@ issues only; it is not a roadmap. Update it as milestones complete.
   re-targeted; a DST offset change leaves the already-correct absolute target
   alone. Cold/warm/background notification taps, the back stack, TalkBack
   and actual 08:30 delivery under Doze still need a device check.
+
+- Article search is hybrid. The text pass strips markup and entities and
+  indexes a bounded title and excerpt (300 and 600 characters), not the full
+  article body, and it deliberately ignores the active feed/tag filter. The
+  semantic pass needs cached vectors and uses the same 320-character excerpt as
+  the daily cache; the bounded backfill runs at app start, after a successful
+  refresh and after the embedding model becomes ready, but only while the app
+  process is alive, so a large existing library improves over several sessions.
+  A semantic query can wait behind the batch that is currently being indexed
+  (up to 10 articles). The cosine-only result floor (0.78), the weights and the
+  six-related cap are provisional until real pt-BR queries are checked on a
+  device. Text results never wait for the model; a missing or dismissed model
+  prompt leaves search text-only. Each semantic query loads the embedding
+  engine once, so the first pass after a pause adds roughly a second of native
+  work after the debounce. Text tokens are optimized for Latin scripts; letters
+  that do not decompose (for example ø or ł) and non-Latin scripts are not
+  searched reliably. TalkBack, font scaling, keyboard behavior and the
+  search-field layout still need a device check.

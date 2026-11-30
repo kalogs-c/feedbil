@@ -962,7 +962,7 @@ re-posted on SM-S928B for a visual check. Not committed.
 
 Notification posting now uses a shared helper: before Android 13 it reads the
 app-level notification switch instead of the nonexistent runtime permission, so
-the opt-in works on API 26–32. Delivery also skips when the dedicated channel is
+the opt-in works on API 26-32. Delivery also skips when the dedicated channel is
 disabled, avoiding wasted inference. The 08:30 chain persists its absolute
 target and no longer replaces a due or running request after a DST or zone
 change; only a future request is re-targeted, and only on a zone-id change. The
@@ -972,3 +972,19 @@ repeated service branches. New tests cover the permission helper, blocked
 channel, schedule target and prefix normalization. The full JVM suite (905 tests)
 passes; both APKs assemble; the debug APK cold-launched on SM-S928B. Not
 committed.
+
+### Post-MVP - Article search (2026-11-30)
+
+The article list top bar now opens an inline search field. A local, accent- and
+case-insensitive pass over titles and feed excerpts runs on every keystroke; a
+debounced EmbeddingGemma pass then reranks those matches and adds up to six
+related articles from cached vectors. Search stays text-only when the model or
+vectors are missing, offers the existing 165 MB embedding download once, and
+backfills vectors in bounded sessions at launch, after refresh and after the
+download. Hybrid merging, coordinator budgets, the semantic searcher and the
+ViewModel states have JVM tests; the full suite (950 tests) passes. Device
+quality, latency, TalkBack and the provisional semantic floor are user checks.
+Decision: `DECISIONS.md`. Not committed.
+
+
+

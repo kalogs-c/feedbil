@@ -117,6 +117,10 @@ kept for history and must not be implemented.
 - [Ranking relevance threshold](docs/decisions/2026-11-29-daily-recommendation-ranking-threshold.md) — 2026-11-29
 - [D13 — Stale pending recommendation cleanup](docs/decisions/2026-11-30-daily-recommendation-stale-pending-cleanup.md) — 2026-11-30
 
+## Search
+
+- [Article search: local text plus cached EmbeddingGemma vectors](docs/decisions/2026-11-30-article-search-hybrid-embeddings.md) — 2026-11-30
+
 ## Quality and accessibility
 
 - [Storage tests on the JVM with Robolectric](docs/decisions/2026-11-18-storage-tests-on-the-jvm-with-robolectric.md) — 2026-11-18

@@ -8,7 +8,19 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: daily-recommendation review fixes. Notification posting now
+Last completed work: hybrid article search. A search icon in the article list
+top bar opens an inline field. A local accent-insensitive pass over title and
+feed excerpt returns results on every keystroke; after a 400 ms pause one
+EmbeddingGemma query vector reranks those matches and appends up to six related
+articles from cached vectors. Search stays text-only when the model or vectors
+are missing, offers the existing 165 MB embedding download once, and fills
+vectors in bounded sessions at app start, after manual refresh and when the
+model becomes ready. Hybrid ranking, the coordinator, the semantic searcher and
+the ViewModel states have JVM tests; the full suite (950 tests) passes. Not
+committed; the user will test search on the device. Next task: device
+verification, then choose the next backlog item.
+
+Previously: daily-recommendation review fixes. Notification posting now
 goes through one helper: before Android 13 it reads the app-level notification
 switch instead of the nonexistent runtime permission, so the opt-in works on API
 26–32. Delivery also treats a disabled "Recomendação diária" channel as blocked
@@ -239,12 +251,12 @@ file per decision under `docs/decisions/`, and open plans live in
 
 ## Next task
 
-Evaluate the follow-up fix for article resurrection: a trimmed article still
-served by the RSS feed can be reinserted as a fresh row, losing read state,
-podcast progress, summary, chapters, embeddings and recommendation history.
-Decide the preservation strategy (e.g. read/identity tombstone or avoiding
-delete/recreate for still-served items) before implementing. No code committed
-for the date-only trim change yet; user is testing it on device first.
+User device verification of article search, then choose the next code task. The
+article-resurrection follow-up is still open: a trimmed article that the RSS
+feed still serves can be reinserted as a fresh row, losing read state, podcast
+progress, summary, chapters, embeddings and recommendation history. Decide the
+preservation strategy before implementing. No code is committed for the
+date-only trim change yet; the user is testing it on device first.
 
 ## Open questions
 
@@ -279,11 +291,29 @@ for the date-only trim change yet; user is testing it on device first.
   trim removed the unread-first cycle, but a deleted row that the feed still
   serves is reinserted as fresh (loses read/progress/summary/chapters/embeddings/
   recommendation history). Needs a follow-up design decision.
+- Search semantic quality is uncalibrated: the 0.78 cosine floor, the text
+  weight and the six-related cap are provisional and need real pt-BR queries on
+  a device. Text search covers titles and the feed excerpt (`description`) only.
+- Search backfill runs only while the app process is alive (three batches of 20
+  at launch, after refresh, and after download). If coverage lags on a large
+  library, move it to a WorkManager chain; do not make the first query embed
+  missing articles.
+- The one-time search model prompt can be dismissed permanently; after that,
+  semantic search only turns on if the embedding model is downloaded through
+  daily recommendations or elsewhere. Search itself keeps working text-only.
 
 ## Pending device verification (user)
 
 - Article list top bar shows "Feedbil", including with TalkBack and large font
   scaling.
+- Article search: the top-bar icon, field focus/keyboard, typing and clearing,
+  accent-insensitive text results across feeds, system back and the top-bar back,
+  opening a result and returning to the same query. Check the debounced semantic
+  pass with real pt-BR queries (including conceptual queries with no exact word
+  match), latency, whether the six related results are useful, the one-time model
+  prompt with download/progress/cancel, text-only behavior after dismissal, and
+  TalkBack/large font scaling. Search ignores the active feed/tag filter on
+  purpose; confirm that feels right.
 - Background sync: the battery warning on every activation ("Entendi" and
   "Abrir bateria", including TalkBack and large font scaling), enabling/disabling
   the schedule, each preset interval, Doze/battery delay, reboot, force-stop,
