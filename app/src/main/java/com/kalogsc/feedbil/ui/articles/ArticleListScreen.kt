@@ -100,6 +100,7 @@ import com.kalogsc.feedbil.ui.common.TopBarMenuItem
 import com.kalogsc.feedbil.ui.common.TopBarOverflowMenu
 import com.kalogsc.feedbil.ui.common.UnreadChip
 import com.kalogsc.feedbil.ui.theme.FeedbilTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Instant
@@ -109,6 +110,22 @@ private const val DRAWER_WIDTH_FRACTION = 0.80f
 
 /** Standard small TopAppBar height; aligns the drawer list with the article list. */
 private val TOP_APP_BAR_HEIGHT = 64.dp
+
+/**
+ * Whether a hamburger tap should start a drawer-opening animation. The drawer must
+ * be settled closed: an in-flight open job, an animation or a swipe toward another
+ * state must all finish first, so rapid taps cannot launch competing animations.
+ */
+internal fun shouldOpenDrawer(
+    openingJobActive: Boolean,
+    currentValue: DrawerValue,
+    targetValue: DrawerValue,
+    isAnimationRunning: Boolean,
+): Boolean =
+    !openingJobActive &&
+        currentValue == DrawerValue.Closed &&
+        targetValue == DrawerValue.Closed &&
+        !isAnimationRunning
 
 @Composable
 fun ArticleListRoute(
@@ -209,7 +226,22 @@ fun ArticleListScreen(
     val drawerScope = rememberCoroutineScope()
     val hamburgerFocus = remember { FocusRequester() }
     var drawerSessionOpened by remember { mutableStateOf(false) }
+    var openDrawerJob by remember { mutableStateOf<Job?>(null) }
     val closeDrawer = { drawerScope.launch { drawerState.close() } }
+    // Keep the hamburger responsive during navigation transitions while the job
+    // and drawer state checks still prevent competing open animations.
+    val openDrawer = {
+        if (
+            shouldOpenDrawer(
+                openingJobActive = openDrawerJob?.isActive == true,
+                currentValue = drawerState.currentValue,
+                targetValue = drawerState.targetValue,
+                isAnimationRunning = drawerState.isAnimationRunning,
+            )
+        ) {
+            openDrawerJob = drawerScope.launch { drawerState.open() }
+        }
+    }
     val unreadCounts = remember(state.allArticles) { countUnreadArticles(state.allArticles) }
     LaunchedEffect(drawerState.isOpen) {
         // Track state, not clicks: swipe-opened sessions also need focus back.
@@ -246,7 +278,7 @@ fun ArticleListScreen(
                 TopAppBar(
                     navigationIcon = {
                         IconButton(
-                            onClick = { drawerScope.launch { drawerState.open() } },
+                            onClick = openDrawer,
                             modifier = Modifier.focusRequester(hamburgerFocus),
                         ) {
                             Icon(

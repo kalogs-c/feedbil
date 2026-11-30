@@ -928,3 +928,14 @@ cleanup on Main. Cancellation during cleanup is rethrown instead of being
 logged as a cleanup failure. A focused test checks that cleanup uses the
 injected dispatcher. `com.kalogsc.feedbil.data.*` unit tests (292) pass; the
 debug APK was installed and launched on SM-S928B. Not committed.
+
+### Post-MVP — Rapid back and drawer-tap hardening (2026-11-30)
+
+User back and save-completion pops now use the destination-scoped
+`dropUnlessResumed` guard and pop only when another destination remains, so a
+stale second tap cannot empty the NavHost. The hamburger stays responsive during
+navigation transitions; a one-flight job and settled-state checks still prevent
+competing drawer animations. Navigation uses spring fades instead of the default
+700 ms tween. Tests cover root back safety, unsettled drawer states and a
+hamburger tap at `STARTED`. The full JVM suite (893 tests) passes; the debug APK
+installed and cold-launched on SM-S928B. Not committed.

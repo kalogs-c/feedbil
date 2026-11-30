@@ -8,20 +8,24 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: manual-refresh jank fix, scope A+B without Paging. Feed
-fetches remain bounded and parallel, while article writes and `markFetched()` are
-serial in feed order under the existing mutex and injected IO dispatcher. Storage
-now diffs audio/image/chapter metadata before writing, preserves retention and
-`StoreResult`, and skips unchanged chapter rewrites. Article mapping and Room-driven
-filtering run off Main with duplicate snapshots suppressed. The Compose list
-memoizes derived data and uses per-article keyed lazy items with sticky date headers;
-date labels still react to local-date and timezone changes. Independent simplify
-and correctness reviews completed; their findings were addressed. The full JVM
-suite passed (886 tests, zero failures), and the debug APK assembled, installed and
-cold-launched on SM-S928B (`192.168.15.2:44453`) with no fatal logcat entries.
-The user confirmed the installed build works perfectly on SM-S928B. Next task: not
-yet selected. Before/after emission and scroll-FPS measurements were not recorded;
-feeds with real changes can still emit N distinct states because per-feed transactions remain.
+Last completed work: rapid back/hamburger hardening with Feeder-style responsiveness.
+User back and save-completion pops now run through the destination-scoped
+`dropUnlessResumed` guard and `popBackStackAboveRoot()`, so a stale event cannot
+empty the NavHost. The hamburger responds immediately during navigation
+transitions; a one-flight job and settled-state checks still prevent competing
+drawer animations. `NavHost` uses spring fades instead of the default 700 ms
+tween. Independent simplify and correctness reviews completed; their findings
+were addressed, including guarding save-completion pops. The low-severity
+pre-existing forward double-tap issue remains deferred. The full JVM suite passed
+(893 tests, zero failures), and the debug APK assembled, installed and
+cold-launched on SM-S928B (`192.168.15.2:44453`, 698 ms); the process is alive and
+the crash buffer is empty. Not committed; the user will test the rapid menu →
+back → hamburger sequence. Next task: not yet selected.
+
+Previously on 2026-11-30: manual-refresh jank fix, scope A+B without Paging. Feed
+fetches stayed bounded and parallel while article writes and `markFetched()`
+stayed serial; storage now diffs metadata before writes and the list memoizes
+date groups. The user confirmed the installed build works.
 
 Previously on 2026-11-30: removed unread-first count retention. `ArticleDao.trimToLimit`
 now keeps the newest `maxArticlesPerFeed` by `publishedAt DESC, id DESC`,

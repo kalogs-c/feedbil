@@ -1,11 +1,15 @@
 package com.kalogsc.feedbil.ui
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -67,6 +71,25 @@ object FeedRoutes {
     fun tagForm(tagId: Long): String = "tagForm?$TAG_ID_ARG=$tagId"
 }
 
+/**
+ * Pops the current destination only when another destination is below it. A rapid
+ * second back tap can otherwise pop the start destination and leave the NavHost
+ * blank, which the user can only escape by restarting the app.
+ */
+internal fun NavController.popBackStackAboveRoot(): Boolean {
+    if (previousBackStackEntry == null) return false
+    return popBackStack()
+}
+
+/**
+ * A pop action that ignores calls while this destination is leaving composition.
+ * The wrapper is created inside each destination, so it observes that destination's
+ * lifecycle rather than the activity's lifecycle.
+ */
+@Composable
+private fun safePopAction(navController: NavController): () -> Unit =
+    dropUnlessResumed { navController.popBackStackAboveRoot() }
+
 @Composable
 fun FeedbilNavHost(
     container: AppContainer,
@@ -125,6 +148,10 @@ fun FeedbilNavHost(
         navController = navController,
         startDestination = FeedRoutes.ARTICLE_LIST,
         modifier = modifier,
+        // Spring fades settle quicker than Navigation's 700 ms default tween,
+        // keeping the outgoing screen from intercepting rapid taps for long.
+        enterTransition = { fadeIn() },
+        exitTransition = { fadeOut() },
     ) {
         composable(FeedRoutes.ARTICLE_LIST) {
             val viewModel: ArticleListViewModel = viewModel {
@@ -189,35 +216,35 @@ fun FeedbilNavHost(
                         launchSingleTop = true
                     }
                 },
-                onBack = { navController.popBackStack() },
+                onBack = safePopAction(navController),
             )
         }
 
         composable(FeedRoutes.MODEL) {
             ModelConfigRoute(
                 viewModel = modelConfigViewModel,
-                onBack = { navController.popBackStack() },
+                onBack = safePopAction(navController),
             )
         }
 
         composable(FeedRoutes.RETENTION) {
             RetentionRoute(
                 viewModel = retentionViewModel,
-                onBack = { navController.popBackStack() },
+                onBack = safePopAction(navController),
             )
         }
 
         composable(FeedRoutes.BACKGROUND_SYNC) {
             BackgroundSyncRoute(
                 viewModel = backgroundSyncViewModel,
-                onBack = { navController.popBackStack() },
+                onBack = safePopAction(navController),
             )
         }
 
         composable(FeedRoutes.DAILY_RECOMMENDATION) {
             DailyRecommendationSettingsRoute(
                 viewModel = dailyRecommendationViewModel,
-                onBack = { navController.popBackStack() },
+                onBack = safePopAction(navController),
             )
         }
 
@@ -249,7 +276,7 @@ fun FeedbilNavHost(
             }
             ArticleDetailRoute(
                 viewModel = viewModel,
-                onBack = { navController.popBackStack() },
+                onBack = safePopAction(navController),
             )
         }
 
@@ -262,7 +289,7 @@ fun FeedbilNavHost(
                 documentStore = container.documentTextStore,
                 onAddFeed = { navController.navigate(FeedRoutes.feedForm()) },
                 onEditFeed = { feedId -> navController.navigate(FeedRoutes.feedForm(feedId)) },
-                onBack = { navController.popBackStack() },
+                onBack = safePopAction(navController),
             )
         }
 
@@ -287,8 +314,8 @@ fun FeedbilNavHost(
             }
             FeedFormRoute(
                 viewModel = viewModel,
-                onSaved = { navController.popBackStack() },
-                onBack = { navController.popBackStack() },
+                onSaved = safePopAction(navController),
+                onBack = safePopAction(navController),
             )
         }
 
@@ -299,7 +326,7 @@ fun FeedbilNavHost(
             TagListRoute(
                 viewModel = viewModel,
                 onOpenTag = { tagId -> navController.navigate(FeedRoutes.tagForm(tagId)) },
-                onBack = { navController.popBackStack() },
+                onBack = safePopAction(navController),
             )
         }
 
@@ -320,8 +347,8 @@ fun FeedbilNavHost(
             }
             TagFormRoute(
                 viewModel = viewModel,
-                onSaved = { navController.popBackStack() },
-                onBack = { navController.popBackStack() },
+                onSaved = safePopAction(navController),
+                onBack = safePopAction(navController),
             )
         }
     }
