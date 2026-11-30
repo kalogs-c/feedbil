@@ -12,11 +12,14 @@ import com.kalogsc.feedbil.ai.LiteRtArticleSummarizer
 import com.kalogsc.feedbil.ai.ModelFileImporter
 import com.kalogsc.feedbil.ai.ModelIdentity
 import com.kalogsc.feedbil.ai.ModelManager
+import com.kalogsc.feedbil.ai.ModelSpec
 import com.kalogsc.feedbil.ai.contentDisplayName
 import com.kalogsc.feedbil.data.ArticleEmbeddingRepository
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.BackgroundSyncPreferences
 import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
+import com.kalogsc.feedbil.data.DailyRecommendationPreferences
+import com.kalogsc.feedbil.data.DailyRecommendationService
 import com.kalogsc.feedbil.data.ModelPreferences
 import com.kalogsc.feedbil.data.FeedRefreshService
 import com.kalogsc.feedbil.data.FeedRepository
@@ -54,6 +57,7 @@ import com.kalogsc.feedbil.data.sync.WorkManagerFeedSyncScheduler
 import com.kalogsc.feedbil.playback.PlaybackController
 import com.prof18.rssparser.RssParserBuilder
 import okhttp3.OkHttpClient
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
@@ -212,6 +216,31 @@ class AppContainer(
         cache = articleEmbeddingRepository,
         embedder = articleEmbedder,
         clock = clock,
+    )
+
+    val dailyRecommendationDayStore = DailyRecommendationPreferences(context.applicationContext)
+
+    /** No scheduler or notification here; only the daily pipeline and its state. */
+    val dailyRecommendationService = DailyRecommendationService(
+        refresh = { feedRefreshService.refreshAll() },
+        articles = articleRepository::all,
+        article = articleRepository::getById,
+        vectors = {
+            articleEmbeddingRepository.valid(
+                ModelSpec.EMBEDDING.fileName,
+                checkNotNull(ModelSpec.EMBEDDING.dimension),
+            )
+        },
+        recommendations = recommendationRepository::all,
+        playbackPositions = articleRepository::allPlaybackPositions,
+        feedNames = { feedRepository.getAll().associate { it.id to it.name } },
+        record = recommendationRepository::record,
+        ensureEmbeddings = embeddingCacheService::ensureEmbeddings,
+        summarizer = articleSummarizer,
+        hasSummaryModel = modelManager::isAvailable,
+        dayStore = dailyRecommendationDayStore,
+        clock = clock,
+        zoneId = ZoneId.systemDefault(),
     )
 
     /** Built on first use; the media service is not started at app launch. */

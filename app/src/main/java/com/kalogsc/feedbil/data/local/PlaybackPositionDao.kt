@@ -11,6 +11,9 @@ interface PlaybackPositionDao {
     @Query("SELECT * FROM playback_positions WHERE articleId = :articleId")
     suspend fun get(articleId: Long): PlaybackPositionEntity?
 
+    @Query("SELECT * FROM playback_positions")
+    suspend fun all(): List<PlaybackPositionEntity>
+
     @Upsert
     suspend fun upsert(position: PlaybackPositionEntity)
 }

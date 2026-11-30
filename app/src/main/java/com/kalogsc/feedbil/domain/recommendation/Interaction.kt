@@ -2,8 +2,9 @@ package com.kalogsc.feedbil.domain.recommendation
 
 /**
  * One observed interaction with an article. [at] is epoch millis; [strength] is
- * only meaningful for [InteractionType.PODCAST_PROGRESS], where it is the
- * fraction of the episode that was heard.
+ * only meaningful for [InteractionType.PODCAST_PROGRESS], where it is the heard
+ * fraction when a duration is known, or a neutral 1.0 when it is reconstructed
+ * from a saved position.
  */
 data class Interaction(
     val articleId: Long,
@@ -13,7 +14,7 @@ data class Interaction(
     val strength: Double = 1.0,
 ) {
     companion object {
-        const val MIN_PODCAST_DURATION_MS = 60_000L
+        private const val MIN_PODCAST_DURATION_MS = 60_000L
         const val MIN_PODCAST_FRACTION = 0.10
 
         /**
@@ -37,6 +38,29 @@ data class Interaction(
                 type = InteractionType.PODCAST_PROGRESS,
                 strength = fraction.coerceAtMost(1.0),
             )
+        }
+
+        /**
+         * Podcast progress reconstructed from stored history. Durations are not
+         * persisted, so the 10% fraction rule cannot be reapplied later; a saved
+         * offset of at least one minute is a meaningful signal with neutral
+         * strength. Callers must emit at most one interaction per article.
+         */
+        fun podcastProgressFromPosition(
+            articleId: Long,
+            feedId: Long,
+            at: Long,
+            positionMs: Long,
+        ): Interaction? = if (positionMs >= MIN_PODCAST_DURATION_MS) {
+            Interaction(
+                articleId = articleId,
+                feedId = feedId,
+                at = at,
+                type = InteractionType.PODCAST_PROGRESS,
+                strength = 1.0,
+            )
+        } else {
+            null
         }
     }
 }

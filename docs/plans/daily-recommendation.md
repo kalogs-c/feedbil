@@ -1,8 +1,8 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Steps 2–7 completed 2026-11-29; Steps 8–11 not implemented.
-D1/D2/D4/D5/D6/D7/D8/D9/D10 are approved and recorded.
+2026-11-29, Steps 2–8 completed 2026-11-29; Steps 9–11 not implemented.
+D1/D2/D4/D5/D6/D7/D8/D9/D10/D11/D12 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
 > Active plan. Update the step checkboxes below as work progresses; `STATE.md`
@@ -206,7 +206,7 @@ JVM tests.
   string resource title; failure tests prove no content is produced for
   empty/failed results. No device inference is required for these tests.
 
-- [ ] **Step 8 — Daily recommendation orchestrator (D5).**
+- [x] **Step 8 — Daily recommendation orchestrator (D5, D10–D12).**
   **Scope:** a UI-independent `DailyRecommendationService` that attempts a
   bounded best-effort refresh (D5), builds the profile, ensures embeddings,
   ranks, generates the explanation, and persists the selection/delivery state.
@@ -223,6 +223,10 @@ JVM tests.
   failure, embedding failure, LLM failure, and an article deleted between
   selection and persistence. Assert that failure paths do not create a
   deliverable recommendation.
+  Completed 2026-11-29: `DailyRecommendationService` is wired in `AppContainer`
+  with no notification side effect. Same-day retries are allowed before 11:00
+  local and closed after it (D11); stored podcast progress uses the latest
+  position past one minute (D12). The suite has 819 JVM tests, all passing.
 
 - [ ] **Step 9 — Notification delivery and tap navigation (D3).**
   **Scope:** create a dedicated notification channel, post the recommendation

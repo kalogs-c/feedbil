@@ -110,6 +110,8 @@ kept for history and must not be implemented.
 - [D8 — Interaction signals for the interest profile](docs/decisions/2026-11-29-daily-recommendation-interaction-signals.md) — 2026-11-29
 - [D9 — Isolated 08:30 work chain](docs/decisions/2026-11-29-daily-recommendation-scheduler.md) — 2026-11-29
 - [D10 — Summary-model availability](docs/decisions/2026-11-29-daily-recommendation-llm-availability.md) — 2026-11-29
+- [D11 — Daily retry window and pending recovery](docs/decisions/2026-11-29-daily-recommendation-retry-window.md) — 2026-11-29
+- [D12 — Podcast progress from stored positions](docs/decisions/2026-11-29-daily-recommendation-podcast-position.md) — 2026-11-29
 - [Ranking relevance threshold](docs/decisions/2026-11-29-daily-recommendation-ranking-threshold.md) — 2026-11-29
 
 ## Quality and accessibility

@@ -75,7 +75,8 @@ object InterestProfileBuilder {
             vector.all { !it.isNaN() && !it.isInfinite() } &&
             vector.any { it != 0f }
 
-    private fun signalWeight(interaction: Interaction): Double = when (interaction.type) {
+    /** Shared with prompt-label selection so both use the same signal weights. */
+    fun signalWeight(interaction: Interaction): Double = when (interaction.type) {
         InteractionType.OPENED,
         InteractionType.RECOMMENDATION_OPENED,
         -> interaction.type.baseWeight

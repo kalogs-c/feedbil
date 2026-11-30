@@ -194,6 +194,10 @@ class ArticleRepository(
     suspend fun getPlaybackPosition(articleId: Long): PlaybackPosition? =
         playbackPositionDao.get(articleId)?.toDomain()
 
+    /** All saved offsets; the daily interest profile needs the full history. */
+    suspend fun allPlaybackPositions(): List<PlaybackPosition> =
+        playbackPositionDao.all().map { it.toDomain() }
+
     /** Saves an offset with the current time as its update timestamp. */
     suspend fun savePlaybackPosition(articleId: Long, positionMs: Long) {
         playbackPositionDao.upsert(

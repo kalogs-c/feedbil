@@ -867,3 +867,13 @@ output yields no notification (D6/D10); every ready sentence is framed as a
 suggestion. The `Bom dia Feedbil` title is a string resource and the existing
 summarizer is reused. The suite has 794 JVM tests, all passing, and both APKs
 assemble.
+
+### Post-MVP — Daily-recommendation orchestrator (2026-11-29)
+
+Step 8 adds a UI-independent `DailyRecommendationService` that refreshes feeds
+within a bounded budget, fills embeddings, profiles existing signals, ranks,
+checks model availability, generates an explanation and persists a pending
+selection before returning a typed result. Same-day retries close at 11:00 and
+pending selections survive process death (D11); stored podcast progress uses
+the latest position past one minute (D12). No notification is posted. The suite
+has 819 JVM tests, all passing, and both APKs assemble.

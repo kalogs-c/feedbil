@@ -8,14 +8,23 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: Step 7 of the daily-recommendation plan — explanation and
-notification text. `RecommendationPromptBuilder` builds a bounded pt-BR prompt
-from the title, a 400-character excerpt and up to three grounded interests;
-`RecommendationExplanation` maps model results to a suggestion-framed sentence
-or a typed skip (D6/D10); `NotificationContentBuilder` requires a non-blank
-localized title and body, with a new `Bom dia Feedbil` string. The existing
-`ArticleSummarizer` is reused unchanged. The suite has 794 JVM tests, all
-passing, and both APKs assemble.
+Last completed work: Step 8 of the daily-recommendation plan — the
+UI-independent `DailyRecommendationService`. It does a bounded best-effort
+refresh (D5), fills embeddings, builds the profile from existing signals
+(D8/D12), ranks, checks that the summary model is present (D10), generates one
+suggestion and persists a pending `Recommendation` before returning `Ready`.
+Day state is local: failures before 11:00 are retryable, after 11:00 the day is
+closed, and a pending selection is recovered even after the cut-off (D11). Fake
+tests cover success, skips, failures, retries, timezone and crash recovery. The
+suite has 819 JVM tests, all passing, and both APKs assemble.
+
+Previously on 2026-11-29: Step 7 of the daily-recommendation plan — explanation
+and notification text. `RecommendationPromptBuilder` builds a bounded pt-BR
+prompt from the title, a 400-character excerpt and up to three grounded
+interests; `RecommendationExplanation` maps model results to a suggestion-framed
+sentence or a typed skip (D6/D10); `NotificationContentBuilder` requires a
+non-blank localized title and body. The existing `ArticleSummarizer` is reused
+unchanged. The suite had 794 JVM tests, all passing.
 
 Previously on 2026-11-29: Step 6 of the daily-recommendation plan — a pure
 `RecommendationRanker`. It filters unread, not-recently-recommended, substantial
@@ -142,9 +151,12 @@ file per decision under `docs/decisions/`, and open plans live in
 ## Next task
 
 Daily personalized article recommendation:
-`docs/plans/daily-recommendation.md`, Step 8 — daily recommendation
-orchestrator (D5). The gate is already approved; no new decision is needed.
-Steps 1–6 are committed; Step 7 is uncommitted pending the user's confirmation.
+`docs/plans/daily-recommendation.md`, Step 9 — notification delivery and tap
+navigation (D3). D3 is still unapproved: resolve it just before implementation.
+Steps 1–8 are committed; the Step 8 APK was installed and launched on
+SM-S928B before commit.
+Step 9 must use `DailyRecommendationService.run()`'s `Ready` result and must
+not post from inside the service.
 
 ## Open questions
 
@@ -152,6 +164,10 @@ Steps 1–6 are committed; Step 7 is uncommitted pending the user's confirmation
   Resolve each just before its step, as the working agreement requires.
 - D5 and D9 are approved — see `DECISIONS.md`: always best-effort refresh with
   no required-network constraint, and an isolated one-time 08:30 chain.
+- D11/D12 are approved and recorded. With D11, Step 10 must supply another
+  trigger before 11:00 for same-day retries to actually happen.
+- Trade-off to revisit: a pending selection from a previous local day is not
+  delivered late, and its article remains excluded by D4's unique history.
 
 ## Pending device verification (user)
 

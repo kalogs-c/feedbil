@@ -52,6 +52,16 @@ class RecommendationPromptBuilderTest {
     }
 
     @Test
+    fun `an oversized grounded label is bounded`() {
+        val longLabel = "Título " .repeat(100)
+        val excerpt = "Um trecho suficientemente longo sobre notícias de tecnologia local."
+        val input = RecommendationPromptBuilder.build(title = "Título", excerpt = excerpt, interests = listOf(longLabel))
+
+        assertTrue(input!!.prompt.contains(longLabel.take(RecommendationPromptBuilder.MAX_INTEREST_CHARS)))
+        assertFalse(input.prompt.contains(longLabel))
+    }
+
+    @Test
     fun `a title is optional`() {
         val excerpt = "Um trecho suficientemente longo sobre notícias de tecnologia local."
         val input = RecommendationPromptBuilder.build(title = null, excerpt = excerpt)

@@ -10,6 +10,7 @@ object RecommendationPromptBuilder {
     const val MAX_TITLE_CHARS = 120
     const val MAX_EXCERPT_CHARS = 400
     const val MAX_INTEREST_ITEMS = 3
+    const val MAX_INTEREST_CHARS = 120
     const val MAX_OUTPUT_TOKENS = 60
     const val MIN_EXCERPT_CHARS = 40
     /** The final body adds a two-word "Pode interessar" prefix. */
@@ -42,6 +43,7 @@ object RecommendationPromptBuilder {
             ?: return null
         val cleanInterests = interests
             .map(::sanitize)
+            .map { it.take(MAX_INTEREST_CHARS) }
             .filter { it.isNotEmpty() }
             .take(MAX_INTEREST_ITEMS)
 
