@@ -884,5 +884,14 @@ Step 9 adds the D3 Settings-page opt-in (on/off, one-time rationale, permission
 and embedding download), a dedicated notification channel with an immutable
 per-article deep link, and delivery that re-checks the article before posting.
 Taps open the exact article and record its opened time. The summary model is
-never auto-downloaded; the embedding file-import fallback stays deferred. The
-suite has 848 JVM tests, all passing, and both APKs assemble.
+never auto-downloaded; the embedding file-import fallback stays deferred.
+
+### Post-MVP — Daily-recommendation scheduling (2026-11-29)
+
+Step 10 replaces the app-start trigger with an isolated WorkManager one-time
+chain. A pure `NextRunCalculator` targets the next local 08:30 (DST-safe).
+App start uses `KEEP` unless the stored zone or DST offset changed; re-enabling
+uses `REPLACE`, and the worker appends exactly one successor on every path.
+Only `Ready` is posted; retryable days get a same-day retry before the 11:00
+cut-off (D11), disabling cancels the chain, and a revoked permission skips
+inference. The suite has 875 JVM tests, all passing, and both APKs assemble.

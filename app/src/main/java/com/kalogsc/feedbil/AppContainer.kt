@@ -38,7 +38,9 @@ import com.kalogsc.feedbil.data.download.WorkManagerDownloadScheduler
 import com.kalogsc.feedbil.data.file.DocumentTextStore
 import com.kalogsc.feedbil.data.recommendation.DailyRecommendationDelivery
 import com.kalogsc.feedbil.data.recommendation.DailyRecommendationNotifier
-import com.kalogsc.feedbil.data.recommendation.DailyRecommendationRunner
+import com.kalogsc.feedbil.data.recommendation.DailyRecommendationSchedulePreferences
+import com.kalogsc.feedbil.data.recommendation.DailyRecommendationScheduleStore
+import com.kalogsc.feedbil.data.recommendation.WorkManagerDailyRecommendationScheduler
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.opml.OpmlService
 import com.kalogsc.feedbil.data.local.MIGRATION_1_2
@@ -75,7 +77,7 @@ import java.util.concurrent.TimeUnit
  */
 class AppContainer(
     context: Context,
-    clock: () -> Long = System::currentTimeMillis,
+    val clock: () -> Long = System::currentTimeMillis,
     private val applicationScope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
@@ -269,13 +271,15 @@ class AppContainer(
         hasNotificationPermission = hasSyncNotificationPermission,
     )
 
-    /** Removed when Step 10 installs the WorkManager trigger. */
-    val dailyRecommendationRunner = DailyRecommendationRunner(
-        isEnabled = dailyRecommendationSettingsStore::isEnabled,
-        hasNotificationPermission = hasSyncNotificationPermission,
-        run = dailyRecommendationService::run,
-        deliver = dailyRecommendationDelivery::deliver,
-        scope = applicationScope,
+    val dailyRecommendationScheduleStore: DailyRecommendationScheduleStore =
+        DailyRecommendationSchedulePreferences(context.applicationContext)
+
+    /** Isolated 08:30 chain; WorkManager persists it across restarts. */
+    val dailyRecommendationScheduler = WorkManagerDailyRecommendationScheduler(
+        workManager = { WorkManager.getInstance(context.applicationContext) },
+        store = dailyRecommendationScheduleStore,
+        clock = clock,
+        zoneId = ZoneId.systemDefault(),
     )
 
     /** Built on first use; the media service is not started at app launch. */

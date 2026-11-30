@@ -1,8 +1,8 @@
 # Daily personalized article recommendation
 
 **Status:** Approved 2026-11-23. Step 1 (embedding spike) completed
-2026-11-29, Steps 2–9 completed 2026-11-29;
-Steps 10–11 not implemented.
+2026-11-29, Steps 2–10 completed 2026-11-29;
+Step 11 not implemented.
 D1/D2/D3/D4/D5/D6/D7/D8/D9/D10/D11/D12 are approved and recorded.
 Baseline at planning time: 503 JVM tests passing.
 
@@ -253,7 +253,7 @@ JVM tests.
   and record `markOpened`. A temporary app-start trigger runs until Step 10.
   The suite has 848 JVM tests, all passing.
 
-- [ ] **Step 10 — WorkManager scheduling at 08:30 (D9).**
+- [x] **Step 10 — WorkManager scheduling at 08:30 (D9).**
   **Scope:** add a pinned WorkManager dependency compatible with the current
   Kotlin toolchain. Implement a pure `NextRunCalculator` for the next local
   08:30 (same day if still ahead, otherwise tomorrow; handle DST gaps and
@@ -270,6 +270,20 @@ JVM tests.
   rescheduling exactly once. WorkManager test dependency if compatible, plus
   a device check of actual delivery timing, Doze delay, reboot, and force-stop
   behavior.
+  Completed 2026-11-29: WorkManager 2.12.0 and `work-testing` were already pinned
+  and verified, so no new dependency was needed. A pure `NextRunCalculator`
+  targets the next local 08:30, resolving DST gaps and overlaps deterministically.
+  App start enqueues uniquely named one-time work with `KEEP`, except when the
+  persisted zone or DST offset changed (then `REPLACE`); re-enabling always uses
+  `REPLACE`. The worker uses `APPEND` for its successor (`KEEP` would drop it
+  while the worker is still running); a generation token in the work input
+  prevents a cancelled worker from appending to a replaced chain. It skips work
+  when disabled or when the
+  notification permission is revoked, posts only `Ready`, ends every path with
+  `Result.success()` and reschedules once. A retryable outcome before 11:00 gets
+  a same-day retry 30 minutes later, giving D11 a real trigger; an absent summary
+  model is terminal (D10). Disabling cancels the chain. The suite has 875 JVM
+  tests, all passing.
 
 - [ ] **Step 11 — Hardening, edge cases, documentation, and device review.**
   **Scope:** walk the edge-case matrix below, clean up stale recommendation

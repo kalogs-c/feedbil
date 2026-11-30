@@ -5,7 +5,9 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.kalogsc.feedbil.FeedbilApplication
+import com.kalogsc.feedbil.data.recommendation.DailyRecommendationWorker
 import com.kalogsc.feedbil.data.sync.FeedSyncWorker
+import java.time.ZoneId
 
 /**
  * Connects WorkManager's workers to the app's manually constructed objects.
@@ -41,6 +43,19 @@ class FeedbilWorkerFactory(appContext: Context) : WorkerFactory() {
                 settings = container.backgroundSyncSettingsStore::load,
                 notifier = container.feedSyncNotifier,
                 hasNotificationPermission = container.hasSyncNotificationPermission,
+            )
+
+            DailyRecommendationWorker::class.java.name -> DailyRecommendationWorker(
+                context = appContext,
+                params = workerParameters,
+                run = container.dailyRecommendationService::run,
+                deliver = container.dailyRecommendationDelivery::deliver,
+                scheduler = container.dailyRecommendationScheduler,
+                scheduleStore = container.dailyRecommendationScheduleStore,
+                isEnabled = container.dailyRecommendationSettingsStore::isEnabled,
+                hasNotificationPermission = container.hasSyncNotificationPermission,
+                clock = container.clock,
+                zoneId = ZoneId.systemDefault(),
             )
 
             else -> null

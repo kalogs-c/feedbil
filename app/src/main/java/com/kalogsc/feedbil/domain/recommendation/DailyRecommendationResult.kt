@@ -33,6 +33,21 @@ enum class DailySkipReason {
     SUMMARY_MODEL_UNAVAILABLE,
     ;
 
+    /**
+     * These outcomes close the day (or cannot improve without a user action),
+     * so a later trigger cannot change them. Every other skip marks the day
+     * retryable until the 11:00 cut-off (D11). In particular, an absent summary
+     * model must not be retried aggressively (D10).
+     */
+    val isRetryable: Boolean
+        get() = when (this) {
+            ALREADY_PROCESSED_TODAY,
+            DAY_WINDOW_CLOSED,
+            SUMMARY_MODEL_UNAVAILABLE,
+            -> false
+            else -> true
+        }
+
     companion object {
         fun from(reason: SkipReason): DailySkipReason = when (reason) {
             SkipReason.NO_CANDIDATES -> NO_CANDIDATES

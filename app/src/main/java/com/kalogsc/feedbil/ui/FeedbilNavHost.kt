@@ -102,6 +102,8 @@ fun FeedbilNavHost(
             store = container.dailyRecommendationSettingsStore,
             hasNotificationPermission = container.hasSyncNotificationPermission,
             startEmbeddingDownload = container.modelManager::downloadEmbedding,
+            schedule = container.dailyRecommendationScheduler::scheduleOnEnable,
+            cancel = container.dailyRecommendationScheduler::cancel,
         )
     }
 

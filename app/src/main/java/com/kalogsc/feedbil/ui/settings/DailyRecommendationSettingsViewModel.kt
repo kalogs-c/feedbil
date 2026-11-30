@@ -36,6 +36,8 @@ class DailyRecommendationSettingsViewModel(
     private val store: DailyRecommendationSettingsStore,
     private val hasNotificationPermission: () -> Boolean,
     private val startEmbeddingDownload: suspend () -> Unit,
+    private val schedule: () -> Unit,
+    private val cancel: () -> Unit,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -52,6 +54,7 @@ class DailyRecommendationSettingsViewModel(
         if (!enabled) {
             pendingEnable = false
             store.setEnabled(false)
+            cancel()
             _uiState.update { it.copy(enabled = false) }
             send(DailyRecommendationSettingsEvent.Disabled)
             return
@@ -120,6 +123,7 @@ class DailyRecommendationSettingsViewModel(
     private fun enable() {
         store.markPermissionDenied(false)
         store.setEnabled(true)
+        schedule()
         _uiState.update {
             it.copy(
                 enabled = true,

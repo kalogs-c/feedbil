@@ -71,6 +71,27 @@ class DailyRecommendationSettingsViewModelTest {
     }
 
     @Test
+    fun `enabling schedules the daily work and disabling cancels it`() = runBlocking {
+        val store = FakeDailyRecommendationSettingsStore(showRationale = false)
+        var schedules = 0
+        var cancellations = 0
+        val viewModel = viewModel(
+            store = store,
+            permissionGranted = { true },
+            schedule = { schedules++ },
+            cancel = { cancellations++ },
+        )
+
+        viewModel.setEnabled(true)
+        assertEquals(1, schedules)
+        assertEquals(0, cancellations)
+
+        viewModel.setEnabled(false)
+        assertEquals(1, schedules)
+        assertEquals(1, cancellations)
+    }
+
+    @Test
     fun `rationale is shown once before requesting permission`() = runBlocking {
         val store = FakeDailyRecommendationSettingsStore(showRationale = true)
         val viewModel = viewModel(store = store)
@@ -110,7 +131,8 @@ class DailyRecommendationSettingsViewModelTest {
     @Test
     fun `a denial is remembered and never prompts again`() = runBlocking {
         val store = FakeDailyRecommendationSettingsStore(showRationale = true)
-        val viewModel = viewModel(store = store)
+        var schedules = 0
+        val viewModel = viewModel(store = store, schedule = { schedules++ })
         val events = mutableListOf<DailyRecommendationSettingsEvent>()
         val collector = launch(Dispatchers.Unconfined) {
             viewModel.events.take(1).toList(events)
@@ -124,6 +146,7 @@ class DailyRecommendationSettingsViewModelTest {
         assertFalse(store.enabled)
         assertTrue(store.denied)
         assertEquals(0, store.downloadStarts)
+        assertEquals(0, schedules)
         assertEquals(
             listOf(DailyRecommendationSettingsEvent.PermissionDenied),
             events,
@@ -206,9 +229,13 @@ class DailyRecommendationSettingsViewModelTest {
         store: FakeDailyRecommendationSettingsStore = FakeDailyRecommendationSettingsStore(),
         permissionGranted: () -> Boolean = { false },
         startDownload: suspend () -> Unit = { store.downloadStarts++ },
+        schedule: () -> Unit = {},
+        cancel: () -> Unit = {},
     ) = DailyRecommendationSettingsViewModel(
         store = store,
         hasNotificationPermission = permissionGranted,
         startEmbeddingDownload = startDownload,
+        schedule = schedule,
+        cancel = cancel,
     )
 }

@@ -29,7 +29,15 @@ class FeedbilApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this, applicationScope = applicationScope)
-        container.dailyRecommendationRunner.runIfEnabled()
+        // KEEP makes every launch idempotent: a pending chain is left untouched.
+        // Enqueuing touches WorkManager's database, so keep it off the main thread.
+        applicationScope.launch {
+            // Re-read after dispatch: the user may have switched the feature
+            // off between onCreate and this coroutine actually running.
+            if (!container.dailyRecommendationSettingsStore.isEnabled()) return@launch
+            runCatching { container.dailyRecommendationScheduler.scheduleIfNeeded() }
+                .onFailure { Log.w(TAG, "Daily schedule check failed", it) }
+        }
         applicationScope.launch {
             runCatching {
                 container.articleRepository.pruneAll()

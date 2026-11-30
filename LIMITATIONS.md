@@ -377,7 +377,10 @@ issues only; it is not a roadmap. Update it as milestones complete.
   embedding model (~165 MB) is downloaded only after enablement; the deferred
   user-provided file fallback means an unavailable anonymous download leaves
   ranking with no vectors. The summary model (~2.6 GB) is never auto-downloaded
-  here, so days without it are skipped. Until Step 10 the run is triggered once
-  at app start and is subject to D11's 11:00 cutoff; there is no 08:30 schedule
-  yet. Cold/warm/background notification taps, the back stack, TalkBack and
-  Doze behavior still need a device check.
+  here, so days without it are skipped. The daily run is a best-effort 08:30
+  WorkManager chain: Doze, reboot and force-stop can delay it, and a delayed run
+  is delivered only if the article is still valid and the local day has not
+  already produced a recommendation. A retryable day is retried 30 minutes later
+  until 11:00; an absent summary model is terminal and a revoked permission
+  skips inference entirely. Cold/warm/background notification taps, the back
+  stack, TalkBack and actual 08:30 delivery under Doze still need a device check.
