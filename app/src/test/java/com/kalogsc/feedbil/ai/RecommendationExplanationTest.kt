@@ -26,6 +26,18 @@ class RecommendationExplanationTest {
     }
 
     @Test
+    fun `a lowercase suggestion prefix is normalized`() {
+        val result = RecommendationExplanation.from(
+            SummaryResult.Success("pode interessar pela leitura sobre IA local."),
+        )
+
+        assertEquals(
+            "Pode interessar pela leitura sobre IA local.",
+            (result as ExplanationResult.Ready).text,
+        )
+    }
+
+    @Test
     fun `quotes and markdown are cleaned`() {
         val result = RecommendationExplanation.from(SummaryResult.Success("**Pode interessar pelo tema.**"))
         assertEquals("Pode interessar pelo tema.", (result as ExplanationResult.Ready).text)
@@ -41,16 +53,20 @@ class RecommendationExplanationTest {
             ExplanationSkipReason.EMPTY_OUTPUT,
             skipped(RecommendationExplanation.from(SummaryResult.Success("Pode interessar?"))),
         )
-        val thirty = List(30) { "palavra" }.joinToString(" ")
+        val overlong = List(RecommendationExplanation.MAX_WORDS) { "palavra" }.joinToString(" ")
         assertEquals(
             ExplanationSkipReason.OVERLONG_OUTPUT,
-            skipped(RecommendationExplanation.from(SummaryResult.Success(thirty))),
+            skipped(RecommendationExplanation.from(SummaryResult.Success(overlong))),
         )
 
-        val twentyEight = List(28) { "palavra" }.joinToString(" ")
-        val ready = RecommendationExplanation.from(SummaryResult.Success(twentyEight))
+        val withinBudget = List(RecommendationPromptBuilder.MODEL_MAX_WORDS) { "palavra" }
+            .joinToString(" ")
+        val ready = RecommendationExplanation.from(SummaryResult.Success(withinBudget))
         assertTrue(ready is ExplanationResult.Ready)
-        assertEquals(30, (ready as ExplanationResult.Ready).text.split(' ').size)
+        assertEquals(
+            RecommendationExplanation.MAX_WORDS,
+            (ready as ExplanationResult.Ready).text.split(' ').size,
+        )
     }
 
     @Test

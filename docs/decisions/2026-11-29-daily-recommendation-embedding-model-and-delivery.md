@@ -13,10 +13,11 @@ account, the approved fallback is a user-provided model file; its enablement UI
 belongs to the still-unapproved D3 gate and is not decided here. Cached vectors
 record the model id and dimension; changing either invalidates them.
 
-Text is embedded with task-specific prefixes: `task: search result | text:`
-for articles, `task: search query | text:` for the interest query, and
-`task: sentence similarity | text:` for symmetric comparisons. Input is trimmed
-before the prefix, and `normalize = true` is used for cosine scoring.
+Article text is embedded with the `task: search result | text:` prefix and the
+model's `normalize = true`, so ranking compares unit vectors. The interest side
+is the weighted centroid of those article vectors, not a separate query text,
+so no `task: search query | text:` embedding is made: a centroid has no text to
+which a query prefix could be prepended. Input is trimmed before the prefix.
 
 **Alternatives considered:**
 

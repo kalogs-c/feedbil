@@ -19,7 +19,8 @@ sealed interface ExplanationResult {
  * failed results (D6/D10), and every ready text is framed as a suggestion.
  */
 object RecommendationExplanation {
-    const val MAX_WORDS = 30
+    /** The two-word "Pode interessar" prefix is added to the model's budget. */
+    const val MAX_WORDS = RecommendationPromptBuilder.MODEL_MAX_WORDS + 2
     private const val SUGGESTION = "Pode interessar"
     private val WHITESPACE = Regex("\\s+")
 
@@ -45,11 +46,12 @@ object RecommendationExplanation {
             return ExplanationResult.Skipped(ExplanationSkipReason.EMPTY_OUTPUT)
         }
         val framed = if (cleaned.startsWith(SUGGESTION, ignoreCase = true)) {
-            val rest = cleaned.removePrefix(SUGGESTION).trim().trimStart(':', '-', '—').trim()
+            val rest = cleaned.drop(SUGGESTION.length).trim().trimStart(':', '-', '—').trim()
             if (rest.none { it.isLetterOrDigit() }) {
                 return ExplanationResult.Skipped(ExplanationSkipReason.EMPTY_OUTPUT)
             }
-            cleaned
+            // Keep the model's wording but normalize the prefix's capitalization.
+            SUGGESTION + cleaned.drop(SUGGESTION.length)
         } else {
             "$SUGGESTION: $cleaned"
         }

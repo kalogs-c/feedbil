@@ -18,7 +18,7 @@ object RecommendationPromptBuilder {
 
     private const val INSTRUCTION = """
         Você escreve sugestões de leitura em português do Brasil para o Feedbil.
-        Escreva uma única frase curta, com no máximo 28 palavras, explicando por que
+        Escreva uma única frase curta, com no máximo $MODEL_MAX_WORDS palavras, explicando por que
         este artigo pode interessar ao leitor. Comece a frase com "Pode interessar".
         Use apenas o título, o trecho do artigo e os interesses fornecidos: não
         invente fatos, temas, números ou conclusões. Não use markdown, listas, aspas
