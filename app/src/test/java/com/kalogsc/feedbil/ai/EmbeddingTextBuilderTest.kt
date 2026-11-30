@@ -69,4 +69,28 @@ class EmbeddingTextBuilderTest {
         )
         assertEquals(true, prepared?.startsWith(EmbeddingTextBuilder.DOCUMENT_PREFIX))
     }
+
+    @Test
+    fun `query text uses the query prefix and stays within the cap`() {
+        val prepared = EmbeddingTextBuilder.prepareQuery("  inflação e juros  ")
+
+        assertEquals(
+            EmbeddingTextBuilder.QUERY_PREFIX + "inflação e juros",
+            prepared,
+        )
+    }
+
+    @Test
+    fun `blank queries are not embedded`() {
+        assertNull(EmbeddingTextBuilder.prepareQuery(""))
+        assertNull(EmbeddingTextBuilder.prepareQuery("   "))
+    }
+
+    @Test
+    fun `long queries are truncated at the token-safe limit`() {
+        val prepared = EmbeddingTextBuilder.prepareQuery("a".repeat(2_000))
+
+        assertEquals(EmbeddingTextBuilder.MAX_LENGTH, prepared?.length)
+        assertTrue(prepared!!.startsWith(EmbeddingTextBuilder.QUERY_PREFIX))
+    }
 }

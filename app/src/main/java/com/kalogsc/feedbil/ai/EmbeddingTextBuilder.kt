@@ -10,6 +10,8 @@ import com.kalogsc.feedbil.domain.model.Article
  */
 object EmbeddingTextBuilder {
     const val DOCUMENT_PREFIX = "task: search result | text: "
+    /** The query side of the same task; documents use [DOCUMENT_PREFIX]. */
+    const val QUERY_PREFIX = "task: search result | query: "
     /**
      * The embedding model's signature accepts at most 128 tokens. A 384-character
      * article excerpt was measured at 134 tokens on device, so keep a generous
@@ -22,5 +24,12 @@ object EmbeddingTextBuilder {
         val text = SummaryInputBuilder.prepare(article)?.text?.trim() ?: return null
         if (text.length < MIN_TEXT_LENGTH) return null
         return (DOCUMENT_PREFIX + text).take(MAX_LENGTH)
+    }
+
+    /** Null for a blank query; otherwise the bounded, task-prefixed query text. */
+    fun prepareQuery(query: String): String? {
+        val text = query.trim()
+        if (text.isEmpty()) return null
+        return (QUERY_PREFIX + text).take(MAX_LENGTH)
     }
 }
