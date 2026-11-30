@@ -32,7 +32,7 @@ class DailyRecommendationWorkerTest {
     private var deliverResult = true
     private var throwOnDeliver = false
     private var enabled = true
-    private var permissionGranted = true
+    private var canPost = true
     private var runs = 0
     private val scheduleStore = FakeGenerationStore(generation = 1L)
     private val delivered = mutableListOf<DailyRecommendationResult>()
@@ -47,7 +47,7 @@ class DailyRecommendationWorkerTest {
         deliverResult = true
         throwOnDeliver = false
         enabled = true
-        permissionGranted = true
+        canPost = true
         runs = 0
         scheduleStore.generation = 1L
     }
@@ -136,8 +136,8 @@ class DailyRecommendationWorkerTest {
     }
 
     @Test
-    fun `revoked permission skips inference but keeps the chain`() = runBlocking {
-        permissionGranted = false
+    fun `a blocked notification gate skips inference but keeps the chain`() = runBlocking {
+        canPost = false
 
         val result = runWorker()
 
@@ -192,7 +192,7 @@ class DailyRecommendationWorkerTest {
                 },
                 scheduleStore = scheduleStore,
                 isEnabled = { enabled },
-                hasNotificationPermission = { permissionGranted },
+                hasNotificationPermission = { canPost },
                 clock = { NOW },
                 zoneId = ZoneOffset.UTC,
             )
@@ -214,9 +214,11 @@ class DailyRecommendationWorkerTest {
 }
 
 private class FakeGenerationStore(var generation: Long) : DailyRecommendationScheduleStore {
-    override fun record(zoneId: ZoneId, epochMillis: Long) = Unit
+    override fun record(zoneId: ZoneId, targetEpochMillis: Long) = Unit
 
-    override fun matches(zoneId: ZoneId, epochMillis: Long): Boolean = false
+    override fun matches(zoneId: ZoneId): Boolean = false
+
+    override fun targetEpochMillis(): Long? = null
 
     override fun generation(): Long = generation
 

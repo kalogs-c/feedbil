@@ -9,8 +9,10 @@ notification channel and notification id, and no shared trigger. The work has
 no required-network constraint, so an offline 08:30 run can still rank stored
 articles (D5). Scheduling on app start is idempotent (`KEEP` an existing chain).
 Skips and failures also enqueue the next run and never retry immediately. At
-most one recommendation is delivered per local calendar day, recomputed after
-timezone or DST changes.
+most one recommendation is delivered per local calendar day. The target is an
+absolute instant computed with the zone's DST rules, so a DST offset change
+does not move it; a zone-id change re-targets on the next app start, except
+while the pending run is already due or running, which must not be cancelled.
 
 **Alternatives considered:**
 

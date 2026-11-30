@@ -11,7 +11,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -85,12 +84,30 @@ class WorkManagerDailyRecommendationSchedulerTest {
         assertEquals("America/Sao_Paulo", store.zone)
     }
 
-    private fun scheduler(zoneId: ZoneId) = WorkManagerDailyRecommendationScheduler(
-        workManager = { workManager },
-        store = store,
-        clock = {
+    @Test
+    fun `a zone change after the target keeps the due chain instead of cancelling it`() {
+        scheduler(ZoneOffset.UTC).scheduleIfNeeded()
+        val previous = store.generation()
+
+        scheduler(
+            zoneId = ZoneId.of("America/Sao_Paulo"),
+            clock = { LocalDateTime.of(2026, 11, 29, 8, 31).toInstant(ZoneOffset.UTC).toEpochMilli() },
+        ).scheduleIfNeeded()
+
+        assertEquals(1, infos().size)
+        assertEquals(previous, store.generation())
+        assertEquals(ZoneOffset.UTC.id, store.zone)
+    }
+
+    private fun scheduler(
+        zoneId: ZoneId,
+        clock: () -> Long = {
             LocalDateTime.of(2026, 11, 29, 7, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
         },
+    ) = WorkManagerDailyRecommendationScheduler(
+        workManager = { workManager },
+        store = store,
+        clock = clock,
         zoneId = zoneId,
     )
 
@@ -100,18 +117,18 @@ class WorkManagerDailyRecommendationSchedulerTest {
 private class FakeScheduleStore : DailyRecommendationScheduleStore {
     var zone: String? = null
         private set
-    var offset: Int = Int.MIN_VALUE
+    var target: Long? = null
         private set
     private var generationValue: Long = 0L
 
-    override fun record(zoneId: ZoneId, epochMillis: Long) {
+    override fun record(zoneId: ZoneId, targetEpochMillis: Long) {
         zone = zoneId.id
-        offset = Instant.ofEpochMilli(epochMillis).atZone(zoneId).offset.totalSeconds
+        target = targetEpochMillis
     }
 
-    override fun matches(zoneId: ZoneId, epochMillis: Long): Boolean =
-        zone == zoneId.id &&
-            offset == Instant.ofEpochMilli(epochMillis).atZone(zoneId).offset.totalSeconds
+    override fun matches(zoneId: ZoneId): Boolean = zone == zoneId.id
+
+    override fun targetEpochMillis(): Long? = target
 
     override fun generation(): Long = generationValue
 

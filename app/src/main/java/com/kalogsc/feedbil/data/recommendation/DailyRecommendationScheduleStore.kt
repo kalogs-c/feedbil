@@ -1,20 +1,22 @@
 package com.kalogsc.feedbil.data.recommendation
 
 import android.content.Context
-import java.time.Instant
 import java.time.ZoneId
 
 /**
- * Remembers the local zone and UTC offset used when the pending chain was
- * enqueued. WorkManager delays are elapsed-time based, so a timezone change or
- * a DST transition needs a fresh request at the correct local hour (D9).
+ * Remembers the local zone and absolute target of the pending chain.
  *
+ * The target is computed with the zone's rules at scheduling time, so a later
+ * DST offset change does not invalidate it; only a different zone id does. App
+ * start may replace the chain when the zone changed, but it must never replace
+ * a request that is already due or running: that would cancel today's run.
  * The generation changes whenever a chain is replaced. A worker that was
  * cancelled by that replacement must not append its successor to the new chain.
  */
 interface DailyRecommendationScheduleStore {
-    fun record(zoneId: ZoneId, epochMillis: Long)
-    fun matches(zoneId: ZoneId, epochMillis: Long): Boolean
+    fun record(zoneId: ZoneId, targetEpochMillis: Long)
+    fun matches(zoneId: ZoneId): Boolean
+    fun targetEpochMillis(): Long?
     fun generation(): Long
     fun bumpGeneration(): Long
 }
@@ -23,20 +25,20 @@ class DailyRecommendationSchedulePreferences(context: Context) :
     DailyRecommendationScheduleStore {
 
     private val preferences = context.applicationContext
-        .getSharedPreferences("feedbil_settings", Context.MODE_PRIVATE)
+        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    override fun record(zoneId: ZoneId, epochMillis: Long) {
+    override fun record(zoneId: ZoneId, targetEpochMillis: Long) {
         preferences.edit()
             .putString(KEY_ZONE, zoneId.id)
-            .putInt(KEY_OFFSET, offsetAt(zoneId, epochMillis))
+            .putLong(KEY_TARGET, targetEpochMillis)
             .apply()
     }
 
-    override fun matches(zoneId: ZoneId, epochMillis: Long): Boolean {
-        val zone = preferences.getString(KEY_ZONE, null) ?: return false
-        val offset = preferences.getInt(KEY_OFFSET, NO_OFFSET)
-        return zone == zoneId.id && offset == offsetAt(zoneId, epochMillis)
-    }
+    override fun matches(zoneId: ZoneId): Boolean =
+        preferences.getString(KEY_ZONE, null) == zoneId.id
+
+    override fun targetEpochMillis(): Long? =
+        if (preferences.contains(KEY_TARGET)) preferences.getLong(KEY_TARGET, 0L) else null
 
     override fun generation(): Long = preferences.getLong(KEY_GENERATION, 0L)
 
@@ -46,13 +48,10 @@ class DailyRecommendationSchedulePreferences(context: Context) :
         return next
     }
 
-    private fun offsetAt(zoneId: ZoneId, epochMillis: Long): Int =
-        Instant.ofEpochMilli(epochMillis).atZone(zoneId).offset.totalSeconds
-
     private companion object {
+        const val PREFERENCES_NAME = "feedbil_settings"
         const val KEY_ZONE = "daily_recommendation_schedule_zone"
-        const val KEY_OFFSET = "daily_recommendation_schedule_offset"
+        const val KEY_TARGET = "daily_recommendation_schedule_target"
         const val KEY_GENERATION = "daily_recommendation_generation"
-        const val NO_OFFSET = Int.MIN_VALUE
     }
 }

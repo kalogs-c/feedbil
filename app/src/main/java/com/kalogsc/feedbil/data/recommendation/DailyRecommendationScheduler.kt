@@ -15,8 +15,8 @@ const val DAILY_GENERATION_KEY = "feedbil_daily_generation"
 /** Small seam so settings and the worker can be tested without WorkManager. */
 interface DailyRecommendationScheduler {
     /**
-     * App-start scheduling: keeps an existing chain unless the local zone or
-     * its DST offset changed, in which case the target 08:30 is recomputed.
+     * App-start scheduling: keeps an existing chain unless the local zone
+     * changed before its target, in which case the 08:30 instant is recomputed.
      */
     fun scheduleIfNeeded()
 
@@ -47,34 +47,41 @@ class WorkManagerDailyRecommendationScheduler(
 
     override fun scheduleIfNeeded() {
         val now = clock()
-        val policy = if (store.matches(zoneId, now)) {
-            ExistingWorkPolicy.KEEP
-        } else {
-            ExistingWorkPolicy.REPLACE
+        val delay = NextRunCalculator.millisUntilNextRun(now, zoneId)
+        val target = now + delay
+        val knownTarget = store.targetEpochMillis()
+
+        if (store.matches(zoneId)) {
+            // The pending chain targets the correct absolute instant; a DST
+            // offset change does not move it. Persist the target only when
+            // upgrading from a chain that did not store it.
+            if (knownTarget == null) store.record(zoneId, target)
+            enqueue(ExistingWorkPolicy.KEEP, delay, store.generation())
+            return
         }
-        val generation = if (policy == ExistingWorkPolicy.REPLACE) {
-            store.bumpGeneration()
-        } else {
-            store.generation()
+        if (knownTarget != null && now >= knownTarget) {
+            // The old request is due or running. Replacing it would cancel
+            // today's run; keep it and let the worker's successor record the
+            // new zone for tomorrow.
+            enqueue(ExistingWorkPolicy.KEEP, delay, store.generation())
+            return
         }
-        enqueue(policy, NextRunCalculator.millisUntilNextRun(now, zoneId), generation)
-        store.record(zoneId, now)
+        val generation = store.bumpGeneration()
+        enqueue(ExistingWorkPolicy.REPLACE, delay, generation)
+        store.record(zoneId, target)
     }
 
     override fun scheduleOnEnable() {
         val now = clock()
         val generation = store.bumpGeneration()
-        enqueue(
-            ExistingWorkPolicy.REPLACE,
-            NextRunCalculator.millisUntilNextRun(now, zoneId),
-            generation,
-        )
-        store.record(zoneId, now)
+        val delay = NextRunCalculator.millisUntilNextRun(now, zoneId)
+        enqueue(ExistingWorkPolicy.REPLACE, delay, generation)
+        store.record(zoneId, now + delay)
     }
 
     override fun scheduleNext(delayMillis: Long, generation: Long) {
         enqueue(ExistingWorkPolicy.APPEND, delayMillis, generation)
-        store.record(zoneId, clock())
+        store.record(zoneId, clock() + delayMillis)
     }
 
     override fun cancel() {
