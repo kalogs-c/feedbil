@@ -8,7 +8,19 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: removed unread-first count retention. `ArticleDao.trimToLimit`
+Last completed work: refresh dispatcher hygiene. `FeedRefreshService.refreshAll()`
+now wraps its whole body in `withContext(ioDispatcher)`, so manual and launch
+refreshes no longer run retention's file cleanup on Main. Fetch order, best-effort
+cleanup, mutex serialization and cancellation behavior are unchanged; the injected
+dispatcher keeps tests intact. `FeedRefreshServiceTest` (10 tests) and
+`com.kalogsc.feedbil.data.*` unit tests (292 tests total) passed (exit 0). Debug
+APK was installed and launched on SM-S928B
+(`adb-RXGYA03WJ2N-zAwbAR._adb-tls-connect._tcp`) with no fatal logcat entries.
+Cleanup now rethrows cancellation instead of logging it as a failure, and a test
+pins cleanup to the injected dispatcher. Not committed; user will test. The remaining list re-map/re-filter stutter is a
+separate task (Room invalidation, `ArticleListViewModel.kt:63-68, 160-193`).
+
+Previously on 2026-11-30: removed unread-first count retention. `ArticleDao.trimToLimit`
 now keeps the newest `maxArticlesPerFeed` by `publishedAt DESC, id DESC`,
 regardless of read state, to stop the refresh cycle where read articles were
 trimmed, reinserted from the feed as unread rows, and lost attached state. Tests

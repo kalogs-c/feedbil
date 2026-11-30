@@ -919,3 +919,12 @@ still served by feed, reinserted as fresh) remains a known follow-up; see
 `docs/decisions/2026-11-30-retention-count-trim-date-only.md` and
 `LIMITATIONS.md`. Targeted and `com.kalogsc.feedbil.data.*` unit tests passed;
 debug APK installed and launched on SM-S928B. Not committed.
+
+### Post-MVP - Refresh dispatcher hygiene (2026-11-30)
+
+`FeedRefreshService.refreshAll()` now runs its whole body on the injected IO
+dispatcher, so manual and launch refreshes no longer perform retention's file
+cleanup on Main. Cancellation during cleanup is rethrown instead of being
+logged as a cleanup failure. A focused test checks that cleanup uses the
+injected dispatcher. `com.kalogsc.feedbil.data.*` unit tests (292) pass; the
+debug APK was installed and launched on SM-S928B. Not committed.

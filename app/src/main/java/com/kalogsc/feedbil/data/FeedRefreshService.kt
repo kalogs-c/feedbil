@@ -68,30 +68,37 @@ class FeedRefreshService(
 ) {
     private val refreshMutex = Mutex()
 
-    suspend fun refreshAll(): RefreshSummary = refreshMutex.withLock {
-        val feeds = feedRepository.getAll()
-        val semaphore = Semaphore(maxConcurrentFetches.coerceAtLeast(1))
-        val outcomes = coroutineScope {
-            feeds.map { feed ->
-                async { semaphore.withPermit { refreshOne(feed) } }
-            }.awaitAll()
+    suspend fun refreshAll(): RefreshSummary = withContext(ioDispatcher) {
+        refreshMutex.withLock {
+            val feeds = feedRepository.getAll()
+            val semaphore = Semaphore(maxConcurrentFetches.coerceAtLeast(1))
+            val outcomes = coroutineScope {
+                feeds.map { feed ->
+                    async { semaphore.withPermit { refreshOne(feed) } }
+                }.awaitAll()
+            }
+
+            // Cleanup is best-effort: a failed file deletion must not turn a
+            // successful refresh into an error. Cancellation still propagates.
+            try {
+                afterRetention()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Log.e(TAG, "Download cleanup failed", error)
+            }
+
+            RefreshSummary(
+                feedCount = feeds.size,
+                newArticleCount = outcomes.sumOf { it.newArticleCount },
+                survivingNewArticleCount = outcomes.sumOf { it.survivingNewArticleCount },
+                failures = outcomes.mapNotNull { it.failure },
+                newArticleFeedIds = feeds.zip(outcomes)
+                    .filter { (_, outcome) -> outcome.survivingNewArticleCount > 0 }
+                    .map { (feed, _) -> feed.id }
+                    .toSet(),
+            )
         }
-
-        // Cleanup is best-effort: a failed file deletion must not turn a
-        // successful refresh into an error.
-        runCatching { afterRetention() }
-            .onFailure { Log.e(TAG, "Download cleanup failed", it) }
-
-        RefreshSummary(
-            feedCount = feeds.size,
-            newArticleCount = outcomes.sumOf { it.newArticleCount },
-            survivingNewArticleCount = outcomes.sumOf { it.survivingNewArticleCount },
-            failures = outcomes.mapNotNull { it.failure },
-            newArticleFeedIds = feeds.zip(outcomes)
-                .filter { (_, outcome) -> outcome.survivingNewArticleCount > 0 }
-                .map { (feed, _) -> feed.id }
-                .toSet(),
-        )
     }
 
     private suspend fun refreshOne(feed: Feed): FeedRefreshOutcome = withContext(ioDispatcher) {

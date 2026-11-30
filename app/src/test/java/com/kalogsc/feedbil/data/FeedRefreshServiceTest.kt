@@ -6,7 +6,9 @@ import com.kalogsc.feedbil.data.local.createInMemoryDatabase
 import com.kalogsc.feedbil.data.local.testContext
 import com.kalogsc.feedbil.data.remote.FeedFetchResult
 import com.kalogsc.feedbil.data.remote.rssItem
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -20,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Duration
+import java.util.concurrent.Executors
 
 @RunWith(RobolectricTestRunner::class)
 class FeedRefreshServiceTest {
@@ -48,15 +51,19 @@ class FeedRefreshServiceTest {
         database.close()
     }
 
-    private fun service(maxConcurrentFetches: Int = 4): FeedRefreshService =
-        FeedRefreshService(
-            feedRepository = feedRepository,
-            articleRepository = articleRepository,
-            fetchFeed = { url -> fetchOutcome(url) },
-            clock = { currentTime },
-            ioDispatcher = Dispatchers.Unconfined,
-            maxConcurrentFetches = maxConcurrentFetches,
-        )
+    private fun service(
+        maxConcurrentFetches: Int = 4,
+        afterRetention: suspend () -> Unit = {},
+        ioDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    ): FeedRefreshService = FeedRefreshService(
+        feedRepository = feedRepository,
+        articleRepository = articleRepository,
+        fetchFeed = { url -> fetchOutcome(url) },
+        clock = { currentTime },
+        ioDispatcher = ioDispatcher,
+        maxConcurrentFetches = maxConcurrentFetches,
+        afterRetention = afterRetention,
+    )
 
     @Test
     fun `successful refresh stores new articles and records the fetch time`() = runBlocking {
@@ -244,5 +251,26 @@ class FeedRefreshServiceTest {
         assertEquals(0, summary.feedCount)
         assertEquals(0, summary.newArticleCount)
         assertTrue(summary.failures.isEmpty())
+    }
+
+    @Test
+    fun `refresh and cleanup run on the injected dispatcher`() = runBlocking {
+        val dispatcher = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "refresh-io")
+        }.asCoroutineDispatcher()
+        var cleanupThread = ""
+        try {
+            service(
+                afterRetention = { cleanupThread = Thread.currentThread().name },
+                ioDispatcher = dispatcher,
+            ).refreshAll()
+        } finally {
+            dispatcher.close()
+        }
+
+        assertTrue(
+            "Cleanup ran on '$cleanupThread', expected the injected IO dispatcher",
+            cleanupThread.startsWith("refresh-io"),
+        )
     }
 }
