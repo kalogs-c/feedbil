@@ -14,8 +14,8 @@ is again a fully transparent top-bar field; tag-filter chips use the previous
 (`#9CD3B3` with `#073822` foreground). The Vantage blue-black surfaces, steel
 text and rules, Geologica type scale, list bands, em-dash metadata and summary
 panel remain. The full JVM suite (953 tests) passes; both
-APKs assemble; the debug APK was installed and launched on SM-S928B. Not
-committed.
+APKs assemble; the debug APK was installed and launched on SM-S928B. Committed
+as five micro-commits (theme, list, detail, search, docs).
 
 Previously: the Vantage reader pass. The list gained 16 dp gutters, blue-black
 date panels, quieter labels, hairline rows, Geologica reading line height and
