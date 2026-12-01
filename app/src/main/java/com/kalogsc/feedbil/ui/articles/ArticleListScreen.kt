@@ -81,7 +81,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.ai.ModelState
@@ -794,12 +793,12 @@ private fun ArticleList(
 private fun ArticleDateHeader(label: ArticleDateGroupLabel) {
     Text(
         text = stringResource(articleDateGroupLabelRes(label)),
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
             .semantics { heading() },
     )
 }
@@ -826,7 +825,7 @@ internal fun ArticleGroupRow(
     onOpenArticle: (Long) -> Unit,
     zoneId: ZoneId,
 ) {
-    val groupShape = MaterialTheme.shapes.medium
+    val groupShape = MaterialTheme.shapes.small
     val shape = when {
         isFirst && isLast -> groupShape
         isFirst -> groupShape.copy(
@@ -841,14 +840,14 @@ internal fun ArticleGroupRow(
     }
     Column(
         modifier = Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 16.dp)
             .padding(
                 top = if (isFirst) 4.dp else 0.dp,
                 bottom = if (isLast) 4.dp else 0.dp,
             )
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         ArticleRow(
             item = item,
@@ -891,8 +890,8 @@ private fun ArticleRow(item: ArticleListItem, onClick: () -> Unit, zoneId: ZoneI
         headlineContent = {
             Text(
                 text = item.article.title ?: stringResource(R.string.article_untitled),
-                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 20.sp),
-                fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (unread) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(bottom = 4.dp),

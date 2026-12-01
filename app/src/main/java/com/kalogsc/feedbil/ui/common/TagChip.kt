@@ -86,8 +86,8 @@ fun TagChip(
 
 /**
  * Fixed first chip of the tag filter: hides articles the user has already
- * opened. Its dot is white while inactive and switches to [onPrimary] on the
- * primary fill so it stays visible when selected.
+ * opened. Its dot switches from the foreground ink to [onPrimary] on the
+ * primary fill so it stays visible in both states.
  */
 @Composable
 fun UnreadChip(
@@ -99,7 +99,7 @@ fun UnreadChip(
     val colors = MaterialTheme.colorScheme
     PillChip(
         label = stringResource(R.string.unread_filter_chip_label),
-        dotColor = if (selected) colors.onPrimary else Color.White,
+        dotColor = if (selected) colors.onPrimary else colors.onSurface,
         selected = selected,
         onClick = onClick,
         modifier = modifier,

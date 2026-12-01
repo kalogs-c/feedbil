@@ -141,7 +141,7 @@
     <string name="article_untitled">Sem título</string>
     <string name="article_unread">Não lido</string>
     <string name="article_read">Lido</string>
-    <string name="article_list_meta">%1$s · %2$s</string>
+    <string name="article_list_meta">%1$s — %2$s</string>
     <string name="articles_loading">Carregando artigos…</string>
     <string name="articles_refreshing">Atualizando feeds…</string>
     <string name="articles_empty_title">Nenhum artigo</string>
