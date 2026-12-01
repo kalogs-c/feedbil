@@ -1014,5 +1014,15 @@ full-width image with the shared 4 dp corner shape; no other reader geometry
 changed. The full suite and both APKs are verified, and the debug APK is
 installed on SM-S928B.
 
+### Post-MVP - Relative article image URLs (2026-11-30)
+
+Inline article images with root-, path- or protocol-relative `src` values now
+resolve against the article's validated link and pass HTTP(S) validation again
+before Coil loads them. Absolute image URLs keep their existing behavior, and
+images without a usable article link remain omitted. Ten regression tests
+cover resolution and rejection paths. The full JVM suite (963 tests) passes and
+the debug APK assembles and was installed and launched on SM-S928B; user
+verification of the reported feed is pending.
+
 
 

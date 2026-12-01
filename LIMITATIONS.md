@@ -43,6 +43,9 @@ issues only; it is not a roadmap. Update it as milestones complete.
   height cap, so tall or square art can push the article text down.
 - Only the first inline image block matching the hero URL is suppressed to
   avoid showing the same picture twice; later repeats are kept.
+- Relative inline image URLs are resolved against the article's link. When the
+  feed supplies no valid article link, those images are omitted. Relative links
+  in article text remain unsupported: only absolute HTTP(S) `href` values open.
 - Images embedded inside a sentence are rendered as their own block between
   paragraphs instead of flowing inline with the text.
 - HTML tables render as aligned rows and columns, but `colspan` and `rowspan`

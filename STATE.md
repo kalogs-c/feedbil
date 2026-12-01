@@ -8,7 +8,16 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the Vantage reader refinements after device review. Search
+Last completed work: relative inline article images. `<img src>` values that
+are root-, path- or protocol-relative resolve against the article's validated
+link and are revalidated as absolute HTTP(S) URLs before Coil loads them;
+absolute images are unchanged; relative fragment/query placeholders and
+directory references are dropped. Ten regression tests were added. The full JVM
+suite (963 tests) passes and the debug APK assembles. The APK was installed and
+launched on SM-S928B with an empty crash buffer; not committed. User verification
+of the reported feed is pending.
+
+Previously: the Vantage reader refinements after device review. Search
 is again a fully transparent top-bar field; tag-filter chips use the previous
 32 dp layout and 8 dp gaps; the primary accent returned to the original mint
 (`#9CD3B3` with `#073822` foreground). The Vantage blue-black surfaces, steel
@@ -270,9 +279,9 @@ file per decision under `docs/decisions/`, and open plans live in
 
 ## Next task
 
-User verification of the Vantage reader refinements, then decide whether to
-extend the same component language to feeds, tags, settings and podcast
-surfaces. The
+User verification of the relative article-image fix and the Vantage reader
+refinements, then decide whether to extend the same component language to
+feeds, tags, settings and podcast surfaces. The
 article-resurrection follow-up is still open: a trimmed article that the RSS
 feed still serves can be reinserted as a fresh row, losing read state, podcast
 progress, summary, chapters, embeddings and recommendation history. Decide the
@@ -325,6 +334,9 @@ date-only trim change yet; the user is testing it on device first.
 
 ## Pending device verification (user)
 
+- Relative article images from the reported feed: inline images with
+  root-relative `src` values should load in place, with captions and no
+  duplicate hero.
 - Vantage reader refinements: mint primary on actions, links, selected chips
   and unread dots; fully transparent search field with focus/keyboard/clear;
   restored 32 dp filter chips and 8 dp gaps; article-date bands, em-dash
