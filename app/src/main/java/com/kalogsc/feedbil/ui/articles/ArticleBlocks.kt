@@ -1,7 +1,6 @@
 package com.kalogsc.feedbil.ui.articles
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +37,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -120,7 +117,7 @@ internal fun ArticleBlockView(block: ArticleBlock, imageDescription: String) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 1.dp)
-                .clip(RoundedCornerShape(8.dp)),
+                .clip(MaterialTheme.shapes.small),
         )
 
         is ArticleBlock.Heading -> {
@@ -134,7 +131,7 @@ internal fun ArticleBlockView(block: ArticleBlock, imageDescription: String) {
             }
             ArticleText(
                 text = block.text,
-                style = style.copy(fontWeight = FontWeight.Bold),
+                style = style,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -156,15 +153,24 @@ internal fun ArticleBlockView(block: ArticleBlock, imageDescription: String) {
             )
         }
 
-        is ArticleBlock.Quote -> Box(
+        is ArticleBlock.Quote -> Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
-                .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+                .height(IntrinsicSize.Min),
         ) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.outline),
+            )
+            Spacer(Modifier.width(12.dp))
             ArticleText(
                 text = block.text,
-                style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 4.dp),
             )
         }
 
@@ -229,10 +235,9 @@ private fun ArticleTable(table: ArticleBlock.Table) {
                                     .width(columnWidth)
                                     .fillMaxHeight()
                                     .background(
-                                        if (isHeader) MaterialTheme.colorScheme.surfaceVariant
+                                        if (isHeader) MaterialTheme.colorScheme.surfaceContainerLow
                                         else MaterialTheme.colorScheme.surface,
                                     )
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                     .padding(8.dp)
                                     .semantics(mergeDescendants = true) {
                                         if (!hasLink) contentDescription = description
@@ -241,11 +246,7 @@ private fun ArticleTable(table: ArticleBlock.Table) {
                             ) {
                                 ArticleText(
                                     text = cell.text,
-                                    style = if (isHeader) {
-                                        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
-                                    } else {
-                                        MaterialTheme.typography.bodyMedium
-                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                         }
@@ -254,11 +255,11 @@ private fun ArticleTable(table: ArticleBlock.Table) {
                                 Modifier
                                     .width(columnWidth)
                                     .fillMaxHeight()
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    .background(MaterialTheme.colorScheme.surface),
                             )
                         }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }

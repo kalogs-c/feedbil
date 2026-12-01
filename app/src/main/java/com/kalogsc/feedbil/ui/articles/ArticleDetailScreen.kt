@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -734,7 +733,7 @@ private fun ArticleContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 1.dp)
-                                .clip(RoundedCornerShape(8.dp)),
+                                .clip(MaterialTheme.shapes.small),
                         )
                         Spacer(Modifier.height(16.dp))
                     }
@@ -788,16 +787,18 @@ private fun SummarySection(state: ArticleDetailUiState) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(12.dp),
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(16.dp),
             ) {
                 if (visibleText != null) {
                     Text(
                         text = stringResource(R.string.ai_summary_label),
                         style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(text = visibleText, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(text = visibleText, style = MaterialTheme.typography.bodyLarge)
                 }
                 state.summaryError?.let { error ->
                     Text(
@@ -847,6 +848,8 @@ private fun ArticleDetailScreenPreview() {
                     author = "Ana",
                     publishedAt = 1_800_000_000_000,
                 ),
+                summary = "Um resumo curto gerado a partir do conteúdo fornecido pelo feed.",
+                summaryVisible = true,
             ),
             onBack = {},
             onRetry = {},
