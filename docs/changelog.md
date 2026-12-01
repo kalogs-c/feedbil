@@ -986,5 +986,33 @@ ViewModel states have JVM tests; the full suite (950 tests) passes. Device
 quality, latency, TalkBack and the provisional semantic floor are user checks.
 Decision: `DECISIONS.md`. Not committed.
 
+### Post-MVP - Vantage reader pass (2026-11-30)
+
+The article list now uses 16 dp gutters, 4 dp blue-black date panels, quiet
+400-weight labels, hairline rows, full reading line height, medium unread titles
+and an em-dash metadata separator. Filter pills keep a 32 dp visual with a
+48 dp touch target. Search is an outlined blue-black field with lime focus.
+Article detail frames the inset hero with four 10 dp steel ticks, uses 4 dp
+images, a flat summary panel, lighter feed headings, left-rule quotes and
+row-ruled tables. The suite (953 tests) passes and both APKs assemble; the
+debug APK was installed and launched on SM-S928B. Device checks remain with
+the user.
+
+### Post-MVP - Vantage reader refinements (2026-11-30)
+
+The search field returned to its previous fully transparent treatment. Tag
+filter chips returned to their previous 32 dp layout and 8 dp gaps, and the
+primary accent returned to the original mint (`#9CD3B3` / `#073822`). The
+Vantage blue-black surfaces, steel rules, typography and hero frame remain.
+The full suite (953 tests) passes and both APKs assemble; the debug APK was
+installed and launched on SM-S928B. Not committed.
+
+### Post-MVP - Remove hero corner frame (2026-11-30)
+
+The article hero image no longer carries Vantage corner ticks. It stays a
+full-width image with the shared 4 dp corner shape; no other reader geometry
+changed. The full suite and both APKs are verified, and the debug APK is
+installed on SM-S928B.
+
 
 

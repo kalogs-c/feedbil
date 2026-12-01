@@ -1,6 +1,7 @@
 # 2026-11-21 — Complete the dark palette as a single source of truth
 
-**Status:** Active
+**Status:** Active; the mint/gray palette values are superseded by the
+Vantage adaptation (2026-11-30). Explicit role coverage remains active.
 
 **Decision:** `FeedbilColorScheme` in `ui/theme/Theme.kt` now sets every color
 role used by the app's components explicitly from the palette in `Color.kt`.

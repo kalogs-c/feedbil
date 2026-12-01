@@ -8,17 +8,36 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: hybrid article search. A search icon in the article list
-top bar opens an inline field. A local accent-insensitive pass over title and
-feed excerpt returns results on every keystroke; after a 400 ms pause one
+Last completed work: the Vantage reader refinements after device review. Search
+is again a fully transparent top-bar field; tag-filter chips use the previous
+32 dp layout and 8 dp gaps; the primary accent returned to the original mint
+(`#9CD3B3` with `#073822` foreground). The Vantage blue-black surfaces, steel
+text and rules, Geologica type scale, list bands, em-dash metadata and summary
+panel remain. The full JVM suite (953 tests) passes; both
+APKs assemble; the debug APK was installed and launched on SM-S928B. Not
+committed.
+
+Previously: the Vantage reader pass. The list gained 16 dp gutters, blue-black
+date panels, quieter labels, hairline rows, Geologica reading line height and
+medium unread titles. Article detail gained the four 10 dp steel corner ticks,
+4 dp images, a flat summary panel, lighter feed headings, left-rule quotes and
+row-ruled tables.
+
+Previously: the OLED-first Vantage theme foundation. True black remains the main
+background and surface; blue-black containers and steel ink/rules form the
+shared palette. Geologica is bundled offline at display weight 300 with the
+`SHRP` axis and body weight 400. The theme supplies 4 dp shapes, flat surfaces
+and contrast-tested roles. Details: `docs/decisions/`.
+
+Previously: hybrid article search. A search icon in the article list top bar
+opens an inline field. A local accent-insensitive pass over title and feed
+excerpt returns results on every keystroke; after a 400 ms pause one
 EmbeddingGemma query vector reranks those matches and appends up to six related
 articles from cached vectors. Search stays text-only when the model or vectors
 are missing, offers the existing 165 MB embedding download once, and fills
 vectors in bounded sessions at app start, after manual refresh and when the
 model becomes ready. Hybrid ranking, the coordinator, the semantic searcher and
-the ViewModel states have JVM tests; the full suite (950 tests) passes. Not
-committed; the user will test search on the device. Next task: device
-verification, then choose the next backlog item.
+the ViewModel states have JVM tests; the previous full suite (950 tests) passed.
 
 Previously: daily-recommendation review fixes. Notification posting now
 goes through one helper: before Android 13 it reads the app-level notification
@@ -251,7 +270,9 @@ file per decision under `docs/decisions/`, and open plans live in
 
 ## Next task
 
-User device verification of article search, then choose the next code task. The
+User verification of the Vantage reader refinements, then decide whether to
+extend the same component language to feeds, tags, settings and podcast
+surfaces. The
 article-resurrection follow-up is still open: a trimmed article that the RSS
 feed still serves can be reinserted as a fresh row, losing read state, podcast
 progress, summary, chapters, embeddings and recommendation history. Decide the
@@ -304,6 +325,13 @@ date-only trim change yet; the user is testing it on device first.
 
 ## Pending device verification (user)
 
+- Vantage reader refinements: mint primary on actions, links, selected chips
+  and unread dots; fully transparent search field with focus/keyboard/clear;
+  restored 32 dp filter chips and 8 dp gaps; article-date bands, em-dash
+  metadata, drawer selected state and the unframed 4 dp hero image. In article
+  detail, check the AI summary panel, feed
+  headings, quote rule, row-ruled tables, long pt-BR text, 1.3×/2× font scaling,
+  and TalkBack.
 - Article list top bar shows "Feedbil", including with TalkBack and large font
   scaling.
 - Article search: the top-bar icon, field focus/keyboard, typing and clearing,

@@ -1,6 +1,7 @@
 # 2026-11-18 — Always-dark OLED theme
 
-**Status:** Active
+**Status:** Active. The Vantage adaptation keeps the always-dark, true-black
+base and the original muted mint accent.
 
 **Decision:** The app ships a single, always-dark theme built on true
 black (`#000000` background/surface) with muted, low-saturation accents.

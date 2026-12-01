@@ -10,9 +10,10 @@ kept for history and must not be implemented.
 ## Product scope and visual direction
 
 - [Always-dark OLED theme](docs/decisions/2026-11-18-always-dark-oled-theme.md) — 2026-11-18
+- [OLED-first Vantage theme adaptation](docs/decisions/2026-11-30-vantage-theme-adaptation.md) — 2026-11-30
 - [Articles-first home, feeds as a secondary screen](docs/decisions/2026-11-19-articles-first-home-feeds-as-a-secondary-screen.md) — 2026-11-19
 - [Feedbil launcher icon replaces the template placeholder](docs/decisions/2026-11-19-feedbil-launcher-icon-replaces-the-template-placeholder.md) — 2026-11-19
-- [Complete the dark palette as a single source of truth](docs/decisions/2026-11-21-complete-the-dark-palette-as-a-single-source-of-truth.md) — 2026-11-21
+- [Complete the dark palette as a single source of truth](docs/decisions/2026-11-21-complete-the-dark-palette-as-a-single-source-of-truth.md) — 2026-11-21 — **partly superseded** (palette values; see 2026-11-30)
 - [Group the article list by date with sticky headers and cards](docs/decisions/2026-11-21-group-the-article-list-by-date-with-sticky-headers-and-cards.md) — 2026-11-21
 
 ## Architecture and toolchain
