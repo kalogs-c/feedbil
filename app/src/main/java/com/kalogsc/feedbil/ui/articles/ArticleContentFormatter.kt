@@ -114,12 +114,26 @@ object ArticleContentFormatter {
     /**
      * Prefer the full `content:encoded` field; fall back to the description.
      * Timestamps become clickable annotations only for podcast articles, when
-     * the caller passes `timestampsClickable = true`.
+     * the caller passes `timestampsClickable = true`. Relative image sources
+     * are resolved against the article's link and omitted when it is unusable.
      */
     fun format(article: Article, timestampsClickable: Boolean = false): List<ArticleBlock> =
-        parse(article.contentHtml ?: article.description, timestampsClickable)
+        parse(
+            html = article.contentHtml ?: article.description,
+            timestampsClickable = timestampsClickable,
+            baseUrl = article.link,
+        )
 
-    fun parse(html: String?, timestampsClickable: Boolean = false): List<ArticleBlock> {
+    /**
+     * Parses feed HTML into blocks. [baseUrl] is an optional absolute article
+     * URL used only to resolve relative image sources; without it, only
+     * absolute HTTP(S) image URLs are kept.
+     */
+    fun parse(
+        html: String?,
+        timestampsClickable: Boolean = false,
+        baseUrl: String? = null,
+    ): List<ArticleBlock> {
         if (html.isNullOrBlank()) return emptyList()
 
         // Remove comments from the full HTML before truncating: a comment may
@@ -231,7 +245,10 @@ object ArticleContentFormatter {
                 }
 
                 "img" -> if (!closing && table == null) {
-                    val src = HttpUrlValidator.sanitize(HtmlEntities.decode(attribute(rawTag, srcAttribute)))
+                    val src = HttpUrlValidator.resolveImage(
+                        value = HtmlEntities.decode(attribute(rawTag, srcAttribute)),
+                        baseUrl = baseUrl,
+                    )
                     if (src != null) {
                         val alt = HtmlEntities.decode(attribute(rawTag, altAttribute))
                             .trim()

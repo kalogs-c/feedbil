@@ -15,15 +15,21 @@ import org.junit.Test
 
 class ArticleContentFormatterTest {
 
-    private fun article(description: String? = null, contentHtml: String? = null): Article = Article(
+    private fun article(
+        description: String? = null,
+        contentHtml: String? = null,
+        link: String? = "https://example.com/story",
+        imageUrl: String? = null,
+    ): Article = Article(
         feedId = 1,
         guid = null,
-        link = "https://example.com/story",
+        link = link,
         title = "Story",
         description = description,
         contentHtml = contentHtml,
         author = null,
         publishedAt = 0L,
+        imageUrl = imageUrl,
     )
 
     @Test
@@ -300,6 +306,90 @@ class ArticleContentFormatterTest {
             ArticleBlock.Image("https://cdn.example/a.jpg", "Foto & texto"),
             blocks.single(),
         )
+    }
+
+    @Test
+    fun `resolves relative images inside a caption div against the article link`() {
+        val blocks = ArticleContentFormatter.format(
+            article(
+                link = "https://flowgames.gg:2083/lancamentos-de-dezembro-de-2026/",
+                contentHtml = """
+                    <div class="wp-caption aligncenter">
+                    <img src="/wp-content/uploads/2023/08/xenoblade.jpg" alt="Xenoblade">
+                    <p class="wp-caption-text">Imagem: Nintendo</p>
+                    </div>
+                """.trimIndent(),
+            ),
+        )
+
+        assertEquals(
+            listOf(
+                ArticleBlock.Image(
+                    "https://flowgames.gg:2083/wp-content/uploads/2023/08/xenoblade.jpg",
+                    "Xenoblade",
+                ),
+            ),
+            blocks.filterIsInstance<ArticleBlock.Image>(),
+        )
+        assertEquals(listOf("Imagem: Nintendo"), blocks.texts())
+    }
+
+    @Test
+    fun `relative images are omitted without a usable article link`() {
+        listOf(null, "javascript:alert(1)", "/relative/link").forEach { link ->
+            val blocks = ArticleContentFormatter.format(
+                article(
+                    link = link,
+                    contentHtml = """<div><img src="/wp-content/uploads/a.jpg"></div>""",
+                ),
+            )
+
+            assertTrue("link=$link", blocks.filterIsInstance<ArticleBlock.Image>().isEmpty())
+        }
+
+        val absolute = ArticleContentFormatter.format(
+            article(
+                link = "javascript:alert(1)",
+                contentHtml = """<img src="https://cdn.example/a.jpg">""",
+            ),
+        )
+        assertEquals(
+            ArticleBlock.Image("https://cdn.example/a.jpg"),
+            absolute.single(),
+        )
+    }
+
+    @Test
+    fun `relative image placeholders do not create image blocks`() {
+        listOf("#", "?image=1", ".", "/").forEach { src ->
+            val blocks = ArticleContentFormatter.format(
+                article(contentHtml = """<div><img src="$src"></div>"""),
+            )
+
+            assertTrue("src=$src", blocks.filterIsInstance<ArticleBlock.Image>().isEmpty())
+        }
+    }
+
+    @Test
+    fun `standalone parsing without a base does not resolve relative images`() {
+        val blocks = ArticleContentFormatter.parse(
+            """<div><img src="/wp-content/uploads/a.jpg"></div>""",
+        )
+
+        assertTrue(blocks.filterIsInstance<ArticleBlock.Image>().isEmpty())
+    }
+
+    @Test
+    fun `relative inline image matching the absolute hero is removed`() {
+        val heroUrl = "https://example.com/wp-content/uploads/a.jpg"
+        val blocks = ArticleContentFormatter.format(
+            article(
+                contentHtml = """<div><img src="/wp-content/uploads/a.jpg"></div>""",
+                imageUrl = heroUrl,
+            ),
+        ).withoutHeroDuplicate(heroUrl)
+
+        assertTrue(blocks.filterIsInstance<ArticleBlock.Image>().isEmpty())
     }
 
     @Test
