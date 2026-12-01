@@ -46,10 +46,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.ai.ModelState
 import com.kalogsc.feedbil.domain.model.ArticleListItem
+import com.kalogsc.feedbil.ui.theme.FeedbilTheme
 import java.time.ZoneId
 
 /**
@@ -81,6 +83,7 @@ internal fun ArticleSearchTopBar(
                 )
             }
         },
+
         title = {
             TextField(
                 value = query,
@@ -325,6 +328,18 @@ private fun SearchMessage(title: String, description: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 393)
+@Composable
+private fun ArticleSearchTopBarPreview() {
+    FeedbilTheme {
+        ArticleSearchTopBar(
+            query = "energia solar",
+            onQueryChange = {},
+            onClose = {},
         )
     }
 }
