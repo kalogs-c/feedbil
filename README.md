@@ -10,12 +10,13 @@ LiteRT.
 
 ## Downloads
 
-Signed development builds are published to the single
-[latest GitHub Release](https://github.com/kalogs-c/feedbil/releases/latest)
-on every push to `main`. Download the attached `feedbil-latest.apk` and
-install it directly on an Android 8.0+ device. Each build replaces the
-previous one; older snapshots are not kept. These are automated, unreviewed
-snapshots, not a Google Play release.
+Signed builds are published from version tags (`vMAJOR.MINOR.PATCH`). Each
+tag becomes its own [GitHub Release](https://github.com/kalogs-c/feedbil/releases)
+with an APK named after the version, and the newest one is reachable from the
+[latest release](https://github.com/kalogs-c/feedbil/releases/latest) link.
+Download the APK and install it directly on an Android 8.0+ device. Older
+releases stay downloadable. These are automated, unreviewed builds, not a
+Google Play release.
 
 The MVP scope, milestones, and acceptance criteria are defined in
 [ROADMAP.md](ROADMAP.md). Current work and open questions are tracked in
@@ -64,8 +65,17 @@ require a running emulator or a physical device with USB debugging
 enabled.
 
 On GitHub, the **Test** workflow runs the unit tests on every push and pull
-request. The **Release** workflow only runs on `main` and builds and
-publishes the signed APK without re-running the tests.
+request. The **Release** workflow runs when a `v*` version tag is pushed, and
+builds and publishes the signed APK without re-running the tests. To release,
+tag the commit and push the tag:
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Keep the tag on that commit: `versionCode` comes from the tag, so moving a
+tag to a new commit does not produce an app update.
 
 ## Project layout
 

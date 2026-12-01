@@ -1026,3 +1026,13 @@ verification of the reported feed is pending.
 
 
 
+
+### Post-MVP - Tag-triggered releases (2026-11-30)
+
+The Release workflow now runs only for `vMAJOR.MINOR.PATCH` tags instead of
+every push to `main`. `versionName` comes from the tag and `versionCode`
+from `major*10000 + minor*100 + patch`; each tag publishes its own release
+with `feedbil-<version>.apk`, and `make_latest` keeps the
+`/releases/latest` link working. Malformed tags fail before the build. The
+version script was checked locally in bash; the first tag push, and the
+one-time removal of the old `latest` release, are still to be done.

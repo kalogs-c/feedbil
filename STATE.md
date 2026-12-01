@@ -8,7 +8,18 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: relative inline article images. `<img src>` values that
+Last completed work: releases are now built from version tags instead of every
+`main` push. `.github/workflows/release.yml` triggers on `v*` tags (or a manual
+dispatch on the tag), rejects anything but `vMAJOR.MINOR.PATCH`, takes
+`versionName` from the tag and `versionCode` as `major*10000 + minor*100 +
+patch`, and publishes one GitHub Release per tag with `feedbil-<version>.apk`.
+`make_latest` keeps `/releases/latest` pointing at the newest release; the
+shared `latest` release is retired. The version/regex script was exercised in
+bash for normal, zero-padded and malformed tags; no CI run yet. Deleting the
+old `latest` release and tag, and pushing the first real tag, are manual steps.
+Decision recorded in `docs/decisions/`; README and `LIMITATIONS.md` updated.
+
+Previously: relative inline article images. `<img src>` values that
 are root-, path- or protocol-relative resolve against the article's validated
 link and are revalidated as absolute HTTP(S) URLs before Coil loads them;
 absolute images are unchanged; relative fragment/query placeholders and
@@ -279,7 +290,11 @@ file per decision under `docs/decisions/`, and open plans live in
 
 ## Next task
 
-User verification of the relative article-image fix and the Vantage reader
+Cut the first tagged release: delete the old rolling release and tag
+(`gh release delete latest --cleanup-tag --yes`), then `git tag v1.0.0` and
+push it, and confirm the version fields (10000 / 1.0.0), the APK name and the
+release notes in the Actions run. After that: user verification of the relative
+article-image fix and the Vantage reader
 refinements, then decide whether to extend the same component language to
 feeds, tags, settings and podcast surfaces. The
 article-resurrection follow-up is still open: a trimmed article that the RSS

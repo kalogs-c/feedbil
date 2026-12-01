@@ -1,6 +1,6 @@
 # 2026-11-20 — One rolling `latest` release replaces per-commit releases
 
-**Status:** Active
+**Status:** Superseded by [Releases are built from version tags](2026-11-30-tag-triggered-releases.md). Kept for history; do not implement it.
 
 **Decision:** `.github/workflows/release.yml` now updates a single GitHub
 Release tagged `latest` on every push to `main`. The attached APK is always

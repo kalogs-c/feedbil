@@ -132,5 +132,6 @@ kept for history and must not be implemented.
 - [GitHub Releases distribution with per-commit builds](docs/decisions/2026-11-19-github-releases-distribution-with-per-commit-builds.md) — 2026-11-19 — **superseded** (see file)
 - [Release keystore is PKCS12; CI derives the key password from the store password](docs/decisions/2026-11-20-release-keystore-is-pkcs12-ci-derives-the-key-password-from-the-store-password.md) — 2026-11-20
 - [Keep Kotlin multifile part classes in the release build](docs/decisions/2026-11-20-keep-kotlin-multifile-part-classes-in-the-release-build.md) — 2026-11-20
-- [One rolling `latest` release replaces per-commit releases](docs/decisions/2026-11-20-one-rolling-latest-release-replaces-per-commit-releases.md) — 2026-11-20
-- [Separate Test and Release workflows](docs/decisions/2026-11-20-separate-test-and-release-workflows.md) — 2026-11-20
+- [One rolling `latest` release replaces per-commit releases](docs/decisions/2026-11-20-one-rolling-latest-release-replaces-per-commit-releases.md) — 2026-11-20 — **superseded** (see file)
+- [Separate Test and Release workflows](docs/decisions/2026-11-20-separate-test-and-release-workflows.md) — 2026-11-20 — **partly superseded** (see file)
+- [Releases are built from version tags](docs/decisions/2026-11-30-tag-triggered-releases.md) — 2026-11-30

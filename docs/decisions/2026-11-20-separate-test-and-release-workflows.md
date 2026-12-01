@@ -1,6 +1,6 @@
 # 2026-11-20 — Separate Test and Release workflows
 
-**Status:** Active
+**Status:** Partly superseded by [Releases are built from version tags](2026-11-30-tag-triggered-releases.md): the release trigger moved from `main` pushes to `v*` tags. The Test/Release separation itself still stands.
 
 **Decision:** Unit tests run in a new `.github/workflows/test.yml` ("Test") on
 every push to any branch and on every pull request. `.github/workflows/release.yml`

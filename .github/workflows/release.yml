@@ -2,38 +2,54 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    tags: ['v*']
+  # Rebuilds a failed release. Dispatch it on the tag ref, not a branch.
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# Only the newest commit matters for the single rolling release; cancelling a
-# superseded run also prevents an older APK from overwriting the newer one.
+# Releases are per tag; only a force-moved tag can supersede another run.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   release:
-    # Manual dispatch must not publish a feature-branch build under `latest`.
-    if: github.ref == 'refs/heads/main'
+    # A branch or manual branch dispatch has no version tag to trust.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          # The version is derived from the full commit history.
-          fetch-depth: 0
 
-      - name: Compute version from commit count
+      - name: Compute version from tag
         id: version
         run: |
-          count=$(git rev-list --count HEAD)
-          echo "code=$count" >> "$GITHUB_OUTPUT"
-          echo "name=1.0.$count" >> "$GITHUB_OUTPUT"
+          ref="$GITHUB_REF_NAME"
+          if [[ ! "$ref" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Tag '$ref' is not vMAJOR.MINOR.PATCH; refusing to release."
+            exit 1
+          fi
+          # 10# keeps a zero-padded component like "08" out of octal parsing.
+          major=$((10#${BASH_REMATCH[1]}))
+          minor=$((10#${BASH_REMATCH[2]}))
+          patch=$((10#${BASH_REMATCH[3]}))
+          # versionCode packs the three parts; minor and patch must fit two
+          # digits, otherwise e.g. 1.100.0 would collide with 2.0.0.
+          if [ "$minor" -ge 100 ] || [ "$patch" -ge 100 ]; then
+            echo "::error::Tag '$ref' needs minor and patch below 100."
+            exit 1
+          fi
+          code=$((major * 10000 + minor * 100 + patch))
+          if [ "$code" -eq 0 ]; then
+            echo "::error::Tag '$ref' resolves to versionCode 0; Android requires 1 or more."
+            exit 1
+          fi
+          echo "name=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -107,24 +123,25 @@ jobs:
           APKSIGNER="$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -1)"
           APK="app/build/outputs/apk/release/app-release.apk"
           "$APKSIGNER" verify --print-certs "$APK"
-          cp "$APK" "feedbil-latest.apk"
+          cp "$APK" "feedbil-${{ steps.version.outputs.name }}.apk"
 
-      # The fixed tag and file name make this a rolling release: each run
-      # replaces the previous release's body and APK instead of adding a tag.
+      # One release per version tag. `make_latest` keeps /releases/latest
+      # pointing at the newest release, which is the README's download link.
+      # Re-dispatching the same tag replaces its asset instead of failing.
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: latest
-          name: Feedbil latest (build ${{ steps.version.outputs.code }})
+          tag_name: ${{ github.ref_name }}
+          name: Feedbil ${{ steps.version.outputs.name }}
           body: |
-            Automated development build ${{ steps.version.outputs.code }} from commit ${{ github.sha }}.
+            Release ${{ steps.version.outputs.name }} from commit ${{ github.sha }}.
 
             Signed with the project's release key. Download the APK below to
             install it directly on an Android 8.0+ device.
           prerelease: false
           make_latest: true
           overwrite_files: true
-          files: feedbil-latest.apk
+          files: feedbil-${{ steps.version.outputs.name }}.apk
 
       - name: Remove signing keystore
         if: always()

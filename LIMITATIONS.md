@@ -174,14 +174,16 @@ issues only; it is not a roadmap. Update it as milestones complete.
   announcements, airplane mode, network interruption, real feeds, share
   targets, and AI responsiveness) were run by the user on a physical device
   and all passed (2026-11-19).
-- Automated GitHub Releases are development snapshots built on every push to
-  `main`. A single `latest` release is overwritten each time, so only the
-  newest APK is available; older builds cannot be downloaded again. The
-  version comes from the commit count, which can repeat or decrease after a
-  history rewrite, in which case Android may not offer an update. Builds are
-  signed with a self-signed key held in Actions secrets, not reviewed by
-  Google Play. If that key is lost or rotated, users must uninstall before
-  installing a build signed with a different key.
+- GitHub Releases are built from `vMAJOR.MINOR.PATCH` tags, not from every
+  `main` push, so a fix reaches a published APK only when a new tag is
+  pushed. Each release keeps its APK, but a tag must never be moved to a
+  different commit: `versionCode` is derived from the tag
+  (`major*10000 + minor*100 + patch`), so reusing a tag repeats the version
+  code and Android does not offer the update. Pre-release suffixes such as
+  `-rc1` are rejected. Builds are signed with a self-signed key held in
+  Actions secrets, not reviewed by Google Play. If that key is lost or
+  rotated, users must uninstall before installing a build signed with a
+  different key.
 - Article day-group headers are computed from the current local date when the
   list recomposes. An app left open across local midnight keeps the previous
   "Hoje"/"Ontem"/weekday labels until the list recomposes (for example after a
