@@ -8,6 +8,9 @@ import androidx.compose.runtime.Composable
  * The single source of truth for app colors. Every role used by the app's
  * components is set explicitly, so none falls back to Material 3's defaults.
  * The unused `*Fixed` roles still use library values.
+ *
+ * Vantage keeps the base OLED-black, removes colored surface tinting, and
+ * keeps the original mint primary signal after device review.
  */
 val FeedbilColorScheme = darkColorScheme(
     primary = OledPrimary,
@@ -55,6 +58,7 @@ fun FeedbilTheme(
     MaterialTheme(
         colorScheme = FeedbilColorScheme,
         typography = Typography,
+        shapes = FeedbilShapes,
         content = content
     )
 }
