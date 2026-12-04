@@ -2,6 +2,7 @@ package com.kalogsc.feedbil.ui.settings
 
 import com.kalogsc.feedbil.MainDispatcherRule
 import com.kalogsc.feedbil.data.DailyRecommendationSettingsStore
+import com.kalogsc.feedbil.domain.recommendation.DailySchedulePolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -13,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalTime
 
 private class FakeDailyRecommendationSettingsStore(
     enabled: Boolean = false,
@@ -44,6 +46,14 @@ private class FakeDailyRecommendationSettingsStore(
     override fun markPermissionDenied(value: Boolean) {
         denied = value
     }
+
+    override fun schedules(): List<LocalTime> = DailySchedulePolicy.DEFAULT_SCHEDULES
+
+    override fun setSchedules(schedules: List<LocalTime>) = Unit
+
+    override fun lastSyncedZoneId(): String? = null
+
+    override fun recordSyncedZoneId(zoneId: String) = Unit
 }
 
 class DailyRecommendationSettingsViewModelTest {
