@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-11-30
+**Updated:** 2026-12-03
 
 ## Where the project is
 
@@ -8,7 +8,20 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: releases are now built from version tags instead of every
+Last completed work: the playback notification now opens the episode that is
+currently in the player. `PlaybackIntents.sessionActivity` puts the article id
+into the existing `MainActivity` extra, and `PodcastPlaybackService` retargets
+the same PendingIntent token on every media item change; playback continues
+because the detail screen adopts the live player snapshot. A null or
+non-numeric media id keeps opening the article list. The notification intent
+carries a playback-specific action so it cannot share a PendingIntent token with
+the feed-sync notification. Four intent tests were added; the full JVM suite
+(967 tests) passes with `--no-configuration-cache` (an environment-stale JVM
+path broke the configuration cache). The debug APK assembled, was installed and
+launched on SM-S928B with an empty crash buffer. Not committed; user
+verification of the notification tap is pending.
+
+Previously: releases are now built from version tags instead of every
 `main` push. `.github/workflows/release.yml` triggers on `v*` tags (or a manual
 dispatch on the tag), rejects anything but `vMAJOR.MINOR.PATCH`, takes
 `versionName` from the tag and `versionCode` as `major*10000 + minor*100 +

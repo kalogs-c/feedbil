@@ -1036,3 +1036,15 @@ with `feedbil-<version>.apk`, and `make_latest` keeps the
 `/releases/latest` link working. Malformed tags fail before the build. The
 version script was checked locally in bash; the first tag push, and the
 one-time removal of the old `latest` release, are still to be done.
+
+### Post-MVP - Playback notification opens the playing episode (2026-12-03)
+
+The media notification's tap target now carries the article id of the episode
+in the shared player, so tapping it opens that episode's detail instead of the
+article list. The service retargets the same PendingIntent token whenever the
+player's media item changes; playback is not restarted because the detail
+screen adopts the live player snapshot. A null or non-numeric media id keeps
+the previous main-page behavior. Four intent tests cover the mapping, token
+stability, launch flags and the feed-sync token boundary, and the full JVM
+suite (967 tests) passes. The debug APK was installed and launched on
+SM-S928B; user verification of the notification tap is pending.
