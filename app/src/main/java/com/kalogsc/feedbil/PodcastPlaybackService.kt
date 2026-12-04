@@ -1,11 +1,10 @@
 package com.kalogsc.feedbil
 
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import androidx.core.app.TaskStackBuilder
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -15,6 +14,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import com.kalogsc.feedbil.data.remote.FeedHttp
+import com.kalogsc.feedbil.playback.PlaybackIntents
 
 /**
  * Hosts the single ExoPlayer instance for the whole app. Keeping it in a
@@ -24,6 +24,16 @@ import com.kalogsc.feedbil.data.remote.FeedHttp
 class PodcastPlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
+
+    /**
+     * The player's media id is the article id, so every media item change also
+     * retargets the notification's tap intent at the episode now in the player.
+     */
+    private val sessionActivityListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            updateSessionActivity(mediaItem)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -43,13 +53,11 @@ class PodcastPlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
-        val openApp = TaskStackBuilder.create(this).run {
-            addNextIntentWithParentStack(Intent(this@PodcastPlaybackService, MainActivity::class.java))
-            getPendingIntent(0, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        } ?: error("Could not create the playback notification's activity intent")
-        mediaSession = MediaSession.Builder(this, player)
-            .setSessionActivity(openApp)
+        val session = MediaSession.Builder(this, player)
+            .setSessionActivity(PlaybackIntents.sessionActivity(this, articleId = null))
             .build()
+        mediaSession = session
+        player.addListener(sessionActivityListener)
 
         val notificationProvider = DefaultMediaNotificationProvider.Builder(this)
             .setChannelName(R.string.playback_channel_name)
@@ -62,8 +70,15 @@ class PodcastPlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
+    private fun updateSessionActivity(mediaItem: MediaItem?) {
+        mediaSession?.setSessionActivity(
+            PlaybackIntents.sessionActivity(this, mediaItem?.mediaId?.toLongOrNull()),
+        )
+    }
+
     override fun onDestroy() {
         mediaSession?.let { session ->
+            session.player.removeListener(sessionActivityListener)
             session.player.release()
             session.release()
         }
