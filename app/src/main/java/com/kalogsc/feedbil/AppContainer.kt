@@ -19,7 +19,6 @@ import com.kalogsc.feedbil.data.ArticleEmbeddingRepository
 import com.kalogsc.feedbil.data.ArticleRepository
 import com.kalogsc.feedbil.data.BackgroundSyncPreferences
 import com.kalogsc.feedbil.data.BackgroundSyncSettingsStore
-import com.kalogsc.feedbil.data.DailyRecommendationPreferences
 import com.kalogsc.feedbil.data.DailyRecommendationService
 import com.kalogsc.feedbil.data.DailyRecommendationSettingsPreferences
 import com.kalogsc.feedbil.data.DailyRecommendationSettingsStore
@@ -41,8 +40,6 @@ import com.kalogsc.feedbil.data.download.WorkManagerDownloadScheduler
 import com.kalogsc.feedbil.data.file.DocumentTextStore
 import com.kalogsc.feedbil.data.recommendation.DailyRecommendationDelivery
 import com.kalogsc.feedbil.data.recommendation.DailyRecommendationNotifier
-import com.kalogsc.feedbil.data.recommendation.DailyRecommendationSchedulePreferences
-import com.kalogsc.feedbil.data.recommendation.DailyRecommendationScheduleStore
 import com.kalogsc.feedbil.data.recommendation.WorkManagerDailyRecommendationScheduler
 import com.kalogsc.feedbil.data.local.FeedbilDatabase
 import com.kalogsc.feedbil.data.opml.OpmlService
@@ -65,12 +62,14 @@ import com.kalogsc.feedbil.data.sync.FeedSyncScheduler
 import com.kalogsc.feedbil.data.sync.SyncNotificationPreferences
 import com.kalogsc.feedbil.data.sync.SyncNotificationPreferenceStore
 import com.kalogsc.feedbil.data.sync.WorkManagerFeedSyncScheduler
+import com.kalogsc.feedbil.domain.recommendation.DailyGreeting
 import com.kalogsc.feedbil.playback.PlaybackController
 import com.prof18.rssparser.RssParserBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
+import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
@@ -249,8 +248,6 @@ class AppContainer(
     val searchModelPromptStore: SearchModelPromptStore =
         SearchModelPromptPreferences(context.applicationContext)
 
-    val dailyRecommendationDayStore = DailyRecommendationPreferences(context.applicationContext)
-
     /** No scheduler or notification here; only the daily pipeline and its state. */
     val dailyRecommendationService = DailyRecommendationService(
         refresh = { feedRefreshService.refreshAll() },
@@ -266,12 +263,11 @@ class AppContainer(
         playbackPositions = articleRepository::allPlaybackPositions,
         feedNames = { feedRepository.getAll().associate { it.id to it.name } },
         record = recommendationRepository::record,
+        delete = recommendationRepository::delete,
         ensureEmbeddings = embeddingCacheService::ensureEmbeddings,
         summarizer = articleSummarizer,
         hasSummaryModel = modelManager::isAvailable,
-        dayStore = dailyRecommendationDayStore,
         clock = clock,
-        zoneId = ZoneId.systemDefault(),
     )
 
     val dailyRecommendationSettingsStore: DailyRecommendationSettingsStore =
@@ -294,18 +290,26 @@ class AppContainer(
         markDelivered = recommendationRepository::markDelivered,
         clearDelivery = recommendationRepository::clearDelivery,
         poster = dailyRecommendationNotifier,
-        title = context.getString(R.string.daily_recommendation_title),
+        titleForNow = {
+            val hour = Instant.ofEpochMilli(clock())
+                .atZone(ZoneId.systemDefault())
+                .hour
+            context.getString(
+                when (DailyGreeting.forHour(hour)) {
+                    DailyGreeting.MORNING -> R.string.daily_recommendation_title_morning
+                    DailyGreeting.AFTERNOON -> R.string.daily_recommendation_title_afternoon
+                    DailyGreeting.EVENING -> R.string.daily_recommendation_title_evening
+                },
+            )
+        },
         isEnabled = dailyRecommendationSettingsStore::isEnabled,
         canPostNotifications = canPostDailyRecommendation,
     )
 
-    val dailyRecommendationScheduleStore: DailyRecommendationScheduleStore =
-        DailyRecommendationSchedulePreferences(context.applicationContext)
-
-    /** Isolated 08:30 chain; WorkManager persists it across restarts. */
+    /** One independent work item per schedule occurrence; WorkManager persists it. */
     val dailyRecommendationScheduler = WorkManagerDailyRecommendationScheduler(
         workManager = { WorkManager.getInstance(context.applicationContext) },
-        store = dailyRecommendationScheduleStore,
+        settings = dailyRecommendationSettingsStore,
         clock = clock,
         zoneId = ZoneId.systemDefault(),
     )

@@ -19,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -28,100 +29,127 @@ class DailyRecommendationWorkerTest {
     private lateinit var context: Context
 
     private val ready = DailyRecommendationResult.Ready(42L, "Pode interessar.", 0.9)
-    private var outcome: suspend () -> DailyRecommendationResult = { ready }
+    private var now = instant("2026-11-29T08:30")
+    private var schedules = mutableListOf(LocalTime.of(8, 30))
+    private var outcome: suspend (Long, Long) -> DailyRecommendationResult = { _, _ -> ready }
     private var deliverResult = true
     private var throwOnDeliver = false
     private var enabled = true
     private var canPost = true
     private var runs = 0
-    private val scheduleStore = FakeGenerationStore(generation = 1L)
     private val delivered = mutableListOf<DailyRecommendationResult>()
-    private val scheduledDelays = mutableListOf<Long>()
+    private val enqueued = mutableListOf<Enqueued>()
+    private var onRun: (suspend () -> Unit)? = null
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        delivered.clear()
-        scheduledDelays.clear()
-        outcome = { ready }
+        now = instant("2026-11-29T08:30")
+        schedules = mutableListOf(LocalTime.of(8, 30))
+        outcome = { _, _ -> ready }
         deliverResult = true
         throwOnDeliver = false
         enabled = true
         canPost = true
         runs = 0
-        scheduleStore.generation = 1L
+        onRun = null
+        delivered.clear()
+        enqueued.clear()
     }
 
     @Test
-    fun `a ready result is delivered and reschedules for the next 08h30`() = runBlocking {
+    fun `a ready result is delivered and schedules the next occurrence`() = runBlocking {
         val result = runWorker()
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertEquals(listOf(ready), delivered)
-        assertEquals(listOf(90 * MINUTE), scheduledDelays)
+        assertEquals(1, enqueued.size)
+        assertEquals(SLOT, enqueued.single().slotMinutes)
+        assertEquals(instant("2026-11-30T08:30"), enqueued.single().slotTarget)
+        assertEquals(enqueued.single().slotTarget, enqueued.single().attemptTarget)
     }
 
     @Test
-    fun `a ready result whose delivery fails gets a same-day retry`() = runBlocking {
+    fun `a first attempt passes the slot window to the service`() = runBlocking {
+        var seenSlotTarget = 0L
+        var seenSlotEnd = 0L
+        outcome = { slotTarget, slotEnd ->
+            seenSlotTarget = slotTarget
+            seenSlotEnd = slotEnd
+            ready
+        }
+
+        runWorker()
+
+        assertEquals(instant("2026-11-29T08:30"), seenSlotTarget)
+        assertEquals(instant("2026-11-30T08:30"), seenSlotEnd)
+    }
+
+    @Test
+    fun `a ready result whose delivery fails gets a grid-aligned retry`() = runBlocking {
+        now = instant("2026-11-29T09:00")
         deliverResult = false
 
-        val result = runWorker()
+        val result = runWorker(attemptTarget = now)
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals(listOf(30 * MINUTE), scheduledDelays)
+        assertEquals(1, enqueued.size)
+        assertEquals(instant("2026-11-29T09:30"), enqueued.single().attemptTarget)
+        assertEquals(instant("2026-11-29T08:30"), enqueued.single().slotTarget)
     }
 
     @Test
-    fun `a retryable skip is not delivered and gets a same-day retry`() = runBlocking {
-        outcome = { DailyRecommendationResult.Skipped(DailySkipReason.NO_CANDIDATES) }
+    fun `a run finishing at 08h31 retries at 09h00 rather than 09h01`() = runBlocking {
+        now = instant("2026-11-29T08:31")
+        outcome = { _, _ -> DailyRecommendationResult.Skipped(DailySkipReason.NO_CANDIDATES) }
 
-        val result = runWorker()
+        runWorker()
 
-        assertTrue(result is ListenableWorker.Result.Success)
-        assertTrue(delivered.isEmpty())
-        assertEquals(listOf(30 * MINUTE), scheduledDelays)
+        assertEquals(instant("2026-11-29T09:00"), enqueued.single().attemptTarget)
     }
 
     @Test
-    fun `a terminal skip reschedules for the next day only`() = runBlocking {
-        outcome = { DailyRecommendationResult.Skipped(DailySkipReason.ALREADY_PROCESSED_TODAY) }
-
-        val result = runWorker()
-
-        assertTrue(result is ListenableWorker.Result.Success)
-        assertTrue(delivered.isEmpty())
-        assertEquals(listOf(90 * MINUTE), scheduledDelays)
-    }
-
-    @Test
-    fun `a failure reschedules a same-day retry without a notification`() = runBlocking {
-        outcome = { DailyRecommendationResult.Failed(DailyFailureReason.INFERENCE_FAILED) }
+    fun `a terminal skip schedules only the next occurrence`() = runBlocking {
+        outcome = { _, _ ->
+            DailyRecommendationResult.Skipped(DailySkipReason.ALREADY_PROCESSED_FOR_SLOT)
+        }
 
         val result = runWorker()
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertTrue(delivered.isEmpty())
-        assertEquals(listOf(30 * MINUTE), scheduledDelays)
+        assertEquals(instant("2026-11-30T08:30"), enqueued.single().slotTarget)
     }
 
     @Test
-    fun `a thrown run still succeeds and reschedules`() = runBlocking {
-        outcome = { error("offline") }
+    fun `a failure retries on the grid without a notification`() = runBlocking {
+        now = instant("2026-11-29T09:10")
+        outcome = { _, _ -> DailyRecommendationResult.Failed(DailyFailureReason.INFERENCE_FAILED) }
+
+        runWorker(attemptTarget = instant("2026-11-29T09:00"))
+
+        assertTrue(delivered.isEmpty())
+        assertEquals(instant("2026-11-29T09:30"), enqueued.single().attemptTarget)
+    }
+
+    @Test
+    fun `a thrown run still succeeds and retries`() = runBlocking {
+        outcome = { _, _ -> error("offline") }
 
         val result = runWorker()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals(listOf(30 * MINUTE), scheduledDelays)
+        assertEquals(instant("2026-11-29T09:00"), enqueued.single().attemptTarget)
     }
 
     @Test
-    fun `a thrown delivery still succeeds and reschedules`() = runBlocking {
+    fun `a thrown delivery still succeeds and retries`() = runBlocking {
         throwOnDeliver = true
 
         val result = runWorker()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertEquals(listOf(30 * MINUTE), scheduledDelays)
+        assertEquals(instant("2026-11-29T09:00"), enqueued.single().attemptTarget)
     }
 
     @Test
@@ -132,42 +160,139 @@ class DailyRecommendationWorkerTest {
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertEquals(0, runs)
-        assertTrue(scheduledDelays.isEmpty())
+        assertTrue(enqueued.isEmpty())
     }
 
     @Test
-    fun `a blocked notification gate skips inference but keeps the chain`() = runBlocking {
-        canPost = false
+    fun `a blocked notification gate skips inference and schedules the next occurrence`() =
+        runBlocking {
+            canPost = false
+
+            val result = runWorker()
+
+            assertTrue(result is ListenableWorker.Result.Success)
+            assertEquals(0, runs)
+            assertTrue(delivered.isEmpty())
+            assertEquals(instant("2026-11-30T08:30"), enqueued.single().slotTarget)
+        }
+
+    @Test
+    fun `cancellation propagates and does not schedule a successor`() = runBlocking {
+        outcome = { _, _ -> throw CancellationException("disabled") }
+
+        val thrown = runCatching { runWorker() }.exceptionOrNull()
+
+        assertTrue(thrown is CancellationException)
+        assertTrue(enqueued.isEmpty())
+    }
+
+    @Test
+    fun `a removed slot does not run and gets no successor`() = runBlocking {
+        schedules = mutableListOf(LocalTime.of(20, 0))
 
         val result = runWorker()
 
         assertTrue(result is ListenableWorker.Result.Success)
         assertEquals(0, runs)
-        assertTrue(delivered.isEmpty())
-        assertEquals(listOf(90 * MINUTE), scheduledDelays)
+        assertTrue(enqueued.isEmpty())
     }
 
     @Test
-    fun `cancellation propagates and does not schedule a successor`() = runBlocking {
-        outcome = { throw CancellationException("disabled") }
-
-        val thrown = runCatching { runWorker() }.exceptionOrNull()
-
-        assertTrue(thrown is CancellationException)
-        assertTrue(scheduledDelays.isEmpty())
-    }
-
-    @Test
-    fun `a worker from a replaced chain does not append a successor`() = runBlocking {
-        scheduleStore.generation = 2L
+    fun `a slot removed during the run is not delivered and gets no successor`() = runBlocking {
+        onRun = { schedules.clear() }
 
         val result = runWorker()
 
         assertTrue(result is ListenableWorker.Result.Success)
-        assertTrue(scheduledDelays.isEmpty())
+        assertTrue(delivered.isEmpty())
+        assertTrue(enqueued.isEmpty())
     }
 
-    private suspend fun runWorker(): ListenableWorker.Result {
+    @Test
+    fun `a first attempt delayed past 2h30 is skipped`() = runBlocking {
+        now = instant("2026-11-29T11:30")
+
+        runWorker()
+
+        assertEquals(0, runs)
+        assertEquals(instant("2026-11-30T08:30"), enqueued.single().slotTarget)
+    }
+
+    @Test
+    fun `a retry after its deadline is skipped`() = runBlocking {
+        schedules = mutableListOf(LocalTime.of(8, 30), LocalTime.of(11, 0))
+        now = instant("2026-11-29T10:31")
+
+        runWorker(attemptTarget = instant("2026-11-29T10:30"))
+
+        assertEquals(0, runs)
+        assertEquals(instant("2026-11-30T08:30"), enqueued.single().slotTarget)
+    }
+
+    @Test
+    fun `an attempt that starts at the next slot is skipped`() = runBlocking {
+        schedules = mutableListOf(LocalTime.of(8, 30), LocalTime.of(9, 0))
+        now = instant("2026-11-29T09:00")
+
+        runWorker()
+
+        assertEquals(0, runs)
+        assertEquals(instant("2026-11-30T08:30"), enqueued.single().slotTarget)
+    }
+
+    @Test
+    fun `a 23h30 slot can retry after midnight with its original target`() = runBlocking {
+        schedules = mutableListOf(LocalTime.of(23, 30), LocalTime.of(8, 30))
+        val slotTarget = instant("2026-11-29T23:30")
+        now = instant("2026-11-30T00:10")
+        var seenSlotTarget = 0L
+        outcome = { target, _ ->
+            seenSlotTarget = target
+            DailyRecommendationResult.Skipped(DailySkipReason.NO_CANDIDATES)
+        }
+
+        runWorker(slotTarget = slotTarget, attemptTarget = slotTarget)
+
+        assertEquals(slotTarget, seenSlotTarget)
+        assertEquals(slotTarget, enqueued.single().slotTarget)
+        assertEquals(instant("2026-11-30T00:30"), enqueued.single().attemptTarget)
+    }
+
+    @Test
+    fun `an attempt before its slot target does not run or record`() = runBlocking {
+        now = instant("2026-11-29T08:29")
+
+        val result = runWorker()
+
+        assertTrue(result is ListenableWorker.Result.Success)
+        assertEquals(0, runs)
+        assertTrue(enqueued.isEmpty())
+    }
+
+    @Test
+    fun `a zone change during the run leaves the successor to the sync`() = runBlocking {
+        val result = runWorker(currentZone = { ZoneId.of("America/Sao_Paulo") })
+
+        assertTrue(result is ListenableWorker.Result.Success)
+        assertEquals(listOf(ready), delivered)
+        assertTrue(enqueued.isEmpty())
+    }
+
+    @Test
+    fun `legacy work without slot inputs exits without running`() = runBlocking {
+        val result = runWorker(withInputs = false)
+
+        assertTrue(result is ListenableWorker.Result.Success)
+        assertEquals(0, runs)
+        assertTrue(enqueued.isEmpty())
+    }
+
+    private suspend fun runWorker(
+        slotTarget: Long = instant("2026-11-29T08:30"),
+        attemptTarget: Long = slotTarget,
+        withInputs: Boolean = true,
+        currentZone: () -> ZoneId = { ZoneOffset.UTC },
+    ): ListenableWorker.Result {
         val factory = object : WorkerFactory() {
             override fun createWorker(
                 appContext: Context,
@@ -176,51 +301,63 @@ class DailyRecommendationWorkerTest {
             ): ListenableWorker = DailyRecommendationWorker(
                 context = appContext,
                 params = workerParameters,
-                run = { runs++; outcome() },
+                run = { target, end ->
+                    runs++
+                    onRun?.invoke()
+                    outcome(target, end)
+                },
                 deliver = { result ->
                     delivered.add(result)
                     if (throwOnDeliver) error("post failed")
                     deliverResult
                 },
                 scheduler = object : DailyRecommendationScheduler {
-                    override fun scheduleIfNeeded() = Unit
-                    override fun scheduleOnEnable() = Unit
-                    override fun scheduleNext(delayMillis: Long, generation: Long) {
-                        scheduledDelays.add(delayMillis)
+                    override fun sync() = Unit
+                    override fun enqueue(
+                        slotMinutes: Int,
+                        slotTargetEpochMillis: Long,
+                        attemptTargetEpochMillis: Long,
+                    ) {
+                        enqueued += Enqueued(
+                            slotMinutes,
+                            slotTargetEpochMillis,
+                            attemptTargetEpochMillis,
+                        )
                     }
-                    override fun cancel() = Unit
+                    override fun cancelAll() = Unit
                 },
-                scheduleStore = scheduleStore,
+                schedules = { schedules.toList() },
                 isEnabled = { enabled },
                 canPostNotifications = { canPost },
-                clock = { NOW },
+                clock = { now },
                 zoneId = ZoneOffset.UTC,
+                currentZoneId = currentZone,
             )
         }
-        val worker = TestListenableWorkerBuilder<DailyRecommendationWorker>(context)
-            .setInputData(workDataOf(DAILY_GENERATION_KEY to 1L))
+        val builder = TestListenableWorkerBuilder<DailyRecommendationWorker>(context)
             .setWorkerFactory(factory)
-            .build()
-        return worker.doWork()
+        if (withInputs) {
+            builder.setInputData(
+                workDataOf(
+                    DAILY_SLOT_MINUTES_KEY to SLOT,
+                    DAILY_SLOT_TARGET_KEY to slotTarget,
+                    DAILY_ATTEMPT_TARGET_KEY to attemptTarget,
+                ),
+            )
+        }
+        return builder.build().doWork()
     }
+
+    private data class Enqueued(
+        val slotMinutes: Int,
+        val slotTarget: Long,
+        val attemptTarget: Long,
+    )
 
     private companion object {
-        // 07:00 UTC: a normal run targets 08h30 (90 min), a retry 30 min.
-        val NOW = LocalDateTime.of(2026, 11, 29, 7, 0)
-            .toInstant(ZoneOffset.UTC)
-            .toEpochMilli()
-        const val MINUTE = 60_000L
+        const val SLOT = 8 * 60 + 30
+
+        fun instant(localDateTime: String): Long =
+            LocalDateTime.parse(localDateTime).toInstant(ZoneOffset.UTC).toEpochMilli()
     }
-}
-
-private class FakeGenerationStore(var generation: Long) : DailyRecommendationScheduleStore {
-    override fun record(zoneId: ZoneId, targetEpochMillis: Long) = Unit
-
-    override fun matches(zoneId: ZoneId): Boolean = false
-
-    override fun targetEpochMillis(): Long? = null
-
-    override fun generation(): Long = generation
-
-    override fun bumpGeneration(): Long = ++generation
 }

@@ -20,6 +20,7 @@ private class FakeDailyRecommendationSettingsStore(
     enabled: Boolean = false,
     private val showRationale: Boolean = true,
     denied: Boolean = false,
+    schedules: List<LocalTime> = DailySchedulePolicy.DEFAULT_SCHEDULES,
 ) : DailyRecommendationSettingsStore {
     var enabled = enabled
         private set
@@ -28,6 +29,8 @@ private class FakeDailyRecommendationSettingsStore(
     var denied = denied
         private set
     var downloadStarts = 0
+    var storedSchedules = DailySchedulePolicy.normalize(schedules)
+        private set
 
     override fun isEnabled(): Boolean = enabled
 
@@ -47,9 +50,11 @@ private class FakeDailyRecommendationSettingsStore(
         denied = value
     }
 
-    override fun schedules(): List<LocalTime> = DailySchedulePolicy.DEFAULT_SCHEDULES
+    override fun schedules(): List<LocalTime> = storedSchedules
 
-    override fun setSchedules(schedules: List<LocalTime>) = Unit
+    override fun setSchedules(schedules: List<LocalTime>) {
+        storedSchedules = DailySchedulePolicy.normalizeForStorage(schedules)
+    }
 
     override fun lastSyncedZoneId(): String? = null
 
@@ -62,10 +67,11 @@ class DailyRecommendationSettingsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `the feature is off by default`() = runBlocking {
+    fun `the feature is off by default with the default schedule`() = runBlocking {
         val viewModel = viewModel()
 
         assertFalse(viewModel.uiState.first().enabled)
+        assertEquals(DailySchedulePolicy.DEFAULT_SCHEDULES, viewModel.uiState.first().schedules)
     }
 
     @Test
@@ -83,22 +89,110 @@ class DailyRecommendationSettingsViewModelTest {
     @Test
     fun `enabling schedules the daily work and disabling cancels it`() = runBlocking {
         val store = FakeDailyRecommendationSettingsStore(showRationale = false)
-        var schedules = 0
+        var syncs = 0
         var cancellations = 0
         val viewModel = viewModel(
             store = store,
             permissionGranted = { true },
-            schedule = { schedules++ },
-            cancel = { cancellations++ },
+            sync = { syncs++ },
+            cancelAll = { cancellations++ },
         )
 
         viewModel.setEnabled(true)
-        assertEquals(1, schedules)
+        assertEquals(1, syncs)
         assertEquals(0, cancellations)
 
         viewModel.setEnabled(false)
-        assertEquals(1, schedules)
+        assertEquals(1, syncs)
         assertEquals(1, cancellations)
+    }
+
+    @Test
+    fun `adding a schedule stores it sorted`() = runBlocking {
+        val store = FakeDailyRecommendationSettingsStore()
+        val viewModel = viewModel(store = store)
+
+        assertTrue(viewModel.addSchedule(LocalTime.of(20, 0)))
+        assertTrue(viewModel.addSchedule(LocalTime.of(12, 0)))
+
+        assertEquals(
+            listOf(LocalTime.of(8, 30), LocalTime.of(12, 0), LocalTime.of(20, 0)),
+            viewModel.uiState.first().schedules,
+        )
+        assertEquals(viewModel.uiState.first().schedules, store.storedSchedules)
+    }
+
+    @Test
+    fun `a duplicate is rejected without changing storage`() = runBlocking {
+        val store = FakeDailyRecommendationSettingsStore()
+        val viewModel = viewModel(store = store)
+
+        assertFalse(viewModel.addSchedule(LocalTime.of(8, 30)))
+        assertEquals(DailySchedulePolicy.DEFAULT_SCHEDULES, store.storedSchedules)
+    }
+
+    @Test
+    fun `a schedule closer than thirty minutes is rejected`() = runBlocking {
+        val store = FakeDailyRecommendationSettingsStore()
+        val viewModel = viewModel(store = store)
+
+        assertFalse(viewModel.addSchedule(LocalTime.of(8, 45)))
+        assertEquals(DailySchedulePolicy.DEFAULT_SCHEDULES, store.storedSchedules)
+    }
+
+    @Test
+    fun `the tenth schedule is accepted and the eleventh is rejected`() = runBlocking {
+        val store = FakeDailyRecommendationSettingsStore(
+            schedules = (0 until 9).map { LocalTime.of(it, 0) },
+        )
+        val viewModel = viewModel(store = store)
+
+        assertTrue(viewModel.addSchedule(LocalTime.of(23, 0)))
+        assertEquals(10, viewModel.uiState.first().schedules.size)
+        assertFalse(viewModel.addSchedule(LocalTime.of(22, 0)))
+    }
+
+    @Test
+    fun `removing a schedule persists the change`() = runBlocking {
+        val store = FakeDailyRecommendationSettingsStore(
+            schedules = listOf(LocalTime.of(8, 30), LocalTime.of(20, 0)),
+        )
+        val viewModel = viewModel(store = store)
+
+        assertTrue(viewModel.removeSchedule(LocalTime.of(20, 0)))
+
+        assertEquals(
+            listOf(LocalTime.of(8, 30)),
+            viewModel.uiState.first().schedules,
+        )
+    }
+
+    @Test
+    fun `the last schedule cannot be removed`() = runBlocking {
+        val store = FakeDailyRecommendationSettingsStore()
+        val viewModel = viewModel(store = store)
+
+        assertFalse(viewModel.removeSchedule(LocalTime.of(8, 30)))
+        assertEquals(DailySchedulePolicy.DEFAULT_SCHEDULES, store.storedSchedules)
+    }
+
+    @Test
+    fun `schedule changes resync only while the feature is enabled`() = runBlocking {
+        val store = FakeDailyRecommendationSettingsStore(
+            schedules = listOf(LocalTime.of(8, 30), LocalTime.of(20, 0)),
+        )
+        var syncs = 0
+        val viewModel = viewModel(store = store, sync = { syncs++ })
+
+        viewModel.addSchedule(LocalTime.of(12, 0))
+        viewModel.removeSchedule(LocalTime.of(20, 0))
+        assertEquals(0, syncs)
+
+        store.setEnabled(true)
+        viewModel.addSchedule(LocalTime.of(20, 0))
+        assertEquals(1, syncs)
+        viewModel.removeSchedule(LocalTime.of(12, 0))
+        assertEquals(2, syncs)
     }
 
     @Test
@@ -141,8 +235,8 @@ class DailyRecommendationSettingsViewModelTest {
     @Test
     fun `a denial is remembered and never prompts again`() = runBlocking {
         val store = FakeDailyRecommendationSettingsStore(showRationale = true)
-        var schedules = 0
-        val viewModel = viewModel(store = store, schedule = { schedules++ })
+        var syncs = 0
+        val viewModel = viewModel(store = store, sync = { syncs++ })
         val events = mutableListOf<DailyRecommendationSettingsEvent>()
         val collector = launch(Dispatchers.Unconfined) {
             viewModel.events.take(1).toList(events)
@@ -156,7 +250,7 @@ class DailyRecommendationSettingsViewModelTest {
         assertFalse(store.enabled)
         assertTrue(store.denied)
         assertEquals(0, store.downloadStarts)
-        assertEquals(0, schedules)
+        assertEquals(0, syncs)
         assertEquals(
             listOf(DailyRecommendationSettingsEvent.PermissionDenied),
             events,
@@ -239,13 +333,13 @@ class DailyRecommendationSettingsViewModelTest {
         store: FakeDailyRecommendationSettingsStore = FakeDailyRecommendationSettingsStore(),
         permissionGranted: () -> Boolean = { false },
         startDownload: suspend () -> Unit = { store.downloadStarts++ },
-        schedule: () -> Unit = {},
-        cancel: () -> Unit = {},
+        sync: () -> Unit = {},
+        cancelAll: () -> Unit = {},
     ) = DailyRecommendationSettingsViewModel(
         store = store,
         hasNotificationPermission = permissionGranted,
         startEmbeddingDownload = startDownload,
-        schedule = schedule,
-        cancel = cancel,
+        sync = sync,
+        cancelAll = cancelAll,
     )
 }

@@ -13,9 +13,8 @@ import com.kalogsc.feedbil.domain.model.PlaybackPosition
 import com.kalogsc.feedbil.domain.model.Recommendation
 import com.kalogsc.feedbil.domain.recommendation.ArticleVectorProvider
 import com.kalogsc.feedbil.domain.recommendation.DailyFailureReason
-import com.kalogsc.feedbil.domain.recommendation.DailyRecommendationDayStore
 import com.kalogsc.feedbil.domain.recommendation.DailyRecommendationResult
-import com.kalogsc.feedbil.domain.recommendation.DailyRunState
+import com.kalogsc.feedbil.domain.recommendation.DailySchedulePolicy
 import com.kalogsc.feedbil.domain.recommendation.DailySkipReason
 import com.kalogsc.feedbil.domain.recommendation.InterestProfileBuilder
 import com.kalogsc.feedbil.domain.recommendation.RankingResult
@@ -29,19 +28,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 /**
- * One UI-independent daily run. The service never posts notifications and has
- * no WorkManager dependency: it only produces a typed result and, on success, a
- * persisted pending recommendation that the delivery step can recover.
+ * One UI-independent run for one schedule occurrence. The service never posts
+ * notifications and has no WorkManager dependency: it only produces a typed
+ * result and, on success, a persisted pending recommendation that the delivery
+ * step can recover.
  *
- * Failures before the cut-off hour leave the day retryable; after it the day is
- * closed. A successful selection always closes the day so it is never ranked
- * twice. Everything is serialized by [mutex], so overlapping triggers from the
- * worker and the UI cannot double-run a day.
+ * Progress is derived from the recommendation rows inside the slot window
+ * `[slotTarget, slotEnd)`, not from a separate day store. A pending selection
+ * whose article was read or deleted is retired so it cannot block this or a
+ * later slot. Everything is serialized by [mutex], so overlapping slot workers
+ * cannot double-run or recommend the same article twice.
  */
 class DailyRecommendationService(
     private val refresh: suspend () -> Unit,
@@ -52,77 +50,99 @@ class DailyRecommendationService(
     private val playbackPositions: suspend () -> List<PlaybackPosition>,
     private val feedNames: suspend () -> Map<Long, String>,
     private val record: suspend (Recommendation) -> Unit,
+    private val delete: suspend (Long) -> Unit,
     private val ensureEmbeddings: suspend () -> EmbeddingCacheResult,
     private val summarizer: ArticleSummarizer,
     private val hasSummaryModel: () -> Boolean,
-    private val dayStore: DailyRecommendationDayStore,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val zoneId: ZoneId = ZoneId.systemDefault(),
     private val refreshTimeoutMillis: Long = 30_000L,
-    private val retryCutoffHour: Int = 11,
 ) {
     private val mutex = Mutex()
 
     init {
         require(refreshTimeoutMillis > 0L) { "refreshTimeoutMillis must be positive" }
-        require(retryCutoffHour in 1..23) { "retryCutoffHour must be between 1 and 23" }
     }
 
-    suspend fun run(): DailyRecommendationResult = mutex.withLock {
-        withContext(Dispatchers.IO) { runOnce() }
+    suspend fun run(
+        slotTargetEpochMillis: Long,
+        slotEndEpochMillis: Long,
+    ): DailyRecommendationResult {
+        // Capture before waiting on the mutex: a slow earlier slot must not
+        // push this attempt's timestamp outside its own window.
+        val attemptStart = clock()
+        return mutex.withLock {
+            withContext(Dispatchers.IO) {
+                runOnce(slotTargetEpochMillis, slotEndEpochMillis, attemptStart)
+            }
+        }
     }
 
-    private suspend fun runOnce(): DailyRecommendationResult {
-        val now = clock()
-        val localDate = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
-        val dateKey = localDate.toString()
+    private suspend fun runOnce(
+        slotTargetEpochMillis: Long,
+        slotEndEpochMillis: Long,
+        now: Long,
+    ): DailyRecommendationResult {
+        require(slotEndEpochMillis > slotTargetEpochMillis) {
+            "slotEndEpochMillis must be after the slot target"
+        }
+        val existing = recommendations().toMutableList()
 
-        // Pending recovery comes before every short-circuit, including DONE:
-        // a process may die after the selection was marked but before the
-        // notification was posted. Returning it again is idempotent because no
-        // new ranking or record happens here.
-        val existing = recommendations()
-        val pending = existing.firstNotNullOfOrNull { row ->
-            row.explanation
-                ?.takeIf {
-                    row.deliveredAt == null && row.openedAt == null &&
-                        it.isNotBlank() && isSameDay(row.selectedAt, localDate)
-                }
-                ?.let { body -> row to body }
+        // A slot that exhausted its retries leaves an undeliverable row behind
+        // in a long-lived process. Retire it before ranking so its article can
+        // be recommended again.
+        val staleCutoff = now - DailySchedulePolicy.RETRY_WINDOW_MILLIS
+        val stalePending = existing.filter { row ->
+            row.deliveredAt == null &&
+                row.openedAt == null &&
+                !row.explanation.isNullOrBlank() &&
+                row.selectedAt < staleCutoff
+        }
+        stalePending.forEach { row ->
+            delete(row.articleId)
+            existing.remove(row)
+        }
+
+        // A process may die after the selection was marked but before the
+        // notification was posted. Returning the same row is idempotent.
+        val pending = existing.firstOrNull { row ->
+            row.deliveredAt == null &&
+                row.openedAt == null &&
+                row.selectedAt >= slotTargetEpochMillis &&
+                row.selectedAt < slotEndEpochMillis &&
+                row.selectedAt <= now &&
+                !row.explanation.isNullOrBlank()
         }
         if (pending != null) {
-            val (row, body) = pending
-            dayStore.mark(dateKey, DailyRunState.DONE)
-            return DailyRecommendationResult.Ready(
-                articleId = row.articleId,
-                body = body,
-                score = row.score ?: 0.0,
-            )
+            val selected = article(pending.articleId)
+            if (selected != null && !selected.isRead) {
+                return DailyRecommendationResult.Ready(
+                    articleId = pending.articleId,
+                    body = pending.explanation.orEmpty(),
+                    score = pending.score ?: 0.0,
+                )
+            }
+            // The article was read or deleted after selection. Retire the row
+            // so it cannot block a fresh recommendation for this slot.
+            delete(pending.articleId)
+            existing.remove(pending)
         }
 
-        when (dayStore.stateFor(dateKey)) {
-            DailyRunState.DONE -> return skip(
-                dateKey,
-                now,
-                DailySkipReason.ALREADY_PROCESSED_TODAY,
-            )
-            DailyRunState.CLOSED -> return skip(
-                dateKey,
-                now,
-                DailySkipReason.DAY_WINDOW_CLOSED,
-            )
-            DailyRunState.NONE, DailyRunState.RETRYABLE -> Unit
+        val alreadyProcessed = existing.any { row ->
+            (row.deliveredAt != null || row.openedAt != null) &&
+                row.selectedAt >= slotTargetEpochMillis &&
+                row.selectedAt < slotEndEpochMillis &&
+                row.selectedAt <= now
         }
-
-        if (!canRetry(now)) {
-            dayStore.mark(dateKey, DailyRunState.CLOSED)
-            return skip(dateKey, now, DailySkipReason.DAY_WINDOW_CLOSED)
+        if (alreadyProcessed) {
+            return DailyRecommendationResult.Skipped(
+                DailySkipReason.ALREADY_PROCESSED_FOR_SLOT,
+            )
         }
 
         refreshBestEffort()
 
         if (ensureEmbeddings() is EmbeddingCacheResult.Failed) {
-            return fail(dateKey, now, DailyFailureReason.EMBEDDING_FAILED)
+            return DailyRecommendationResult.Failed(DailyFailureReason.EMBEDDING_FAILED)
         }
 
         val allArticles = articles()
@@ -146,20 +166,20 @@ class DailyRecommendationService(
         )
         val selected = when (ranking) {
             is RankingResult.Skipped ->
-                return skip(dateKey, now, DailySkipReason.from(ranking.reason))
+                return DailyRecommendationResult.Skipped(DailySkipReason.from(ranking.reason))
             is RankingResult.Selected -> ranking
         }
 
         val selectedArticle = article(selected.articleId)
-            ?: return skip(dateKey, now, DailySkipReason.ARTICLE_UNAVAILABLE)
+            ?: return DailyRecommendationResult.Skipped(DailySkipReason.ARTICLE_UNAVAILABLE)
         if (selectedArticle.isRead) {
-            return skip(dateKey, now, DailySkipReason.ARTICLE_ALREADY_READ)
+            return DailyRecommendationResult.Skipped(DailySkipReason.ARTICLE_ALREADY_READ)
         }
 
         // D10: a typed skip, never a silent large download or an aggressive
         // retry for an absent summary model.
         if (!hasSummaryModel()) {
-            return skip(dateKey, now, DailySkipReason.SUMMARY_MODEL_UNAVAILABLE)
+            return DailyRecommendationResult.Skipped(DailySkipReason.SUMMARY_MODEL_UNAVAILABLE)
         }
 
         val prompt = RecommendationPromptBuilder.build(
@@ -172,20 +192,20 @@ class DailyRecommendationService(
                 feedNames = feedNames(),
                 limit = RecommendationPromptBuilder.MAX_INTEREST_ITEMS,
             ),
-        ) ?: return skip(dateKey, now, DailySkipReason.NO_PROMPT_CONTENT)
+        ) ?: return DailyRecommendationResult.Skipped(DailySkipReason.NO_PROMPT_CONTENT)
 
-        val explanation = when (
-            val result = summarizer.summarize(prompt).lastOrNull()
-                ?.let(RecommendationExplanation::from)
-        ) {
-            is ExplanationResult.Ready -> result
-            is ExplanationResult.Skipped ->
-                return finish(dateKey, now, mapExplanation(result.reason))
-            null -> return skip(dateKey, now, DailySkipReason.NO_EXPLANATION)
+        val explanationResult = summarizer.summarize(prompt).lastOrNull()
+            ?.let(RecommendationExplanation::from)
+            ?: return DailyRecommendationResult.Skipped(DailySkipReason.NO_EXPLANATION)
+        val explanation = when (explanationResult) {
+            is ExplanationResult.Ready -> explanationResult
+            is ExplanationResult.Skipped -> return mapExplanation(explanationResult.reason)
         }
 
         // Persist before returning Ready so a process death before delivery is
-        // recoverable from the pending row, not a fresh ranking.
+        // recoverable from the pending row, not a fresh ranking. The timestamp
+        // is the start of this attempt, which stays inside the slot window even
+        // when a long run finishes after the next slot begins.
         record(
             Recommendation(
                 articleId = selectedArticle.id,
@@ -194,7 +214,6 @@ class DailyRecommendationService(
                 score = selected.total,
             ),
         )
-        dayStore.mark(dateKey, DailyRunState.DONE)
         return DailyRecommendationResult.Ready(
             articleId = selectedArticle.id,
             body = explanation.text,
@@ -216,33 +235,6 @@ class DailyRecommendationService(
         }
     }
 
-    private fun finish(
-        dateKey: String,
-        now: Long,
-        result: DailyRecommendationResult,
-    ): DailyRecommendationResult {
-        // Only Ready may close the day as DONE, and that path marks it directly
-        // after persisting the selection instead of going through here.
-        require(result !is DailyRecommendationResult.Ready)
-        dayStore.mark(
-            dateKey,
-            if (canRetry(now)) DailyRunState.RETRYABLE else DailyRunState.CLOSED,
-        )
-        return result
-    }
-
-    private fun skip(
-        dateKey: String,
-        now: Long,
-        reason: DailySkipReason,
-    ): DailyRecommendationResult = finish(dateKey, now, DailyRecommendationResult.Skipped(reason))
-
-    private fun fail(
-        dateKey: String,
-        now: Long,
-        reason: DailyFailureReason,
-    ): DailyRecommendationResult = finish(dateKey, now, DailyRecommendationResult.Failed(reason))
-
     private fun mapExplanation(reason: ExplanationSkipReason): DailyRecommendationResult =
         when (reason) {
             ExplanationSkipReason.MODEL_UNAVAILABLE ->
@@ -254,12 +246,6 @@ class DailyRecommendationService(
             ExplanationSkipReason.OVERLONG_OUTPUT,
             -> DailyRecommendationResult.Skipped(DailySkipReason.NO_EXPLANATION)
         }
-
-    private fun canRetry(now: Long): Boolean =
-        Instant.ofEpochMilli(now).atZone(zoneId).hour < retryCutoffHour
-
-    private fun isSameDay(epochMillis: Long, date: LocalDate): Boolean =
-        Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate() == date
 
     private companion object {
         const val TAG = "DailyRecommendationService"

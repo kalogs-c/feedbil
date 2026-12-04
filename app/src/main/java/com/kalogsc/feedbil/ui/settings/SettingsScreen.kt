@@ -20,11 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalogsc.feedbil.R
 import com.kalogsc.feedbil.domain.BackgroundSyncSettings
 import com.kalogsc.feedbil.domain.RetentionSettings
+import com.kalogsc.feedbil.domain.recommendation.DailySchedulePolicy
+import java.time.LocalTime
 
 @Composable
 fun SettingsRoute(
@@ -32,6 +35,7 @@ fun SettingsRoute(
     modelSummary: String,
     backgroundSync: BackgroundSyncSettings,
     dailyRecommendationEnabled: Boolean = false,
+    dailyRecommendationSchedules: List<LocalTime> = DailySchedulePolicy.DEFAULT_SCHEDULES,
     onOpenRetention: () -> Unit,
     onOpenModel: () -> Unit,
     onOpenBackgroundSync: () -> Unit,
@@ -46,6 +50,7 @@ fun SettingsRoute(
         modelSummary = modelSummary,
         backgroundSync = backgroundSync,
         dailyRecommendationEnabled = dailyRecommendationEnabled,
+        dailyRecommendationSchedules = dailyRecommendationSchedules,
         onOpenRetention = onOpenRetention,
         onOpenModel = onOpenModel,
         onOpenBackgroundSync = onOpenBackgroundSync,
@@ -63,6 +68,7 @@ fun SettingsScreen(
     modelSummary: String,
     backgroundSync: BackgroundSyncSettings,
     dailyRecommendationEnabled: Boolean = false,
+    dailyRecommendationSchedules: List<LocalTime> = DailySchedulePolicy.DEFAULT_SCHEDULES,
     onOpenRetention: () -> Unit,
     onOpenModel: () -> Unit,
     onOpenBackgroundSync: () -> Unit,
@@ -135,13 +141,19 @@ fun SettingsScreen(
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_daily_recommendation)) },
                 supportingContent = {
+                    val scheduleCount = pluralStringResource(
+                        R.plurals.settings_daily_recommendation_schedule_count,
+                        dailyRecommendationSchedules.size,
+                        dailyRecommendationSchedules.size,
+                    )
                     Text(
                         stringResource(
                             if (dailyRecommendationEnabled) {
-                                R.string.settings_daily_recommendation_enabled
+                                R.string.settings_daily_recommendation_summary_enabled
                             } else {
-                                R.string.settings_daily_recommendation_disabled
+                                R.string.settings_daily_recommendation_summary_disabled
                             },
+                            scheduleCount,
                         ),
                     )
                 },

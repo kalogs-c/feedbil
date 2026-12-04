@@ -3,6 +3,7 @@ package com.kalogsc.feedbil.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kalogsc.feedbil.data.DailyRecommendationSettingsStore
+import com.kalogsc.feedbil.domain.recommendation.DailySchedulePolicy
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -11,9 +12,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 data class DailyRecommendationSettingsUiState(
     val enabled: Boolean = false,
+    val schedules: List<LocalTime> = DailySchedulePolicy.DEFAULT_SCHEDULES,
     val showNotificationRationale: Boolean = false,
     val requestNotificationPermission: Boolean = false,
 )
@@ -31,17 +35,23 @@ sealed interface DailyRecommendationSettingsEvent {
  * anonymous embedding-model download. A denial is persisted so the app never
  * re-prompts; granting the permission later in system settings still lets the
  * user turn the feature on. The large summary model is never started here.
+ *
+ * Schedules are editable while the feature is off. Any change while enabled
+ * resyncs the independent per-slot work items.
  */
 class DailyRecommendationSettingsViewModel(
     private val store: DailyRecommendationSettingsStore,
     private val hasNotificationPermission: () -> Boolean,
     private val startEmbeddingDownload: suspend () -> Unit,
-    private val schedule: () -> Unit,
-    private val cancel: () -> Unit,
+    private val sync: () -> Unit,
+    private val cancelAll: () -> Unit,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        DailyRecommendationSettingsUiState(enabled = store.isEnabled()),
+        DailyRecommendationSettingsUiState(
+            enabled = store.isEnabled(),
+            schedules = store.schedules(),
+        ),
     )
     val uiState: StateFlow<DailyRecommendationSettingsUiState> = _uiState.asStateFlow()
 
@@ -54,7 +64,7 @@ class DailyRecommendationSettingsViewModel(
         if (!enabled) {
             pendingEnable = false
             store.setEnabled(false)
-            cancel()
+            runCatching { cancelAll() }
             _uiState.update { it.copy(enabled = false) }
             send(DailyRecommendationSettingsEvent.Disabled)
             return
@@ -82,6 +92,25 @@ class DailyRecommendationSettingsViewModel(
         }
         pendingEnable = true
         _uiState.update { it.copy(requestNotificationPermission = true) }
+    }
+
+    /** Adds a schedule when it is valid; returns false for a rejected time. */
+    fun addSchedule(time: LocalTime): Boolean {
+        val current = _uiState.value.schedules
+        val candidate = time.truncatedTo(ChronoUnit.MINUTES)
+        if (DailySchedulePolicy.addError(current, candidate) != null) return false
+        persistSchedules(current + candidate)
+        return true
+    }
+
+    /** Removes a schedule unless it is the last one; returns true when removed. */
+    fun removeSchedule(time: LocalTime): Boolean {
+        val current = _uiState.value.schedules
+        if (current.size <= 1) return false
+        val next = current - time.truncatedTo(ChronoUnit.MINUTES)
+        if (next == current) return false
+        persistSchedules(next)
+        return true
     }
 
     fun onRationaleAllowed() {
@@ -120,10 +149,17 @@ class DailyRecommendationSettingsViewModel(
         }
     }
 
+    private fun persistSchedules(schedules: List<LocalTime>) {
+        store.setSchedules(schedules)
+        val stored = store.schedules()
+        _uiState.update { it.copy(schedules = stored) }
+        if (store.isEnabled()) runCatching { sync() }
+    }
+
     private fun enable() {
         store.markPermissionDenied(false)
         store.setEnabled(true)
-        schedule()
+        runCatching { sync() }
         _uiState.update {
             it.copy(
                 enabled = true,

@@ -1,7 +1,7 @@
 package com.kalogsc.feedbil.domain.recommendation
 
 /**
- * Typed outcome of one daily run. [Ready] is the only result with a deliverable
+ * Typed outcome of one slot run. [Ready] is the only result with a deliverable
  * body: the selection has already been persisted before it is returned, so a
  * later delivery step can recover it after a process death.
  */
@@ -16,10 +16,9 @@ sealed interface DailyRecommendationResult {
     data class Failed(val reason: DailyFailureReason) : DailyRecommendationResult
 }
 
-/** A legitimate reason not to produce a recommendation today. */
+/** A legitimate reason not to produce a recommendation for one slot. */
 enum class DailySkipReason {
-    ALREADY_PROCESSED_TODAY,
-    DAY_WINDOW_CLOSED,
+    ALREADY_PROCESSED_FOR_SLOT,
     NO_CANDIDATES,
     ALL_READ,
     RECENTLY_RECOMMENDED,
@@ -34,15 +33,14 @@ enum class DailySkipReason {
     ;
 
     /**
-     * These outcomes close the day (or cannot improve without a user action),
-     * so a later trigger cannot change them. Every other skip marks the day
-     * retryable until the 11:00 cut-off (D11). In particular, an absent summary
-     * model must not be retried aggressively (D10).
+     * These outcomes cannot improve without a user action, so a later attempt
+     * for the same slot cannot change them. Every other skip is retryable
+     * inside the slot's retry window. In particular, an absent summary model
+     * must not be retried aggressively (D10).
      */
     val isRetryable: Boolean
         get() = when (this) {
-            ALREADY_PROCESSED_TODAY,
-            DAY_WINDOW_CLOSED,
+            ALREADY_PROCESSED_FOR_SLOT,
             SUMMARY_MODEL_UNAVAILABLE,
             -> false
             else -> true

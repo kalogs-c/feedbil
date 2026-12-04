@@ -11,10 +11,14 @@ import com.kalogsc.feedbil.domain.model.ArticleEmbedding
 import com.kalogsc.feedbil.domain.model.PlaybackPosition
 import com.kalogsc.feedbil.domain.model.Recommendation
 import com.kalogsc.feedbil.domain.recommendation.DailyFailureReason
-import com.kalogsc.feedbil.domain.recommendation.DailyRecommendationDayStore
 import com.kalogsc.feedbil.domain.recommendation.DailyRecommendationResult
-import com.kalogsc.feedbil.domain.recommendation.DailyRunState
 import com.kalogsc.feedbil.domain.recommendation.DailySkipReason
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -26,12 +30,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
 import java.time.Instant
-import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 class DailyRecommendationServiceTest {
 
-    private var zoneId: ZoneId = ZoneId.of("UTC")
     private var now = Instant.parse("2026-11-29T09:00:00Z").toEpochMilli()
     private var articles = emptyList<Article>()
     private var vectors = emptyList<ArticleEmbedding>()
@@ -43,9 +45,9 @@ class DailyRecommendationServiceTest {
     private var refreshError: Exception? = null
     private var refreshDelayMs = 0L
     private var refreshTimeout = 30_000L
-    private var deletedIds = emptySet<Long>()
+    private var missingArticleIds = emptySet<Long>()
     private val recorded = mutableListOf<Recommendation>()
-    private val dayStore = FakeDayStore()
+    private val deletedRecommendations = mutableListOf<Long>()
     private var refreshCalls = 0
 
     private fun service(
@@ -57,18 +59,29 @@ class DailyRecommendationServiceTest {
             refreshError?.let { throw it }
         },
         articles = { articles },
-        article = { id -> if (id in deletedIds) null else articles.firstOrNull { it.id == id } },
+        article = { id ->
+            if (id in missingArticleIds) {
+                null
+            } else {
+                articles.firstOrNull { it.id == id }
+            }
+        },
         vectors = { vectors },
         recommendations = { history },
         playbackPositions = { positions },
         feedNames = { names },
-        record = { recorded += it },
+        record = {
+            recorded += it
+            history = history + it
+        },
+        delete = { id ->
+            deletedRecommendations += id
+            history = history.filterNot { it.articleId == id }
+        },
         ensureEmbeddings = { embeddingResult },
         summarizer = summarizer,
         hasSummaryModel = { hasModel },
-        dayStore = dayStore,
         clock = { now },
-        zoneId = zoneId,
         refreshTimeoutMillis = refreshTimeout,
     )
 
@@ -109,8 +122,33 @@ class DailyRecommendationServiceTest {
         return (result as DailyRecommendationResult.Failed).reason
     }
 
+    private fun run(
+        summarizer: FakeSummarizer = FakeSummarizer(),
+        slotTarget: Long = SLOT_TARGET,
+        slotEnd: Long = SLOT_END,
+    ) = runBlocking { service(summarizer).run(slotTarget, slotEnd) }
+
+    private fun pending(
+        articleId: Long,
+        selectedAt: Long = SLOT_TARGET + MINUTE_MS,
+        explanation: String? = "Pode interessar pelo tema.",
+        deliveredAt: Long? = null,
+        openedAt: Long? = null,
+    ) = Recommendation(
+        articleId = articleId,
+        selectedAt = selectedAt,
+        explanation = explanation,
+        score = 0.88,
+        deliveredAt = deliveredAt,
+        openedAt = openedAt,
+    )
+
     private fun coldFixture() {
         articles = listOf(article(1L))
+    }
+
+    private fun twoArticleFixture() {
+        articles = listOf(article(1L), article(2L))
     }
 
     private fun warmFixtureWithOffTopicCandidate() {
@@ -132,37 +170,244 @@ class DailyRecommendationServiceTest {
     }
 
     @Test
-    fun `cold start selects an article, persists it pending and skips the rest of the day`() =
-        runBlocking {
-            coldFixture()
-            val summarizer = FakeSummarizer()
+    fun `cold start selects an article and persists it pending`() = runBlocking {
+        coldFixture()
+        val summarizer = FakeSummarizer()
 
-            val result = ready(service(summarizer).run())
-            assertEquals(1L, result.articleId)
-            assertEquals("Pode interessar pelo tema.", result.body)
-            assertTrue(result.score >= 0.70)
-            assertEquals(1, recorded.size)
-            assertEquals(result.articleId, recorded.single().articleId)
-            assertEquals(result.body, recorded.single().explanation)
-            assertEquals(null, recorded.single().deliveredAt)
-            assertEquals(DailyRunState.DONE, dayStore.stateFor("2026-11-29"))
-            assertEquals(1, refreshCalls)
-            assertEquals(1, summarizer.calls)
+        val result = ready(service(summarizer).run(SLOT_TARGET, SLOT_END))
 
-            assertEquals(
-                DailySkipReason.ALREADY_PROCESSED_TODAY,
-                skipped(service(summarizer).run()),
-            )
-            assertEquals(1, recorded.size)
-            assertEquals(1, refreshCalls)
-            assertEquals(1, summarizer.calls)
+        assertEquals(1L, result.articleId)
+        assertEquals("Pode interessar pelo tema.", result.body)
+        assertTrue(result.score >= 0.70)
+        assertEquals(1, recorded.size)
+        assertEquals(result.articleId, recorded.single().articleId)
+        assertEquals(result.body, recorded.single().explanation)
+        assertEquals(null, recorded.single().deliveredAt)
+        assertEquals(now, recorded.single().selectedAt)
+        assertEquals(1, refreshCalls)
+        assertEquals(1, summarizer.calls)
+        assertTrue(deletedRecommendations.isEmpty())
+    }
+
+    @Test
+    fun `a pending selection is recovered without ranking`() = runBlocking {
+        coldFixture()
+        history = listOf(pending(articleId = 1L))
+        val summarizer = FakeSummarizer()
+
+        val result = ready(service(summarizer).run(SLOT_TARGET, SLOT_END))
+
+        assertEquals(1L, result.articleId)
+        assertEquals("Pode interessar pelo tema.", result.body)
+        assertEquals(0.88, result.score, 0.0001)
+        assertTrue(recorded.isEmpty())
+        assertEquals(0, summarizer.calls)
+        assertEquals(0, refreshCalls)
+    }
+
+    @Test
+    fun `a delivered selection blocks its own slot`() = runBlocking {
+        coldFixture()
+        history = listOf(pending(articleId = 1L, deliveredAt = SLOT_TARGET + MINUTE_MS))
+        val summarizer = FakeSummarizer()
+
+        assertEquals(
+            DailySkipReason.ALREADY_PROCESSED_FOR_SLOT,
+            skipped(service(summarizer).run(SLOT_TARGET, SLOT_END)),
+        )
+        assertEquals(0, summarizer.calls)
+        assertTrue(recorded.isEmpty())
+    }
+
+    @Test
+    fun `an opened selection blocks its own slot`() = runBlocking {
+        coldFixture()
+        history = listOf(pending(articleId = 1L, openedAt = SLOT_TARGET + MINUTE_MS))
+
+        assertEquals(
+            DailySkipReason.ALREADY_PROCESSED_FOR_SLOT,
+            skipped(service().run(SLOT_TARGET, SLOT_END)),
+        )
+        assertTrue(recorded.isEmpty())
+    }
+
+    @Test
+    fun `a previous slot's delivered selection does not block the next slot`() = runBlocking {
+        twoArticleFixture()
+        history = listOf(
+            pending(articleId = 1L, deliveredAt = SLOT_TARGET + MINUTE_MS),
+        )
+        val nextSlotTarget = Instant.parse("2026-11-29T11:00:00Z").toEpochMilli()
+        now = Instant.parse("2026-11-29T11:05:00Z").toEpochMilli()
+
+        val result = ready(service().run(nextSlotTarget, SLOT_END + 3 * HOUR_MS))
+
+        assertEquals(2L, result.articleId)
+        assertEquals(1, recorded.size)
+    }
+
+    @Test
+    fun `a previous slot's pending selection is not recovered by a later slot`() = runBlocking {
+        twoArticleFixture()
+        val nextSlotTarget = Instant.parse("2026-11-29T11:00:00Z").toEpochMilli()
+        history = listOf(pending(articleId = 1L, selectedAt = nextSlotTarget - HOUR_MS))
+        now = Instant.parse("2026-11-29T11:05:00Z").toEpochMilli()
+
+        val result = ready(service().run(nextSlotTarget, SLOT_END + 3 * HOUR_MS))
+
+        assertEquals(2L, result.articleId)
+        assertEquals(1, recorded.size)
+        assertTrue(deletedRecommendations.isEmpty())
+    }
+
+    @Test
+    fun `a pending row whose article was read is retired and reranked`() = runBlocking {
+        articles = listOf(
+            article(1L, lastReadAt = now - HOUR_MS),
+            article(2L),
+        )
+        history = listOf(pending(articleId = 1L))
+
+        val result = ready(service().run(SLOT_TARGET, SLOT_END))
+
+        assertEquals(listOf(1L), deletedRecommendations)
+        assertEquals(2L, result.articleId)
+        assertEquals(1, recorded.size)
+    }
+
+    @Test
+    fun `a pending row whose article was deleted is retired and reranked`() = runBlocking {
+        twoArticleFixture()
+        history = listOf(pending(articleId = 1L))
+        missingArticleIds = setOf(1L)
+        articles = listOf(article(2L))
+
+        val result = ready(service().run(SLOT_TARGET, SLOT_END))
+
+        assertEquals(listOf(1L), deletedRecommendations)
+        assertEquals(2L, result.articleId)
+        assertEquals(1, recorded.size)
+    }
+
+    @Test
+    fun `a pending row without an explanation is not recovered`() = runBlocking {
+        twoArticleFixture()
+        history = listOf(pending(articleId = 1L, explanation = "  "))
+
+        val result = ready(service().run(SLOT_TARGET, SLOT_END))
+
+        assertEquals(2L, result.articleId)
+        assertEquals(1, recorded.size)
+        assertTrue(deletedRecommendations.isEmpty())
+    }
+
+    @Test
+    fun `two concurrent runs cannot record twice`() = runBlocking {
+        coldFixture()
+        val service = service()
+
+        val results = coroutineScope {
+            listOf(
+                async { service.run(SLOT_TARGET, SLOT_END) },
+                async { service.run(SLOT_TARGET, SLOT_END) },
+            ).awaitAll()
         }
+
+        assertEquals(1, recorded.size)
+        assertTrue(results.all { it is DailyRecommendationResult.Ready })
+        assertEquals(1L, ready(results.first()).articleId)
+        assertEquals(1, results.map { ready(it).articleId }.distinct().size)
+    }
+
+    @Test
+    fun `a pending row at the next slot boundary belongs to the next slot`() = runBlocking {
+        twoArticleFixture()
+        history = listOf(pending(articleId = 1L, selectedAt = SLOT_END))
+        now = SLOT_END + MINUTE_MS
+
+        val result = ready(service().run(SLOT_TARGET, SLOT_END))
+
+        assertEquals(2L, result.articleId)
+        assertEquals(1, recorded.size)
+        assertTrue(deletedRecommendations.isEmpty())
+    }
+
+    @Test
+    fun `a pending row older than the retry window is retired`() = runBlocking {
+        coldFixture()
+        history = listOf(pending(articleId = 1L, selectedAt = now - 151 * MINUTE_MS))
+
+        val result = ready(service().run(SLOT_TARGET, SLOT_END))
+
+        assertEquals(listOf(1L), deletedRecommendations)
+        assertEquals(1L, result.articleId)
+        assertEquals(1, recorded.size)
+    }
+
+    @Test
+    fun `an attempt keeps the start time captured before waiting for the mutex`() = runBlocking {
+        coldFixture()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var refreshCalls = 0
+        var embeddingCalls = 0
+        val service = DailyRecommendationService(
+            refresh = {
+                refreshCalls++
+                if (refreshCalls == 1) {
+                    started.complete(Unit)
+                    release.await()
+                }
+            },
+            articles = { articles },
+            article = { id -> articles.firstOrNull { it.id == id } },
+            vectors = { vectors },
+            recommendations = { history },
+            playbackPositions = { positions },
+            feedNames = { names },
+            record = {
+                recorded += it
+                history = history + it
+            },
+            delete = { id ->
+                deletedRecommendations += id
+                history = history.filterNot { it.articleId == id }
+            },
+            ensureEmbeddings = {
+                if (embeddingCalls++ == 0) {
+                    EmbeddingCacheResult.Failed(EmbeddingFailure.INFERENCE_FAILED)
+                } else {
+                    EmbeddingCacheResult.Skipped
+                }
+            },
+            summarizer = FakeSummarizer(),
+            hasSummaryModel = { true },
+            clock = { now },
+        )
+
+        now = SLOT_TARGET
+        val first = async(Dispatchers.Default) { service.run(SLOT_TARGET, SLOT_END) }
+        started.await()
+
+        now = SLOT_TARGET + 10 * MINUTE_MS
+        val secondStart = now
+        val second = async(start = CoroutineStart.UNDISPATCHED) {
+            service.run(SLOT_TARGET, SLOT_END)
+        }
+
+        now = SLOT_TARGET + 20 * MINUTE_MS
+        release.complete(Unit)
+        awaitAll(first, second)
+
+        assertEquals(1, recorded.size)
+        assertEquals(secondStart, recorded.single().selectedAt)
+    }
 
     @Test
     fun `all read articles skip`() = runBlocking {
         articles = listOf(article(1L, lastReadAt = now - HOUR_MS))
 
-        assertEquals(DailySkipReason.ALL_READ, skipped(service().run()))
+        assertEquals(DailySkipReason.ALL_READ, skipped(run()))
         assertTrue(recorded.isEmpty())
     }
 
@@ -170,7 +415,7 @@ class DailyRecommendationServiceTest {
     fun `articles without enough text skip`() = runBlocking {
         articles = listOf(article(1L, html = "<p>Curto</p>"))
 
-        assertEquals(DailySkipReason.INSUFFICIENT_TEXT, skipped(service().run()))
+        assertEquals(DailySkipReason.INSUFFICIENT_TEXT, skipped(run()))
         assertTrue(recorded.isEmpty())
     }
 
@@ -178,7 +423,7 @@ class DailyRecommendationServiceTest {
     fun `a weak warm-profile match falls below the threshold`() = runBlocking {
         warmFixtureWithOffTopicCandidate()
 
-        assertEquals(DailySkipReason.BELOW_THRESHOLD, skipped(service().run()))
+        assertEquals(DailySkipReason.BELOW_THRESHOLD, skipped(run()))
         assertTrue(recorded.isEmpty())
     }
 
@@ -187,7 +432,7 @@ class DailyRecommendationServiceTest {
         coldFixture()
         refreshError = IOException("offline")
 
-        assertEquals(1L, ready(service().run()).articleId)
+        assertEquals(1L, ready(run()).articleId)
         assertEquals(1, recorded.size)
     }
 
@@ -197,7 +442,7 @@ class DailyRecommendationServiceTest {
         refreshDelayMs = 5_000L
         refreshTimeout = 10L
 
-        assertEquals(1L, ready(service().run()).articleId)
+        assertEquals(1L, ready(run()).articleId)
         assertEquals(1, recorded.size)
     }
 
@@ -206,9 +451,8 @@ class DailyRecommendationServiceTest {
         coldFixture()
         embeddingResult = EmbeddingCacheResult.Failed(EmbeddingFailure.INFERENCE_FAILED)
 
-        assertEquals(DailyFailureReason.EMBEDDING_FAILED, failed(service().run()))
+        assertEquals(DailyFailureReason.EMBEDDING_FAILED, failed(run()))
         assertTrue(recorded.isEmpty())
-        assertEquals(DailyRunState.RETRYABLE, dayStore.stateFor("2026-11-29"))
     }
 
     @Test
@@ -218,16 +462,16 @@ class DailyRecommendationServiceTest {
             listOf(SummaryResult.Failure(SummaryError.INFERENCE_FAILED)),
         )
 
-        assertEquals(DailyFailureReason.INFERENCE_FAILED, failed(service(summarizer).run()))
+        assertEquals(DailyFailureReason.INFERENCE_FAILED, failed(run(summarizer)))
         assertTrue(recorded.isEmpty())
     }
 
     @Test
-    fun `an empty explanation skips the day`() = runBlocking {
+    fun `an empty explanation skips the slot`() = runBlocking {
         coldFixture()
         val summarizer = FakeSummarizer(listOf(SummaryResult.Success("   ")))
 
-        assertEquals(DailySkipReason.NO_EXPLANATION, skipped(service(summarizer).run()))
+        assertEquals(DailySkipReason.NO_EXPLANATION, skipped(run(summarizer)))
         assertTrue(recorded.isEmpty())
     }
 
@@ -239,7 +483,7 @@ class DailyRecommendationServiceTest {
 
         assertEquals(
             DailySkipReason.SUMMARY_MODEL_UNAVAILABLE,
-            skipped(service(summarizer).run()),
+            skipped(run(summarizer)),
         )
         assertEquals(0, summarizer.calls)
         assertTrue(recorded.isEmpty())
@@ -248,162 +492,10 @@ class DailyRecommendationServiceTest {
     @Test
     fun `an article deleted after ranking is not persisted`() = runBlocking {
         coldFixture()
-        deletedIds = setOf(1L)
+        missingArticleIds = setOf(1L)
 
-        assertEquals(DailySkipReason.ARTICLE_UNAVAILABLE, skipped(service().run()))
+        assertEquals(DailySkipReason.ARTICLE_UNAVAILABLE, skipped(run()))
         assertTrue(recorded.isEmpty())
-    }
-
-    @Test
-    fun `a pending selection from an earlier process is recovered`() = runBlocking {
-        coldFixture()
-        history = listOf(
-            Recommendation(
-                articleId = 1L,
-                selectedAt = now,
-                explanation = "Pode interessar pelo tema.",
-                score = 0.88,
-            ),
-        )
-        now = Instant.parse("2026-11-29T12:00:00Z").toEpochMilli()
-        val summarizer = FakeSummarizer()
-
-        val result = ready(service(summarizer).run())
-        assertEquals(1L, result.articleId)
-        assertEquals("Pode interessar pelo tema.", result.body)
-        assertEquals(0.88, result.score, 0.0001)
-        assertTrue(recorded.isEmpty())
-        assertEquals(0, summarizer.calls)
-        assertEquals(0, refreshCalls)
-        assertEquals(DailyRunState.DONE, dayStore.stateFor("2026-11-29"))
-    }
-
-    @Test
-    fun `a pending selection is recovered even after the day was marked done`() = runBlocking {
-        coldFixture()
-        dayStore.mark("2026-11-29", DailyRunState.DONE)
-        history = listOf(
-            Recommendation(
-                articleId = 1L,
-                selectedAt = now,
-                explanation = "Pode interessar pelo tema.",
-                score = 0.9,
-            ),
-        )
-        val summarizer = FakeSummarizer()
-
-        val result = ready(service(summarizer).run())
-
-        assertEquals("Pode interessar pelo tema.", result.body)
-        assertEquals(0, summarizer.calls)
-        assertTrue(recorded.isEmpty())
-    }
-
-    @Test
-    fun `a delivered selection is never recovered as pending`() = runBlocking {
-        coldFixture()
-        history = listOf(
-            Recommendation(
-                articleId = 1L,
-                selectedAt = now,
-                explanation = "Pode interessar pelo tema.",
-                score = 0.9,
-                deliveredAt = now,
-            ),
-        )
-        val summarizer = FakeSummarizer()
-
-        assertEquals(DailySkipReason.RECENTLY_RECOMMENDED, skipped(service(summarizer).run()))
-        assertEquals(0, summarizer.calls)
-        assertTrue(recorded.isEmpty())
-    }
-
-    @Test
-    fun `a pending row from a previous local day is not delivered late`() = runBlocking {
-        articles = listOf(article(1L), article(2L))
-        history = listOf(
-            Recommendation(
-                articleId = 1L,
-                selectedAt = now - DAY_MS,
-                explanation = "Pode interessar pelo tema.",
-                score = 0.9,
-            ),
-        )
-
-        assertEquals(2L, ready(service().run()).articleId)
-        assertEquals(1, recorded.size)
-        assertEquals(2L, recorded.single().articleId)
-    }
-
-    @Test
-    fun `the cut-off uses the device timezone rather than UTC`() = runBlocking {
-        coldFixture()
-        zoneId = ZoneId.of("America/Sao_Paulo")
-        // 14:00 UTC is 11:00 in São Paulo, at the cut-off.
-        now = Instant.parse("2026-11-29T14:00:00Z").toEpochMilli()
-
-        assertEquals(DailySkipReason.DAY_WINDOW_CLOSED, skipped(service().run()))
-        assertTrue(recorded.isEmpty())
-    }
-
-    @Test
-    fun `a failure before the cut-off can be retried later the same day`() = runBlocking {
-        coldFixture()
-        embeddingResult = EmbeddingCacheResult.Failed(EmbeddingFailure.MODEL_UNAVAILABLE)
-
-        assertEquals(DailyFailureReason.EMBEDDING_FAILED, failed(service().run()))
-        assertEquals(DailyRunState.RETRYABLE, dayStore.stateFor("2026-11-29"))
-
-        embeddingResult = EmbeddingCacheResult.Skipped
-        now = Instant.parse("2026-11-29T10:30:00Z").toEpochMilli()
-        val summarizer = FakeSummarizer()
-
-        assertEquals(1L, ready(service(summarizer).run()).articleId)
-        assertEquals(1, recorded.size)
-        assertEquals(1, summarizer.calls)
-    }
-
-    @Test
-    fun `a retryable day is closed after the cut-off`() = runBlocking {
-        coldFixture()
-        embeddingResult = EmbeddingCacheResult.Failed(EmbeddingFailure.MODEL_UNAVAILABLE)
-
-        assertEquals(DailyFailureReason.EMBEDDING_FAILED, failed(service().run()))
-        assertEquals(DailyRunState.RETRYABLE, dayStore.stateFor("2026-11-29"))
-
-        now = Instant.parse("2026-11-29T11:30:00Z").toEpochMilli()
-        embeddingResult = EmbeddingCacheResult.Skipped
-        val summarizer = FakeSummarizer()
-        assertEquals(DailySkipReason.DAY_WINDOW_CLOSED, skipped(service(summarizer).run()))
-        assertEquals(DailyRunState.CLOSED, dayStore.stateFor("2026-11-29"))
-        assertEquals(DailySkipReason.DAY_WINDOW_CLOSED, skipped(service(summarizer).run()))
-        assertEquals(0, summarizer.calls)
-        assertTrue(recorded.isEmpty())
-    }
-
-    @Test
-    fun `a first attempt after the cut-off does not run`() = runBlocking {
-        coldFixture()
-        now = Instant.parse("2026-11-29T14:00:00Z").toEpochMilli()
-        val summarizer = FakeSummarizer()
-
-        assertEquals(DailySkipReason.DAY_WINDOW_CLOSED, skipped(service(summarizer).run()))
-        assertEquals(0, summarizer.calls)
-        assertEquals(0, refreshCalls)
-        assertEquals(DailyRunState.CLOSED, dayStore.stateFor("2026-11-29"))
-    }
-
-    private class FakeDayStore : DailyRecommendationDayStore {
-        private val states = mutableMapOf<String, DailyRunState>()
-        val marks = mutableListOf<Pair<String, DailyRunState>>()
-
-        override fun stateFor(localDate: String): DailyRunState =
-            states[localDate] ?: DailyRunState.NONE
-
-        override fun mark(localDate: String, state: DailyRunState) {
-            states[localDate] = state
-            marks += localDate to state
-        }
     }
 
     private class FakeSummarizer(
@@ -421,7 +513,11 @@ class DailyRecommendationServiceTest {
     }
 
     private companion object {
+        const val MINUTE_MS = 60_000L
         const val HOUR_MS = 3_600_000L
         const val DAY_MS = 86_400_000L
+
+        val SLOT_TARGET = Instant.parse("2026-11-29T08:30:00Z").toEpochMilli()
+        val SLOT_END = Instant.parse("2026-11-29T11:00:00Z").toEpochMilli()
     }
 }

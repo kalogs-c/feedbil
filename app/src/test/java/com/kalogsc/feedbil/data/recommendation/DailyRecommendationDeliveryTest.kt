@@ -48,6 +48,20 @@ class DailyRecommendationDeliveryTest {
     }
 
     @Test
+    fun `the title is resolved at delivery time`() = runBlocking {
+        var title = "Bom dia Feedbil"
+        val poster = FakePoster()
+        val delivery = delivery(poster = poster, titleForNow = { title })
+
+        delivery.deliver(ready)
+        assertEquals("Bom dia Feedbil", poster.posted?.second?.title)
+
+        title = "Boa noite Feedbil"
+        delivery.deliver(ready)
+        assertEquals("Boa noite Feedbil", poster.posted?.second?.title)
+    }
+
+    @Test
     fun `a deleted or already read article is not posted`() = runBlocking {
         val missing = delivery(article = { null })
         val read = delivery(article = { article(lastReadAt = 1L) })
@@ -115,12 +129,13 @@ class DailyRecommendationDeliveryTest {
         article: suspend (Long) -> Article? = { article() },
         enabled: () -> Boolean = { true },
         permission: () -> Boolean = { true },
+        titleForNow: () -> String = { "Bom dia Feedbil" },
     ): DailyRecommendationDelivery = DailyRecommendationDelivery(
         article = article,
         markDelivered = { marked.add(it) },
         clearDelivery = { cleared.add(it) },
         poster = poster,
-        title = "Bom dia Feedbil",
+        titleForNow = titleForNow,
         isEnabled = enabled,
         canPostNotifications = permission,
     )

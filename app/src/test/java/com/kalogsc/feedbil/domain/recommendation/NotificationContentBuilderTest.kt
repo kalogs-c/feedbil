@@ -13,7 +13,7 @@ class NotificationContentBuilderTest {
 
     @Test
     fun `the localized title resource supplies the notification title`() {
-        val title = testContext().getString(R.string.daily_recommendation_title)
+        val title = testContext().getString(R.string.daily_recommendation_title_morning)
         assertEquals(
             NotificationContent("Bom dia Feedbil", "Pode interessar pelo tema."),
             NotificationContentBuilder.build(title, "Pode interessar pelo tema."),

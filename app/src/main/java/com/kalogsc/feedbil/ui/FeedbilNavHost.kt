@@ -131,8 +131,8 @@ fun FeedbilNavHost(
             store = container.dailyRecommendationSettingsStore,
             hasNotificationPermission = container.hasSyncNotificationPermission,
             startEmbeddingDownload = container.modelManager::downloadEmbedding,
-            schedule = container.dailyRecommendationScheduler::scheduleOnEnable,
-            cancel = container.dailyRecommendationScheduler::cancel,
+            sync = container.dailyRecommendationScheduler::sync,
+            cancelAll = container.dailyRecommendationScheduler::cancelAll,
         )
     }
 
@@ -232,6 +232,7 @@ fun FeedbilNavHost(
                 modelSummary = modelSummary(modelConfig.selection, modelConfig.modelState),
                 backgroundSync = backgroundSync.settings,
                 dailyRecommendationEnabled = dailyRecommendation.enabled,
+                dailyRecommendationSchedules = dailyRecommendation.schedules,
                 onOpenBackgroundSync = {
                     navController.navigate(FeedRoutes.BACKGROUND_SYNC) {
                         launchSingleTop = true

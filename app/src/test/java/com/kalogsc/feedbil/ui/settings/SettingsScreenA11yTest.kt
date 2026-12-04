@@ -18,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalTime
 
 /** SDK 28 is required by Compose's Espresso idle strategy under Robolectric. */
 @RunWith(RobolectricTestRunner::class)
@@ -90,6 +91,26 @@ class SettingsScreenA11yTest {
     }
 
     @Test
+    fun dailyRecommendationSummaryUsesTheScheduleCount() {
+        render(
+            dailyRecommendationEnabled = true,
+            dailyRecommendationSchedules = listOf(LocalTime.of(8, 30), LocalTime.of(20, 0)),
+        )
+
+        composeTestRule.onNodeWithText("Ativada · 2 horários").assertIsDisplayed()
+    }
+
+    @Test
+    fun dailyRecommendationSummaryUsesTheSingularAndDisabledState() {
+        render(
+            dailyRecommendationEnabled = false,
+            dailyRecommendationSchedules = listOf(LocalTime.of(8, 30)),
+        )
+
+        composeTestRule.onNodeWithText("Desativada · 1 horário").assertIsDisplayed()
+    }
+
+    @Test
     fun backButtonReportsBack() {
         var backed = false
         render(onBack = { backed = true })
@@ -103,6 +124,8 @@ class SettingsScreenA11yTest {
         settings: RetentionSettings = RetentionSettings.DEFAULT,
         modelSummary: String = "Gemma 4 E2B · Não baixado",
         backgroundSync: BackgroundSyncSettings = BackgroundSyncSettings(),
+        dailyRecommendationEnabled: Boolean = false,
+        dailyRecommendationSchedules: List<LocalTime> = listOf(LocalTime.of(8, 30)),
         onOpenRetention: () -> Unit = {},
         onOpenModel: () -> Unit = {},
         onOpenBackgroundSync: () -> Unit = {},
@@ -114,6 +137,8 @@ class SettingsScreenA11yTest {
                     retention = settings,
                     modelSummary = modelSummary,
                     backgroundSync = backgroundSync,
+                    dailyRecommendationEnabled = dailyRecommendationEnabled,
+                    dailyRecommendationSchedules = dailyRecommendationSchedules,
                     onOpenRetention = onOpenRetention,
                     onOpenModel = onOpenModel,
                     onOpenBackgroundSync = onOpenBackgroundSync,

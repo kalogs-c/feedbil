@@ -13,7 +13,7 @@ interface DailyRecommendationNotificationPoster {
     fun post(articleId: Long, content: NotificationContent)
 }
 
-/** Posts the "Bom dia Feedbil" notification on its own dedicated channel. */
+/** Posts the daily recommendation on its own dedicated channel. */
 class DailyRecommendationNotifier(context: Context) : DailyRecommendationNotificationPoster {
 
     private val appContext = context.applicationContext
