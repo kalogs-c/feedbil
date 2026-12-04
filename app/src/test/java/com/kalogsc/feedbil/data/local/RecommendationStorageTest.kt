@@ -141,6 +141,20 @@ class RecommendationStorageTest {
     }
 
     @Test
+    fun `a pending recommendation can be retired without deleting its article`() = runBlocking {
+        val articleId = storeArticle()
+        repository.record(
+            Recommendation(articleId = articleId, selectedAt = 1_000L, explanation = "Tema."),
+        )
+
+        repository.delete(articleId)
+
+        assertNull(repository.get(articleId))
+        assertTrue(repository.all().isEmpty())
+        assertEquals(1, database.articleDao().all().size)
+    }
+
+    @Test
     fun `retention removes recommendations and embeddings with their article`() = runBlocking {
         val articleId = storeArticle()
         repository.record(

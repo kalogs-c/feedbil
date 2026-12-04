@@ -55,4 +55,8 @@ interface RecommendationDao {
             "WHERE articleId = :articleId AND deliveredAt IS NOT NULL AND openedAt IS NULL",
     )
     suspend fun clearDelivery(articleId: Long)
+
+    /** Retires a pending row whose article was read or deleted. */
+    @Query("DELETE FROM recommendations WHERE articleId = :articleId")
+    suspend fun delete(articleId: Long)
 }

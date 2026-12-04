@@ -39,6 +39,11 @@ class RecommendationRepository(
     suspend fun deleteUndeliveredBefore(before: Long): Int =
         dao.deleteUndeliveredBefore(before)
 
+    /** Retires a pending row whose article was read or deleted. */
+    suspend fun delete(articleId: Long) {
+        dao.delete(articleId)
+    }
+
     /** Called when a post was refused, so a same-day retry can try again. */
     suspend fun clearDelivery(articleId: Long) {
         dao.clearDelivery(articleId)
