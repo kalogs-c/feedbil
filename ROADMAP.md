@@ -131,7 +131,7 @@ detection, the missing-date policy, and read tracking; see the
 2026-11-18 entries in `DECISIONS.md`.
 
 The daily personalized recommendation approved on 2026-11-23 has its own
-decision gates; they are listed in `docs/plans/daily-recommendation.md`.
+decision gates; they are recorded in `DECISIONS.md` and `docs/decisions/`.
 Resolve each one just before the step that needs it, and record the outcome
 in `docs/decisions/` and the `DECISIONS.md` index.
 
@@ -654,11 +654,12 @@ yet live in `docs/plans/`.
 
 Ideas collected in `roadmap-rascunho.md`. Except for entries explicitly marked
 as approved, they are **not approved or implemented**; each needs its own
-decision and milestone. The daily recommendation plan
-(`docs/plans/daily-recommendation.md`) was implemented (see the 2026-11-29 and
+decision and milestone. The daily recommendation plan was implemented (see the 2026-11-29 and
 2026-11-30 entries in `docs/changelog.md`); its scheduled background run
 supersedes the "no background work" part of the Milestone 4 decision for that
-run only. The regenerate-button proposal was
+run only. The multi-schedule extension (D14) was implemented on 2026-12-04;
+device review is pending. Plan:
+`docs/plans/daily-recommendation-multiple-schedules.md`. The regenerate-button proposal was
 resolved by removing regeneration — see the 2026-11-21 sparkles-icon entry in
 `docs/changelog.md`.
 

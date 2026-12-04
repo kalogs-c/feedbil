@@ -1,6 +1,9 @@
 # 2026-11-29 — Daily recommendations: isolated 08:30 work chain
 
-**Status:** Active
+**Status:** Partly superseded by D14 (2026-12-04). The isolation from feed sync,
+the absolute target and the no-network-constraint parts remain; the single
+08:30 chain, one-per-local-day contract and zone-change exception are replaced
+by independent per-slot work.
 
 **Decision:** Schedule the daily recommendation with a uniquely named, one-time
 WorkManager work item that reschedules itself for the next local 08:30. It is

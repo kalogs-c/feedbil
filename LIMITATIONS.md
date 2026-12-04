@@ -391,21 +391,30 @@ issues only; it is not a roadmap. Update it as milestones complete.
   ranking with no vectors. Embedding input is capped at 320 characters (prefix
   included) to stay below the model's 128-token signature limit, so long articles
   are indexed from an excerpt rather than their full text. The summary model
-  (~2.6 GB) is never auto-downloaded here, so days without it are skipped. The daily run is a best-effort 08:30
-  WorkManager chain: Doze, reboot and force-stop can delay it, and a delayed run
-  is delivered only if the article is still valid and the local day has not
-  already produced a recommendation. A retryable day is retried 30 minutes later
-  until 11:00; an absent summary model is terminal and a revoked permission
-  skips inference entirely. Undelivered selections from past local days are
-  deleted at startup, but an app left running across midnight keeps them until
-  the next launch. Delivery is marked before posting, so a process death in that
-  gap loses the notification rather than allowing a repeat on a later day; a
-  refused post clears the mark for a same-day retry. Skip reasons are typed
-  results and log lines, not stored rows.
-  A timezone-id change takes effect on the next launch, when the chain is
-  re-targeted; a DST offset change leaves the already-correct absolute target
-  alone. Cold/warm/background notification taps, the back stack, TalkBack
-  and actual 08:30 delivery under Doze still need a device check.
+  (~2.6 GB) is never auto-downloaded here, so slots without it are skipped.
+  Users may save up to ten daily times, at least 30 minutes apart; schedules are
+  editable while the feature is off. Each occurrence is an independent
+  best-effort WorkManager request: Doze, reboot and force-stop can delay it, and
+  a slot delayed past the next configured time is skipped rather than delivered
+  late. Retries follow the slot grid every 30 minutes and stop at 2h30 or 30
+  minutes before the next slot, whichever is earlier. A 23:30 slot can finish
+  after midnight with a "Boa noite" greeting; the next day's occurrence is
+  separate. Several slots can leave several notifications in the shade, with no
+  grouping. Every slot performs the existing best-effort refresh and up to ten
+  embedding computations, so the network and inference cost grows with the
+  number of schedules. An absent summary model is terminal and a revoked
+  permission skips inference entirely. Progress is derived from the
+  recommendation rows inside the slot window; a pending row whose article was
+  read or deleted is retired, and undelivered rows older than 2h30 are deleted
+  at startup and before each slot run. Delivery is marked before posting, so a
+  process death in that gap
+  loses the notification rather than allowing a repeat; a refused post clears
+  the mark for a retry inside the slot window. Skip reasons are typed results
+  and log lines, not stored rows. A timezone-id change re-targets pending work on
+  the next launch; a running attempt finishes in the old zone, and a DST gap or
+  overlap is resolved per occurrence (a spring-forward collision delivers once).
+  Cold/warm/background notification taps, the back stack, TalkBack, the time
+  dialog and actual multi-slot delivery under Doze still need a device check.
 
 - Article search is hybrid. The text pass strips markup and entities and
   indexes a bounded title and excerpt (300 and 600 characters), not the full

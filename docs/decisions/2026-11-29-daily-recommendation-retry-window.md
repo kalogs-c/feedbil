@@ -1,6 +1,9 @@
 # 2026-11-29 — D11: daily retry window and pending recovery
 
-**Status:** Active
+**Status:** Partly superseded by D14 (2026-12-04). Retry timeouts and pending
+recovery remain per occurrence; the fixed 11:00 cut-off, the day state and the
+one-recommendation-per-local-day rule are replaced by the per-slot window and
+grid retries.
 
 **Decision:** The daily run is idempotent per local calendar day. A successful
 selection marks the day `DONE` and is never ranked again. A skipped or failed

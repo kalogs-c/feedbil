@@ -1048,3 +1048,18 @@ the previous main-page behavior. Four intent tests cover the mapping, token
 stability, launch flags and the feed-sync token boundary, and the full JVM
 suite (967 tests) passes. The debug APK was installed and launched on
 SM-S928B; user verification of the notification tap is pending.
+
+### Post-MVP - Multiple daily recommendation schedules (2026-12-04)
+
+Daily recommendations now accept up to ten user-chosen times, each repeating
+every day and delivering its own on-device suggestion. Every occurrence is an
+independent WorkManager request, so a late or retrying slot never blocks
+another; retries align to the 30-minute grid and stop at 2h30 or 30 minutes
+before the next slot. The notification greeting follows the real delivery hour
+("Bom dia", "Boa tarde", "Boa noite"). Slot progress is derived from the
+existing recommendation rows inside `[slot, nextSlot)`; the day-state store
+and the fixed 08:30/11:00 contract were removed without a schema change. The
+Settings page gained an "Adicionar horário" row, a schedule list with a
+last-schedule guard and a 24-hour dial dialog. The full JVM suite (1016 tests)
+passes. Device review of the list, dialog, TalkBack and multi-slot delivery is
+pending. Decision: D14.

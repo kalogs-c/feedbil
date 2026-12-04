@@ -1,6 +1,8 @@
 # 2026-11-30 — D13: stale pending recommendation cleanup
 
-**Status:** Active
+**Status:** Partly superseded by D14 (2026-12-04). The delete-unread/undelivered
+rule and delivery ordering remain; the "before the start of the local day"
+cut-off is replaced by a rolling `now - 2h30` cut-off.
 
 **Decision:** At app startup, after retention pruning, delete `recommendations`
 rows that have a non-blank explanation but neither `deliveredAt` nor `openedAt`

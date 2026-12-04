@@ -111,12 +111,13 @@ kept for history and must not be implemented.
 - [D6 — Failed recommendation explanation](docs/decisions/2026-11-29-daily-recommendation-explanation-failure.md) — 2026-11-29
 - [D7 — Article embedding cache in Room](docs/decisions/2026-11-29-daily-recommendation-embedding-cache.md) — 2026-11-29
 - [D8 — Interaction signals for the interest profile](docs/decisions/2026-11-29-daily-recommendation-interaction-signals.md) — 2026-11-29
-- [D9 — Isolated 08:30 work chain](docs/decisions/2026-11-29-daily-recommendation-scheduler.md) — 2026-11-29
+- [D9 — Isolated 08:30 work chain](docs/decisions/2026-11-29-daily-recommendation-scheduler.md) — 2026-11-29 — **partly superseded** (per-slot work; see D14)
 - [D10 — Summary-model availability](docs/decisions/2026-11-29-daily-recommendation-llm-availability.md) — 2026-11-29
-- [D11 — Daily retry window and pending recovery](docs/decisions/2026-11-29-daily-recommendation-retry-window.md) — 2026-11-29
+- [D11 — Daily retry window and pending recovery](docs/decisions/2026-11-29-daily-recommendation-retry-window.md) — 2026-11-29 — **partly superseded** (slot window and grid retries; see D14)
 - [D12 — Podcast progress from stored positions](docs/decisions/2026-11-29-daily-recommendation-podcast-position.md) — 2026-11-29
 - [Ranking relevance threshold](docs/decisions/2026-11-29-daily-recommendation-ranking-threshold.md) — 2026-11-29
-- [D13 — Stale pending recommendation cleanup](docs/decisions/2026-11-30-daily-recommendation-stale-pending-cleanup.md) — 2026-11-30
+- [D13 — Stale pending recommendation cleanup](docs/decisions/2026-11-30-daily-recommendation-stale-pending-cleanup.md) — 2026-11-30 — **partly superseded** (rolling 2h30 cut-off; see D14)
+- [D14 — Multiple daily recommendation schedules](docs/decisions/2026-12-04-daily-recommendation-multiple-schedules.md) — 2026-12-04
 
 ## Search
 

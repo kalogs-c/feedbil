@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 
 ## Where the project is
 
@@ -8,7 +8,20 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: the playback notification now opens the episode that is
+Last completed work: multiple daily recommendation schedules (D14). The feature
+now stores up to ten user-chosen times, each repeating daily, with one
+independent WorkManager request per slot occurrence. A late or retrying slot no
+longer blocks another; retries align to the 30-minute grid and stop at 2h30 or
+30 minutes before the next slot. The notification greeting is chosen at delivery
+time ("Bom dia" 03:00–12:59, "Boa tarde" 13:00–18:59, "Boa noite" 19:00–02:59).
+Progress is derived from recommendation rows inside `[slot, nextSlot)`; the day
+store, the fixed 08:30 chain and the 11:00 cut-off are gone, with no schema
+change. The Settings page has an add-time row, a schedule list with a
+last-schedule guard, a 24-hour dial dialog and a plural summary. The full JVM
+suite (1016 tests) passes. Not committed; device review of the list, dialog,
+TalkBack and multi-slot delivery is pending.
+
+Previously: the playback notification now opens the episode that is
 currently in the player. `PlaybackIntents.sessionActivity` puts the article id
 into the existing `MainActivity` extra, and `PodcastPlaybackService` retargets
 the same PendingIntent token on every media item change; playback continues
@@ -303,18 +316,28 @@ file per decision under `docs/decisions/`, and open plans live in
 
 ## Next task
 
-Cut the first tagged release: delete the old rolling release and tag
+Device review of multiple daily recommendation schedules: add/remove times,
+the 24-hour dialog, duplicate/too-close/limit errors, the last-schedule copy,
+the plural Settings summary, TalkBack and 1.3×/2× font scaling, and two slots
+delivering independent notifications. Verify the greeting follows the actual
+delivery hour and that removing a time leaves at most one stale attempt that
+exits without posting.
+
+After that: cut the first tagged release — delete the old rolling release and tag
 (`gh release delete latest --cleanup-tag --yes`), then `git tag v1.0.0` and
 push it, and confirm the version fields (10000 / 1.0.0), the APK name and the
-release notes in the Actions run. After that: user verification of the relative
-article-image fix and the Vantage reader
-refinements, then decide whether to extend the same component language to
-feeds, tags, settings and podcast surfaces. The
-article-resurrection follow-up is still open: a trimmed article that the RSS
-feed still serves can be reinserted as a fresh row, losing read state, podcast
-progress, summary, chapters, embeddings and recommendation history. Decide the
-preservation strategy before implementing. No code is committed for the
-date-only trim change yet; the user is testing it on device first.
+release notes in the Actions run. Then user verification of the relative
+article-image fix and the Vantage reader refinements, then decide whether to
+extend the same component language to feeds, tags, settings and podcast
+surfaces. The article-resurrection follow-up is still open: a trimmed article
+that the RSS feed still serves can be reinserted as a fresh row, losing read
+state, podcast progress, summary, chapters, embeddings and recommendation
+history. Decide the preservation strategy before implementing. No code is
+committed for the date-only trim change yet; the user is testing it on device
+first.
+
+D14 is implemented and recorded. Notification grouping, in-place schedule
+editing and a per-slot weekday picker remain out of scope.
 
 ## Open questions
 
@@ -323,9 +346,11 @@ date-only trim change yet; the user is testing it on device first.
   absent; if the anonymous download is unavailable, the feature stays enabled
   but ranking has no vectors and the day is skipped.
 - D5 and D9 are approved — see `DECISIONS.md`: always best-effort refresh with
-  no required-network constraint, and an isolated one-time 08:30 chain.
-- D11/D12 are approved and recorded. Step 10 supplies the same-day retry trigger:
-  a retryable outcome before 11:00 enqueues another attempt 30 minutes later.
+  no required-network constraint. D9's scheduling contract is partly superseded
+  by D14: each saved time is now its own work item.
+- D11/D12 are approved and recorded. D11's fixed 11:00 cut-off is partly
+  superseded by D14: each slot retries every 30 minutes until 2h30 or 30 minutes
+  before the next slot.
 - D13 is approved and recorded: stale undelivered selections are deleted at
   startup; delivery marks before posting to protect posted rows, and skip
   reasons stay typed results and log lines, not stored rows.
@@ -340,11 +365,17 @@ date-only trim change yet; the user is testing it on device first.
   times before 11:00. D11 approved that wording; narrow it only if battery or
   network testing shows a problem.
 - A timezone-id change while the app is running takes effect at the next launch;
-  runtime recomputation was deferred and is recorded in `LIMITATIONS.md`. A DST
-  offset change does not move the stored absolute target.
-- Trade-off to revisit: a pending selection from a previous local day is not
-  delivered late; it stays until the next startup cleanup, when its article
-  becomes eligible again.
+  runtime recomputation was deferred and is recorded in `LIMITATIONS.md`. Pending
+  per-slot work is re-targeted then; a running attempt finishes in the old zone.
+- Trade-off to revisit: a pending selection is only recoverable by its own slot
+  window. A slot that failed and exhausted its retries leaves the row undelivered
+  until the rolling 2h30 startup cleanup retires it and frees the article.
+- Each saved schedule performs the existing best-effort refresh and up to ten
+  embedding computations. Ten schedules therefore multiply network and inference
+  cost; if device data shows a problem, add a "skip refresh if fetched in the
+  last 30 minutes" rule later.
+- Multiple schedules intentionally leave multiple notifications in the shade.
+  Grouping or a summary notification is a later presentation change.
 - Article resurrection after retention trim is still possible: date-only count
   trim removed the unread-first cycle, but a deleted row that the feed still
   serves is reinserted as fresh (loses read/progress/summary/chapters/embeddings/
@@ -406,22 +437,22 @@ date-only trim change yet; the user is testing it on device first.
   and TalkBack with font scaling.
 - Retention page: back, two rows, preset dialogs, selection and the save
   snackbar, including TalkBack and font scaling.
-- Daily recommendation settings: row and summary, on/off switch, one-time
+- Daily recommendation settings: row and plural summary, on/off switch, one-time
   rationale (allow and dismiss), permission grant/denial and no re-prompt after
   denial, embedding download start, later manual permission grant, TalkBack and
   large font scaling. On an API 26–32 device, enabling must not request the
-  nonexistent runtime permission.
-- Daily recommendation notification: channel sound, localized title/body,
-  cold/warm/background taps, back-stack behavior, repeat tap, and TalkBack. A
-  fresh first run before 11:00 is needed because of D11; after that, use the
-  pending-recovery path. Disable the "Recomendação diária" channel and confirm
-  the next run produces no notification and skips inference.
-- Daily recommendation schedule: enabling starts the 08:30 chain, disabling
-  cancels it, repeated app launches leave exactly one pending chain, actual
-  delivery timing near 08:30, a same-day retry after a transient failure before
-  11:00, no second notification on a successful day, and behavior after Doze,
-  reboot and force-stop. A zone-id change before 08:30 should re-target the
-  chain; a zone change after the target must not cancel that day's run.
+  nonexistent runtime permission. Add-time row, 24-hour dial dialog,
+  duplicate/too-close/limit errors, delete action, last-schedule guard and
+  editing while the feature is off.
+- Daily recommendation notification: channel sound, the three localized titles,
+  cold/warm/background taps, back-stack behavior, repeat tap, and TalkBack.
+- Daily recommendation schedules: enabling syncs every saved time, disabling
+  cancels all work, repeated app launches keep one pending work per slot, two
+  times produce two independent notifications, removing a time leaves at most
+  one stale attempt that exits silently, and a late-night retry can cross
+  midnight with the evening greeting. Check behavior after Doze, reboot and
+  force-stop. A zone-id change before the next occurrence should re-target
+  pending work; a running attempt may finish in the old zone.
 
 ## Not needed for most tasks
 
