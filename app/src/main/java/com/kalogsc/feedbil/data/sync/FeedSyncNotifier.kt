@@ -28,7 +28,7 @@ class FeedSyncNotifier(context: Context) {
 
     fun notification(newArticleCount: Int, tagNames: List<String>): Notification =
         NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_download_notification)
+            .setSmallIcon(R.drawable.ic_stat_feedbil)
             .setContentTitle(FeedSyncNotificationText.title(appContext.resources, newArticleCount))
             .setContentText(FeedSyncNotificationText.body(appContext.resources, tagNames))
             .setContentIntent(contentIntent())

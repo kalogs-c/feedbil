@@ -64,7 +64,7 @@ class DownloadNotifier(context: Context) {
         text: String,
         contentIntent: PendingIntent,
     ): Notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_download_notification)
+        .setSmallIcon(R.drawable.ic_stat_feedbil)
         .setContentTitle(title)
         .setContentText(text)
         .setContentIntent(contentIntent)
