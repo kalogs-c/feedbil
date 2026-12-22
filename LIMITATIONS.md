@@ -137,8 +137,9 @@ issues only; it is not a roadmap. Update it as milestones complete.
   see `DECISIONS.md`).
 - Share actions are hidden when the article's feed link is not a valid
   `http(s)` URL, because only such URLs are opened or shared.
-- AI sharing generates a second, shorter summary with its own prompt (one
-  sentence, at most 15 words, 40 output tokens). It is kept only in the article
+- AI sharing generates a second, shorter summary with its own prompt (one or
+  two sentences, preferably 20–35 words, 40 output tokens). The 40-token cap
+  may cut off longer pt-BR output. It is kept only in the article
   screen's memory: the first AI share on a freshly opened article needs the model
   and a new inference even when the reading summary is cached in the database,
   and leaving the screen discards it.

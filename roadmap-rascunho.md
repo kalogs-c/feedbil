@@ -1,3 +1,5 @@
+Ordernar por recomendados
+Perguntar pra ia sobre o artigo
+Full fetch do artigo
+Web crawler pra tentar achar feed rss no site
 Mostrar no final do artigo alguns artigos não lidos que tem relação com o artigo atual
-Poder pesquisar os posts
-Se entrar em um menu, sair e depois apertar o hamburguer rapidinho a tela buga

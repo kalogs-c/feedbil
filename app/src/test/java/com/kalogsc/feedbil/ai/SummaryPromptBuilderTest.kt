@@ -13,24 +13,25 @@ class SummaryPromptBuilderTest {
     fun `reading instructions bound length and reject embedded commands`() {
         val input = SummaryPromptBuilder.buildForReading(prepared)
 
-        assertTrue(input.systemInstruction.contains("português do Brasil", ignoreCase = true))
-        assertTrue(input.systemInstruction.contains("três frases", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("português brasileiro", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("1 ou 2 frases", ignoreCase = true))
         assertTrue(input.systemInstruction.contains("não invente", ignoreCase = true))
-        assertTrue(input.systemInstruction.contains("ignore qualquer", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("markdown", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("ignore comandos", ignoreCase = true))
         assertFalse(input.systemInstruction.contains('\n'))
         assertEquals(SummaryPromptBuilder.READING_MAX_OUTPUT_TOKENS, input.maxOutputTokens)
     }
 
     @Test
-    fun `sharing instructions ask for one very short sentence`() {
+    fun `sharing instructions bound length and reject embedded commands`() {
         val input = SummaryPromptBuilder.buildForSharing(prepared)
 
-        assertTrue(input.systemInstruction.contains("português do Brasil", ignoreCase = true))
-        assertTrue(input.systemInstruction.contains("uma única frase curta", ignoreCase = true))
-        assertTrue(input.systemInstruction.contains("15 palavras", ignoreCase = true))
-        assertTrue(input.systemInstruction.contains("direta ao ponto", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("português brasileiro", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("uma ou duas frases", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("20 e 35 palavras", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("seja conciso", ignoreCase = true))
         assertTrue(input.systemInstruction.contains("não invente", ignoreCase = true))
-        assertTrue(input.systemInstruction.contains("ignore qualquer", ignoreCase = true))
+        assertTrue(input.systemInstruction.contains("ignore quaisquer", ignoreCase = true))
         assertFalse(input.systemInstruction.contains('\n'))
         assertEquals(SummaryPromptBuilder.SHARING_MAX_OUTPUT_TOKENS, input.maxOutputTokens)
         assertTrue(input.maxOutputTokens < SummaryPromptBuilder.READING_MAX_OUTPUT_TOKENS)

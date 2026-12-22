@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-04
+**Updated:** 2026-12-05
 
 ## Where the project is
 
@@ -8,7 +8,17 @@ The eight MVP milestones are complete (2026-11-19). Everything after that is
 post-MVP work, recorded in `docs/changelog.md`; decisions that still bind the
 code are indexed in `DECISIONS.md`.
 
-Last completed work: multiple daily recommendation schedules (D14). The feature
+Last completed work: the user rewrote both on-device summary prompts in
+`SummaryPromptBuilder.kt`. The reading prompt now asks for 1–2 direct sentences
+with concrete facts and a strict "do not merely rephrase the title" rule; the
+sharing prompt keeps its one-or-two-sentence, 20–35-word target. Both keep the
+grounding and prompt-injection rules. `SummaryPromptBuilderTest` assertions were
+updated twice to follow the edited wording; the full JVM suite (1016 tests)
+passes, the debug APK assembled and was installed and launched on SM-S928B with
+an empty crash buffer. Not committed; the new output length was not verified
+with the real model on device.
+
+Previously: multiple daily recommendation schedules (D14). The feature
 now stores up to ten user-chosen times, each repeating daily, with one
 independent WorkManager request per slot occurrence. A late or retrying slot no
 longer blocks another; retries align to the 30-minute grid and stop at 2h30 or
@@ -341,6 +351,13 @@ editing and a per-slot weekday picker remain out of scope.
 
 ## Open questions
 
+- The rewritten prompts conflict with the active 2026-11-21 share-prompt
+  decision (reading ≤3 sentences / sharing one sentence ≤15 words) and with the
+  historical changelog entry. `LIMITATIONS.md` was updated to the new sharing
+  wording, but the decision file and `DECISIONS.md` were left untouched pending
+  approval to formally supersede that decision. Confirm the final targets
+  (reading 1–2 sentences; sharing 1–2 sentences, 20–35 words) and whether the
+  40-token share cap is still enough for 35 pt-BR words.
 - D3 is approved and recorded: Settings-page on/off now, hour(s) later.
 - The user-provided embedding-model file fallback deferred from D2 is still
   absent; if the anonymous download is unavailable, the feature stays enabled
